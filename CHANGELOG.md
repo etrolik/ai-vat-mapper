@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.0 – Streamlit dashboard and 3-step country flow (2026-12-06)
+- The web demo now opens on an **EU-27 dashboard**: clickable Plotly map of Europe (colour by standard VAT rate or return-box status), KPI tiles (27 countries, 26 verified return forms, 2025–2026 rate-change dates), a recent-changes list, and a flag card grid. A select box remains as a fallback.
+- **Country view** is a guided 3-step flow: (1) use sample data or upload a file, (2) **Map tax codes**, (3) KPI tiles (OK / for review / total net), a status chart, a filterable colour-coded table and an Excel download. The header shows the flag, current rates, the official return form, a verified/indicative badge and a source link. A **Back to dashboard** button returns to the overview.
+- Mock mode stays the default; OpenAI and the confidence slider live in an **Advanced** expander. UI labels can be switched between English (default) and Polish.
+- Clean theme in `.streamlit/config.toml` (wide layout). `plotly` added to `requirements.txt` (no system dependencies; fine on Streamlit Community Cloud).
+- Screenshots: `examples/app_screenshot.png` (dashboard) and `examples/app_country_screenshot.png` (country view). Tests 301 → 304. Poland still identical to version 1 (0 differences).
+
 ## 3.2.0 – Verified return boxes for BG, GR and LT (2026-12-06)
 - Official forms for Bulgaria, Greece and Lithuania were read from copies obtained via a browser (the tax-authority sites had blocked automated downloads). Malta stays indicative: no current official box-level guidance.
 - **BG** – Справка-декларация, Appendix 13 to the PPZDDS (official Word file dated 24.11.2020, still the form published by NRA). Cells 11/21 (20 %), 13/24 (9 %), 14 (Chapter III 0 %, including exports), 15 (intra-EU supplies of goods), 17 (B2B services to another Member State), 18 (art. 69(2) / distance sales), 19 (exempt), 12/22 (art. 82(2)–(5) acquisitions and received supplies) and 31/41 (input VAT). Caveats: the file date is 2020; the footer still says amounts are in leva (euro adopted 1.1.2026); no separate supplier cell for domestic reverse charge.

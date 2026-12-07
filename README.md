@@ -8,7 +8,9 @@ This is a **portfolio / training** project. It is **not tax advice**, it does no
 
 Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who already knows VAT engines (ONESOURCE, Vertex, SAP tax codes, JPK, KSeF) and wants a concrete, honest way to talk about *AI-assisted tax automation*.
 
-![Streamlit demo](examples/app_screenshot.png)
+![Streamlit dashboard](examples/app_screenshot.png)
+
+![Country view](examples/app_country_screenshot.png)
 
 ## Architecture: EU core + country modules
 
@@ -183,7 +185,7 @@ Reports are written to `output/vat_mapping_report.xlsx` (PL) and `output/vat_map
 streamlit run app.py        # opens http://localhost:8501
 ```
 
-Choose one of the 27 countries (the dropdown marks each as *detailed* or *indicative*, and a badge shows the return-box status), upload a CSV/XLSX (or use the country's own sample or the generic EU sample), pick **Mock** or **OpenAI** mode, run, inspect statuses and flags, and download the Excel report. The page carries a *demo – not tax advice* disclaimer and a *check before use* note per country. In OpenAI mode, invoice descriptions are sent to the OpenAI API – use example data only.
+The app opens on an **EU-27 dashboard**: a clickable map of standard VAT rates, KPI tiles (27 countries, 26 verified return forms, 2025–2026 rate-change dates), a list of recent rate changes, and a country card grid with flags. Click a country (map, card or the jump list) to open a short **3-step flow**: (1) use sample data or upload a CSV/XLSX, (2) **Map tax codes**, (3) review KPI tiles, a status chart, a filterable colour-coded table and download the Excel report. The country header shows the flag, current rates, the official return form and a verified/indicative badge with a source link. Mock mode is the default; OpenAI is under **Advanced**. A language toggle switches the UI between English (default) and Polish. The page carries a *demo – not tax advice* disclaimer. In OpenAI mode, invoice descriptions are sent to the OpenAI API – use example data only.
 
 ### Optional: use a real OpenAI key
 
@@ -223,7 +225,7 @@ ai-vat-mapper/
 │   ├── sample_invoices_de.csv     # DE entity – 22 fictional lines
 │   ├── sample_invoices_ie.csv     # IE entity – 25 fictional lines
 │   └── sample_invoices_generic.csv # 24 fictional lines for ANY country (HOME / EU_OTHER placeholders)
-├── examples/                  # pre-generated reports (mock mode) + screenshot of the demo
+├── examples/                  # pre-generated reports (mock mode) + screenshots of the dashboard and country view
 ├── tests/                     # pytest: core, country modules, EU-27 consistency, Streamlit smoke test
 ├── PRZEWODNIK.md              # step-by-step learning guide (Polish)
 └── README.md                  # this file (English, for GitHub)
@@ -266,7 +268,7 @@ The bespoke PL/DE/IE samples are in the national language. PL/DE keywords theref
 pytest -q
 ```
 
-301 tests. They cover the main VAT treatments, the validation guardrails (unknown code, rate mismatch, rule conflict, low confidence, a code from another country's catalog), data integrity of every country module (catalog rates ⊆ declared rates, documented source), date-dependent rates, local reverse-charge rules, a regression test that Poland's results are unchanged from version 1, and a smoke test of the Streamlit app. For each of the 27 countries, parametrized tests also check:
+304 tests. They cover the main VAT treatments, the validation guardrails (unknown code, rate mismatch, rule conflict, low confidence, a code from another country's catalog), data integrity of every country module (catalog rates ⊆ declared rates, documented source), date-dependent rates, local reverse-charge rules, a regression test that Poland's results are unchanged from version 1, and a smoke test of the Streamlit app. For each of the 27 countries, parametrized tests also check:
 * the config schema and the return-box flag
 * for the 20 generated countries with verified boxes: an official source (form, version, URL, check date) and every catalog code mapped to the recorded box
 * catalog codes, rates and the required treatments
@@ -281,8 +283,8 @@ These describe the project accurately. Do not claim a production VAT engine, cou
 - Built a VAT tax-code mapping tool in Python covering all 27 EU Member States. It has a common EU place-of-supply rule core and per-country configuration modules: rates, date-dependent rate changes and ERP-style tax-code catalogs.
 - Sourced the VAT rates for all 27 countries from the European Commission's TEDB web service (a SOAP client written in Python). I captured the 2025–2026 rate changes with effective dates (e.g. EE, RO, FI, LT, BE, SE, AT) and cross-checked the major ones on national tax-authority sites. Automated tests keep every module consistent with the official snapshot.
 - Mapped every tax code to periodic VAT-return boxes for 26 of the 27 EU countries, verified against the official national forms or guidance current in 2026 (e.g. JPK_V7, UStVA, VAT3, CA3, Modelo 303, U 30, Φ2 050, FR0600, справка-декларация). Each mapping records the form version and source. Malta is labelled as indicative, with the reason, because no current official box-level guidance could be retrieved.
-- Added an LLM suggestion layer (OpenAI, country context in the prompt) with structured JSON output and validation against the country's catalog, including code validity dates. A human-in-the-loop workflow flags low-confidence results, unknown codes, rule conflicts and products split across several rates. Offline mock mode; 301 automated pytest tests.
-- Delivered a Streamlit web demo (27-country selection, CSV/XLSX upload, Excel report download) as a proof of concept on fictional example data.
+- Added an LLM suggestion layer (OpenAI, country context in the prompt) with structured JSON output and validation against the country's catalog, including code validity dates. A human-in-the-loop workflow flags low-confidence results, unknown codes, rule conflicts and products split across several rates. Offline mock mode; 304 automated pytest tests.
+- Delivered a Streamlit web demo: an EU-27 dashboard (clickable map, country cards, rate-change list) and a 3-step country flow (sample or upload, map, review and download), with English/Polish UI labels, as a proof of concept on fictional example data.
 
 ## Important limits
 

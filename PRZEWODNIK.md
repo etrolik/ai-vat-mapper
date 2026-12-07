@@ -204,7 +204,7 @@ Przykład: Czechy (`CZ`). Nie dotykasz kodu w `vat_mapper/`.
 
 ## 3C. Demo w przeglądarce (Streamlit) – uruchomienie na Macu
 
-`app.py` to prosta aplikacja webowa: wybierasz kraj, wgrywasz CSV/XLSX (albo używasz przykładu), wybierasz tryb mock lub OpenAI, widzisz tabelę ze statusami i flagami i pobierasz raport Excel. Na górze jest informacja „demo, nie porada podatkowa”, a w panelu kraju – źródło stawek i „check before use”.
+`app.py` to aplikacja webowa z pulpitem UE-27 (klikana mapa stawek, karty krajów z flagami, lista zmian stawek 2025–2026) i prostym trzystopniowym widokiem kraju: (1) wgraj plik albo użyj danych przykładowych, (2) „Mapuj kody VAT”, (3) kafelki OK / do weryfikacji, wykres statusu, tabela i pobranie Excela. Nagłówek kraju pokazuje flagę, stawki, nazwę formularza i odznakę „zweryfikowane / orientacyjne” z linkiem do źródła. Tryb Mock jest domyślny; OpenAI jest w sekcji „Zaawansowane”. Etykiety interfejsu można przełączyć między angielskim (domyślnie) i polskim. Na górze jest informacja „demo, nie porada podatkowa”.
 
 **Uruchomienie na Macu (Terminal):**
 
@@ -224,8 +224,8 @@ streamlit run app.py                  # otworzy się http://localhost:8501
 - Przy pierwszym uruchomieniu Streamlit może zapytać o adres e-mail – naciśnij po prostu **Enter**.
 - Zatrzymanie aplikacji: **Ctrl+C** w Terminalu. Wyjście ze środowiska: `deactivate`.
 - Następnym razem wystarczy: `cd` do folderu, `source .venv/bin/activate`, `streamlit run app.py`.
-- Tryb **Mock** nie wysyła niczego na zewnątrz. Tryb **OpenAI** wysyła opisy linii do API OpenAI – używaj wyłącznie danych przykładowych. Klucz możesz wkleić w panelu bocznym (zostaje tylko w pamięci działającej aplikacji) albo ustawić w pliku `.env`.
-- Zrzut ekranu z działającego demo jest w `examples/app_screenshot.png`.
+- Tryb **Mock** nie wysyła niczego na zewnątrz. Tryb **OpenAI** (w sekcji „Advanced” / „Zaawansowane”) wysyła opisy linii do API OpenAI – używaj wyłącznie danych przykładowych. Klucz możesz wkleić w tej sekcji (zostaje tylko w pamięci działającej aplikacji) albo ustawić w pliku `.env`.
+- Zrzuty ekranu: pulpit UE-27 w `examples/app_screenshot.png`, widok kraju w `examples/app_country_screenshot.png`.
 
 ---
 
@@ -343,8 +343,8 @@ Gdy projekt jest na Twoim GitHubie i potrafisz go omówić:
 - Built a VAT tax-code mapping tool in Python covering all 27 EU Member States. It has a common EU place-of-supply rule core and per-country configuration modules: rates, date-dependent rate changes and ERP-style tax-code catalogs.
 - Sourced the VAT rates for all 27 countries from the European Commission's TEDB web service (a SOAP client written in Python). I captured the 2025–2026 rate changes with effective dates and cross-checked the major ones on national tax-authority sites. Automated tests keep every module consistent with the official snapshot.
 - Mapped every tax code to periodic VAT-return boxes for 26 of the 27 EU countries, verified against the official national forms or guidance current in 2026 (e.g. JPK_V7, UStVA, VAT3, CA3, Modelo 303, U 30, Φ2 050, FR0600, справка-декларация). Each mapping records the form version and source. Malta is labelled as indicative, with the reason, because no current official box-level guidance could be retrieved.
-- Added an LLM suggestion layer (OpenAI, country context in the prompt) with structured JSON output and validation against the country's catalog, including code validity dates. A human-in-the-loop workflow flags low-confidence results, unknown codes, rule conflicts and products split across several rates. Offline mock mode; 301 automated pytest tests.
-- Delivered a Streamlit web demo (27-country selection, CSV/XLSX upload, Excel report download) as a proof of concept on fictional example data.
+- Added an LLM suggestion layer (OpenAI, country context in the prompt) with structured JSON output and validation against the country's catalog, including code validity dates. A human-in-the-loop workflow flags low-confidence results, unknown codes, rule conflicts and products split across several rates. Offline mock mode; 304 automated pytest tests.
+- Delivered a Streamlit web demo: an EU-27 dashboard (clickable map, country cards, rate-change list) and a 3-step country flow (sample or upload, map, review and download), with English/Polish UI labels, as a proof of concept on fictional example data.
 
 Wersja krótka do jednej linijki: *„Python proof of concept: EU-27 VAT tax-code mapping (official TEDB rates, return boxes verified for 26 countries against official forms) with rules + LLM + validation, Streamlit demo.”*
 
