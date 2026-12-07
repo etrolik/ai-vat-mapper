@@ -1,0 +1,729 @@
+{
+ "_source": "Derived by comparing TEDB snapshots on the day before and the day of each change (situationOn queries).",
+ "_note": "Empty 'after' = category no longer listed at a reduced rate (usually standard rate now) or renamed in TEDB.",
+ "changes": [
+  {
+   "country": "SK",
+   "effective_from": "2025-01-01",
+   "category": "Accommodation provided in hotels and similar establishments, including the provision of holiday accommodation and the letting of places on camping or caravan sites",
+   "before": [
+    10.0
+   ],
+   "after": [
+    5.0
+   ]
+  },
+  {
+   "country": "SK",
+   "effective_from": "2025-01-01",
+   "category": "Admission to sporting events",
+   "before": [],
+   "after": [
+    5.0
+   ]
+  },
+  {
+   "country": "SK",
+   "effective_from": "2025-01-01",
+   "category": "Foodstuffs (including beverages but excluding alcoholic beverages) for human and animal consumption; live animals, seeds, plants and ingredients normally intended for use in the preparation of foodstuffs; products normally used to supplement foodstuffs or as a substitute for foodstuffs",
+   "before": [
+    10.0
+   ],
+   "after": [
+    5.0,
+    19.0
+   ]
+  },
+  {
+   "country": "SK",
+   "effective_from": "2025-01-01",
+   "category": "Medical equipment, aids and other appliances normally intended to alleviate or treat disability, for the exclusive personal use of the disabled, including the repair of such goods",
+   "before": [],
+   "after": [
+    5.0
+   ]
+  },
+  {
+   "country": "SK",
+   "effective_from": "2025-01-01",
+   "category": "Medical equipment, appliances, devices, items, aids and protective gear, including health protection masks, normally intended for use in health care or for the use of the disabled, goods essential to compensate and overcome disability, as well as the adaptation, repair, rental and leasing of such goods",
+   "before": [
+    10.0
+   ],
+   "after": []
+  },
+  {
+   "country": "SK",
+   "effective_from": "2025-01-01",
+   "category": "Newspapers",
+   "before": [
+    10.0
+   ],
+   "after": [
+    5.0
+   ]
+  },
+  {
+   "country": "SK",
+   "effective_from": "2025-01-01",
+   "category": "Pharmaceutical products of a kind normally used for health care, prevention of illness and as treatment for medical and veterinary purposes, including products used for contraception and sanitary protection",
+   "before": [],
+   "after": [
+    5.0
+   ]
+  },
+  {
+   "country": "SK",
+   "effective_from": "2025-01-01",
+   "category": "Pharmaceutical products used for medical and veterinary purposes, including products used for contraception and female sanitary protection, and absorbent hygiene products",
+   "before": [
+    10.0
+   ],
+   "after": []
+  },
+  {
+   "country": "SK",
+   "effective_from": "2025-01-01",
+   "category": "Provision, construction, renovation and alteration of housing, as part of a social policy",
+   "before": [],
+   "after": [
+    5.0
+   ]
+  },
+  {
+   "country": "SK",
+   "effective_from": "2025-01-01",
+   "category": "Restaurant and catering services, it being possible to exclude the supply of (alcoholic and/or non-alcoholic) beverages",
+   "before": [
+    10.0
+   ],
+   "after": [
+    5.0,
+    19.0
+   ]
+  },
+  {
+   "country": "SK",
+   "effective_from": "2025-01-01",
+   "category": "Supply and construction, of housing, as part of a social policy, as defined by the Member States; renovation and alteration, including demolition and reconstruction, and repairing of housing and private dwellings; letting of immovable property for residential use",
+   "before": [
+    5.0
+   ],
+   "after": []
+  },
+  {
+   "country": "SK",
+   "effective_from": "2025-01-01",
+   "category": "Supply of electricity",
+   "before": [],
+   "after": [
+    19.0
+   ]
+  },
+  {
+   "country": "SK",
+   "effective_from": "2025-01-01",
+   "category": "Supply of goods and services by organisations recognised as being devoted to social wellbeing by Member States and engaged in welfare or social security work",
+   "before": [],
+   "after": [
+    5.0
+   ]
+  },
+  {
+   "country": "SK",
+   "effective_from": "2025-01-01",
+   "category": "__STANDARD__",
+   "before": [
+    20.0
+   ],
+   "after": [
+    23.0
+   ]
+  },
+  {
+   "country": "EE",
+   "effective_from": "2025-07-01",
+   "category": "__STANDARD__",
+   "before": [
+    22.0
+   ],
+   "after": [
+    24.0
+   ]
+  },
+  {
+   "country": "RO",
+   "effective_from": "2025-08-01",
+   "category": "Accommodation provided in hotels and similar establishments, including the provision of holiday accommodation and the letting of places on camping or caravan sites",
+   "before": [
+    9.0
+   ],
+   "after": [
+    11.0
+   ]
+  },
+  {
+   "country": "RO",
+   "effective_from": "2025-08-01",
+   "category": "Admission to shows, theatres, circuses, fairs, amusement parks, concerts, museums, zoos, cinemas, exhibitions and similar cultural events and facilities",
+   "before": [
+    5.0,
+    9.0
+   ],
+   "after": [
+    11.0
+   ]
+  },
+  {
+   "country": "RO",
+   "effective_from": "2025-08-01",
+   "category": "Admission to sporting events",
+   "before": [
+    9.0
+   ],
+   "after": []
+  },
+  {
+   "country": "RO",
+   "effective_from": "2025-08-01",
+   "category": "Foodstuffs (including beverages but excluding alcoholic beverages) for human and animal consumption; live animals, seeds, plants and ingredients normally intended for use in the preparation of foodstuffs; products normally used to supplement foodstuffs or as a substitute for foodstuffs",
+   "before": [
+    9.0
+   ],
+   "after": [
+    11.0
+   ]
+  },
+  {
+   "country": "RO",
+   "effective_from": "2025-08-01",
+   "category": "Pharmaceutical products of a kind normally used for health care, prevention of illness and as treatment for medical and veterinary purposes, including products used for contraception and sanitary protection",
+   "before": [
+    9.0
+   ],
+   "after": [
+    11.0
+   ]
+  },
+  {
+   "country": "RO",
+   "effective_from": "2025-08-01",
+   "category": "Provision, construction, renovation and alteration of housing, as part of a social policy",
+   "before": [
+    9.0
+   ],
+   "after": [
+    11.0
+   ]
+  },
+  {
+   "country": "RO",
+   "effective_from": "2025-08-01",
+   "category": "Restaurant and catering services, it being possible to exclude the supply of (alcoholic and/or non-alcoholic) beverages",
+   "before": [
+    9.0
+   ],
+   "after": [
+    11.0
+   ]
+  },
+  {
+   "country": "RO",
+   "effective_from": "2025-08-01",
+   "category": "Supply of electricity, district heating and district cooling, and biogas produced by the feedstock listed in Annex IX, Part A, to Directive (EU) 2018/2001 of the European Parliament and of the Council; supply and installation of highly efficient low emissions heating systems meeting the emission (PM) benchmarks laid down in Annex V to Commission Regulation (EU) 2015/1189 and in Annex V to Commission Regulation (EU) 2015/1185 and having been attributed an EU energy label to show that the criterion referred to in Article 7(2) of Regulation (EU) 2017/1369 of the European Parliament and of the Council is met; and, until 1 January 2030, natural gas and wood used as firewood",
+   "before": [
+    9.0
+   ],
+   "after": [
+    11.0
+   ]
+  },
+  {
+   "country": "RO",
+   "effective_from": "2025-08-01",
+   "category": "Supply of goods and services of a kind normally intended for use in agricultural production but excluding capital goods such as machinery or buildings",
+   "before": [
+    9.0
+   ],
+   "after": [
+    11.0
+   ]
+  },
+  {
+   "country": "RO",
+   "effective_from": "2025-08-01",
+   "category": "Supply of water",
+   "before": [
+    9.0
+   ],
+   "after": [
+    11.0
+   ]
+  },
+  {
+   "country": "RO",
+   "effective_from": "2025-08-01",
+   "category": "Supply, including on loan by libraries, of books, newspapers and periodicals either on physical means of support or supplied electronically or both (including brochures, leaflets and similar printed matter, children's picture, drawing or colouring books, music printed or in manuscript form, maps and hydrographic or similar charts), other than publications wholly or predominantly devoted to advertising and other than publications wholly or predominantly consisting of video content or audible music.",
+   "before": [
+    5.0
+   ],
+   "after": [
+    11.0
+   ]
+  },
+  {
+   "country": "RO",
+   "effective_from": "2025-08-01",
+   "category": "Wood used as firewood (until 1 January 2030)",
+   "before": [
+    5.0
+   ],
+   "after": [
+    11.0
+   ]
+  },
+  {
+   "country": "RO",
+   "effective_from": "2025-08-01",
+   "category": "__STANDARD__",
+   "before": [
+    19.0
+   ],
+   "after": [
+    21.0
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Accommodation provided in hotels and similar establishments, including the provision of holiday accommodation and the letting of places on camping or caravan sites",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Admission to shows, theatres, circuses, fairs, amusement parks, concerts, museums, zoos, cinemas, exhibitions and similar cultural events and facilities",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Admission to sporting events",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Foodstuffs (including beverages but excluding alcoholic beverages) for human and animal consumption; live animals, seeds, plants and ingredients normally intended for use in the preparation of foodstuffs; products normally used to supplement foodstuffs or as a substitute for foodstuffs",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Original engravings, prints and lithographs, being impressions produced in the limited numbers directly in black and white or in colour of one or of several plates executed entirely by hand by the artist, irrespective of the process or of the material employed, but not including any mechanical or photomechanical process (CN code 9702 00 00)",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Original sculptures and statuary, in any material, provided that they are executed entirely by the artists",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Pharmaceutical products of a kind normally used for health care, prevention of illness and as treatment for medical and veterinary purposes, including products used for contraception and sanitary protection",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Photographs taken by the artist, printed by him or under his supervision, signed and numbered and limited to 30 copies, all sizes and mounts included",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Pictures, collages and similar decorative plaques, paintings and drawings, executed entirely by hand by the artist, other than plans and drawings for architectural, engineering, industrial, commercial, topographical or similar purposes, hand-decorated manufactured articles, theatrical scenery, studio back cloths or the like of painted canvas (CN code 9701)",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Reception of radio and television broadcasting services",
+   "before": [
+    10.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Restaurant and catering services, it being possible to exclude the supply of (alcoholic and/or non-alcoholic) beverages",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Sculpture casts the production of which is limited to eight copies and supervised by the artist or his successors in title (CN code 9703 00 00) on an exceptional basis, in cases determined by the Member States, the limit of eight copies may be exceeded for statuary casts produced before 1 January 1989",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Supply of services by writers, composers and performing artists, or of the royalties due to them",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Supply, including on loan by libraries, of books, newspapers and periodicals either on physical means of support or supplied electronically or both (including brochures, leaflets and similar printed matter, children's picture, drawing or colouring books, music printed or in manuscript form, maps and hydrographic or similar charts), other than publications wholly or predominantly devoted to advertising and other than publications wholly or predominantly consisting of video content or audible music.",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Tapestries (CN code 5805 00 00) and wall textiles (CN code 6304 00 00) made by hand from original designs provided by artists, provided that there are not more than eight copies of each",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "FI",
+   "effective_from": "2026-01-01",
+   "category": "Transport of passengers and their accompanying luggage",
+   "before": [
+    14.0
+   ],
+   "after": [
+    13.5
+   ]
+  },
+  {
+   "country": "LT",
+   "effective_from": "2026-01-01",
+   "category": "Accommodation provided in hotels and similar establishments, including the provision of holiday accommodation and the letting of places on camping or caravan sites",
+   "before": [
+    9.0
+   ],
+   "after": [
+    12.0
+   ]
+  },
+  {
+   "country": "LT",
+   "effective_from": "2026-01-01",
+   "category": "Admission to shows, theatres, circuses, fairs, amusement parks, concerts, museums, zoos, cinemas, exhibitions and similar cultural events and facilities",
+   "before": [],
+   "after": [
+    12.0
+   ]
+  },
+  {
+   "country": "LT",
+   "effective_from": "2026-01-01",
+   "category": "Supply of district heating",
+   "before": [
+    9.0
+   ],
+   "after": []
+  },
+  {
+   "country": "LT",
+   "effective_from": "2026-01-01",
+   "category": "Supply of water",
+   "before": [
+    9.0
+   ],
+   "after": []
+  },
+  {
+   "country": "LT",
+   "effective_from": "2026-01-01",
+   "category": "Supply, including on loan by libraries, of books, newspapers and periodicals either on physical means of support or supplied electronically or both (including brochures, leaflets and similar printed matter, children's picture, drawing or colouring books, music printed or in manuscript form, maps and hydrographic or similar charts), other than publications wholly or predominantly devoted to advertising and other than publications wholly or predominantly consisting of video content or audible music.",
+   "before": [
+    9.0
+   ],
+   "after": [
+    5.0
+   ]
+  },
+  {
+   "country": "LT",
+   "effective_from": "2026-01-01",
+   "category": "Transport of passengers and their accompanying luggage",
+   "before": [
+    9.0
+   ],
+   "after": [
+    12.0
+   ]
+  },
+  {
+   "country": "LT",
+   "effective_from": "2026-01-01",
+   "category": "Until 1 January 2030: Wood used as firewood",
+   "before": [
+    9.0
+   ],
+   "after": []
+  },
+  {
+   "country": "BE",
+   "effective_from": "2026-03-01",
+   "category": "Accommodation provided in hotels and similar establishments, including the provision of holiday accommodation and the letting of places on camping or caravan sites",
+   "before": [
+    6.0
+   ],
+   "after": [
+    12.0
+   ]
+  },
+  {
+   "country": "BE",
+   "effective_from": "2026-03-01",
+   "category": "Supply of goods and services of a kind normally intended for use in agricultural production but excluding capital goods such as machinery or buildings",
+   "before": [
+    6.0,
+    12.0
+   ],
+   "after": [
+    6.0
+   ]
+  },
+  {
+   "country": "SE",
+   "effective_from": "2026-04-01",
+   "category": "Foodstuffs (including beverages but excluding alcoholic beverages) for human and animal consumption; live animals, seeds, plants and ingredients normally intended for use in the preparation of foodstuffs; products normally used to supplement foodstuffs or as a substitute for foodstuffs",
+   "before": [
+    12.0
+   ],
+   "after": [
+    6.0
+   ]
+  },
+  {
+   "country": "AT",
+   "effective_from": "2026-07-01",
+   "category": "Foodstuffs (including beverages but excluding alcoholic beverages) for human and animal consumption; live animals, seeds, plants and ingredients normally intended for use in the preparation of foodstuffs; products normally used to supplement foodstuffs or as a substitute for foodstuffs",
+   "before": [
+    10.0,
+    13.0
+   ],
+   "after": [
+    4.9,
+    10.0,
+    13.0
+   ]
+  },
+  {
+   "country": "IE",
+   "effective_from": "2026-07-01",
+   "category": "Foodstuffs (including beverages but excluding alcoholic beverages) for human and animal consumption; live animals, seeds, plants and ingredients normally intended for use in the preparation of foodstuffs; products normally used to supplement foodstuffs or as a substitute for foodstuffs",
+   "before": [
+    13.5
+   ],
+   "after": [
+    9.0
+   ]
+  },
+  {
+   "country": "IE",
+   "effective_from": "2026-07-01",
+   "category": "Hairdressing",
+   "before": [
+    13.5
+   ],
+   "after": [
+    9.0
+   ]
+  },
+  {
+   "country": "IE",
+   "effective_from": "2026-07-01",
+   "category": "Restaurant and catering services, it being possible to exclude the supply of (alcoholic and/or non-alcoholic) beverages",
+   "before": [
+    13.5
+   ],
+   "after": [
+    9.0
+   ]
+  },
+  {
+   "country": "FR",
+   "effective_from": "2026-03-01",
+   "category": "Supply of electricity",
+   "before": [
+    5.5
+   ],
+   "after": []
+  },
+  {
+   "country": "FR",
+   "effective_from": "2026-03-01",
+   "category": "Supply of natural gas",
+   "before": [
+    5.5
+   ],
+   "after": []
+  },
+  {
+   "country": "FR",
+   "effective_from": "2026-03-01",
+   "category": "Supply of services provided in connection with street cleaning, refuse collection and waste treatment, other than the supply of such services by bodies referred to in Article 13",
+   "before": [
+    5.5,
+    10.0
+   ],
+   "after": [
+    5.5
+   ]
+  },
+  {
+   "country": "EE",
+   "effective_from": "2025-01-01",
+   "category": "Accommodation provided in hotels and similar establishments, including the provision of holiday accommodation and the letting of places on camping or caravan sites",
+   "before": [
+    9.0
+   ],
+   "after": [
+    13.0
+   ]
+  },
+  {
+   "country": "EE",
+   "effective_from": "2025-01-01",
+   "category": "Medical equipment, aids and other appliances normally intended to alleviate or treat disability, for the exclusive personal use of the disabled, including the repair of such goods",
+   "before": [],
+   "after": [
+    9.0
+   ]
+  },
+  {
+   "country": "EE",
+   "effective_from": "2025-01-01",
+   "category": "Medical equipment, appliances, devices, items, aids and protective gear, including health protection masks, normally intended for use in health care or for the use of the disabled, goods essential to compensate and overcome disability, as well as the adaptation, repair, rental and leasing of such goods",
+   "before": [
+    9.0
+   ],
+   "after": []
+  },
+  {
+   "country": "EE",
+   "effective_from": "2025-01-01",
+   "category": "Newspapers",
+   "before": [
+    5.0
+   ],
+   "after": [
+    9.0
+   ]
+  },
+  {
+   "country": "EE",
+   "effective_from": "2025-01-01",
+   "category": "Pharmaceutical products of a kind normally used for health care, prevention of illness and as treatment for medical and veterinary purposes, including products used for contraception and sanitary protection",
+   "before": [],
+   "after": [
+    9.0
+   ]
+  },
+  {
+   "country": "EE",
+   "effective_from": "2025-01-01",
+   "category": "Pharmaceutical products used for medical and veterinary purposes, including products used for contraception and female sanitary protection, and absorbent hygiene products",
+   "before": [
+    9.0
+   ],
+   "after": []
+  },
+  {
+   "country": "EE",
+   "effective_from": "2025-01-01",
+   "category": "Supply, including on loan by libraries, of books, newspapers and periodicals either on physical means of support or supplied electronically or both (including brochures, leaflets and similar printed matter, children's picture, drawing or colouring books, music printed or in manuscript form, maps and hydrographic or similar charts), other than publications wholly or predominantly devoted to advertising and other than publications wholly or predominantly consisting of video content or audible music.",
+   "before": [],
+   "after": [
+    9.0
+   ]
+  },
+  {
+   "country": "EE",
+   "effective_from": "2025-01-01",
+   "category": "Supply, including on loan by libraries, of books, newspapers and periodicals either on physical means of support or supplied electronically, or both, (including brochures, leaflets and similar printed matter, children's picture, drawing or colouring books, music printed or in manuscript form, maps and hydrographic or similar charts), other than publications wholly or predominantly devoted to advertising and other than publications wholly or predominantly consisting of video content or audible music; production of publications of non-profit-making organisations and services related to such production",
+   "before": [
+    9.0
+   ],
+   "after": []
+  }
+ ]
+}

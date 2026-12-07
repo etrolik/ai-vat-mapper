@@ -1,0 +1,22 @@
+invoice_id,line_no,transaction_type,document_date,supplier_country,customer_country,ship_from_country,ship_to_country,b2b_b2c,goods_or_services,description,net_amount,currency,counterparty_vat_id,is_example_data
+INV-1001,1,sale,2026-11-03,PL,PL,PL,PL,B2B,goods,Laptopy Dell Latitude – sprzęt komputerowy,15000.0,PLN,PL5260001246,YES
+INV-1002,1,sale,2026-11-04,PL,PL,PL,PL,B2C,goods,"Pieczywo świeże (chleb, bułki)",800.0,PLN,,YES
+INV-1003,1,sale,2026-11-05,PL,PL,PL,PL,B2C,services,Usługi gastronomiczne – catering okolicznościowy,2500.0,PLN,,YES
+INV-1004,1,sale,2026-11-06,PL,DE,PL,DE,B2B,goods,Części samochodowe wysłane do magazynu w Niemczech,42000.0,PLN,DE813159082,YES
+INV-1005,1,sale,2026-11-07,PL,FR,PL,FR,B2B,goods,Maszyny przemysłowe – dostawa do Francji,88000.0,PLN,FR12345678901,YES
+INV-1006,1,sale,2026-11-10,PL,GB,PL,GB,B2B,goods,Monitory komputerowe – wysyłka do Wielkiej Brytanii,12000.0,PLN,GB123456789,YES
+INV-1007,1,sale,2026-11-12,PL,NL,PL,NL,B2B,services,Usługi doradztwa podatkowego dla klienta z Niderlandów,18000.0,PLN,NL004495445B01,YES
+INV-1008,1,sale,2026-11-13,PL,PL,PL,PL,B2B,services,Usługi księgowe – prowadzenie ksiąg rachunkowych,4500.0,PLN,PL5260250995,YES
+INV-1009,1,sale,2026-11-14,PL,PL,PL,PL,B2B,services,Usługi udzielania kredytów (pośrednictwo finansowe zwolnione z VAT),6000.0,PLN,PL1130001639,YES
+INV-1010,1,sale,2026-11-17,PL,IT,PL,IT,B2C,goods,Słuchawki Bluetooth – wysyłka do osoby fizycznej we Włoszech,350.0,PLN,,YES
+INV-1011,1,sale,2026-11-18,PL,PL,PL,PL,B2B,goods,Książki drukowane (ISBN) – podręczniki,2200.0,PLN,PL5213012237,YES
+INV-1012,1,sale,2026-11-19,PL,PL,PL,PL,B2C,goods,Kwiaty cięte – bukiety,400.0,PLN,,YES
+INV-2001,1,purchase,2026-11-20,DE,PL,DE,PL,B2B,goods,Surowce metalowe nabyte od dostawcy niemieckiego,27500.0,PLN,DE136615081,YES
+INV-2002,1,purchase,2026-11-21,NL,PL,NL,PL,B2B,services,Licencja oprogramowania SaaS / usługi IT od dostawcy z Niderlandów,3200.0,PLN,NL001249270B01,YES
+INV-2003,1,purchase,2026-11-24,PL,PL,PL,PL,B2B,goods,Meble biurowe – biurka i fotele,9800.0,PLN,PL5220002335,YES
+INV-2004,1,purchase,2026-11-25,GB,PL,GB,PL,B2B,services,Usługi prawne kancelarii londyńskiej,7400.0,PLN,GB123456789,YES
+INV-2005,1,purchase,2026-11-26,CZ,PL,CZ,PL,B2B,goods,Komponenty elektroniczne od dostawcy z Czech,15600.0,PLN,CZ00177041,YES
+INV-2006,1,purchase,2026-11-27,PL,PL,PL,PL,B2B,services,Najem powierzchni biurowej w Poznaniu,8200.0,PLN,PL7781472016,YES
+INV-3001,1,sale,2026-11-28,PL,IE,PL,IE,B2B,goods,"Próbki towarów – wartość symboliczna, bez wynagrodzenia handlowego",50.0,PLN,IE3677968QH,YES
+INV-3002,1,sale,2026-12-01,PL,ES,PL,ES,B2B,services,Instalacja i montaż maszyny u klienta w Hiszpanii (usługa związana z towarem / ewentualnie nieruchomością),9000.0,PLN,ESB12345678,YES
+INV-3003,1,sale,2026-12-02,PL,PL,PL,PL,B2B,goods,Towary – opis niepełny,1000.0,PLN,PL5252349174,YES

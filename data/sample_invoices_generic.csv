@@ -1,0 +1,25 @@
+invoice_id,line_no,transaction_type,document_date,supplier_country,customer_country,ship_from_country,ship_to_country,b2b_b2c,goods_or_services,description,net_amount,currency,counterparty_vat_id,is_example_data
+GEN-1001,1,sale,2026-11-02,HOME,HOME,HOME,HOME,B2B,goods,Laptops – IT hardware for office use,12000.00,HOME_CCY,HOME000000001,YES
+GEN-1002,1,sale,2026-11-03,HOME,HOME,HOME,HOME,B2C,goods,Printed books – school textbooks,640.00,HOME_CCY,,YES
+GEN-1003,1,sale,2026-11-04,HOME,HOME,,,B2C,services,Hotel accommodation – 3 nights,450.00,HOME_CCY,,YES
+GEN-1004,1,sale,2026-11-05,HOME,HOME,,,B2B,services,Restaurant and catering services – company event,2100.00,HOME_CCY,HOME000000002,YES
+GEN-1005,1,sale,2026-11-05,HOME,HOME,HOME,HOME,B2C,goods,Food products – bread and milk,380.00,HOME_CCY,,YES
+GEN-1006,1,sale,2026-11-06,HOME,EU_OTHER,HOME,EU_OTHER,B2B,goods,Steel components for machinery,25000.00,HOME_CCY,EU_OTHER123456789,YES
+GEN-1007,1,sale,2026-11-07,HOME,US,HOME,US,B2B,goods,Industrial machinery parts – export,18000.00,HOME_CCY,,YES
+GEN-1008,1,sale,2026-11-08,HOME,EU_OTHER,,,B2B,services,IT consulting services – software implementation,9500.00,HOME_CCY,EU_OTHER987654321,YES
+GEN-1009,1,sale,2026-11-09,HOME,EU_OTHER,HOME,EU_OTHER,B2C,goods,Online shop order – clothing shipped to consumer,120.00,HOME_CCY,,YES
+GEN-1010,1,sale,2026-11-10,HOME,HOME,,,B2B,services,Insurance brokerage and credit intermediation,3000.00,HOME_CCY,HOME000000003,YES
+GEN-1011,1,sale,2026-11-11,HOME,HOME,,,B2B,services,Construction services – subcontractor drywall works,15000.00,HOME_CCY,HOME000000004,YES
+GEN-1012,1,sale,2026-11-12,HOME,HOME,,,B2C,services,Passenger transport – bus tickets,220.00,HOME_CCY,,YES
+GEN-1013,1,sale,2026-11-12,HOME,HOME,HOME,HOME,B2C,goods,Pharmaceutical products – medicines,310.00,HOME_CCY,,YES
+GEN-1014,1,sale,2026-11-13,HOME,HOME,,,B2C,services,Cinema tickets – evening screening,90.00,HOME_CCY,,YES
+GEN-1015,1,sale,2026-11-14,HOME,HOME,HOME,HOME,B2B,goods,Various goods as per attachment,700.00,HOME_CCY,HOME000000005,YES
+GEN-1016,1,sale,2025-06-16,HOME,HOME,HOME,HOME,B2B,goods,Laptops – IT hardware (invoice from June 2025),8000.00,HOME_CCY,HOME000000001,YES
+GEN-1017,1,sale,2025-12-15,HOME,HOME,HOME,HOME,B2C,goods,Food products – bread and milk (December 2025),300.00,HOME_CCY,,YES
+GEN-2001,1,purchase,2026-11-03,HOME,HOME,HOME,HOME,B2B,goods,Office furniture – desks and chairs,4200.00,HOME_CCY,HOME000000006,YES
+GEN-2002,1,purchase,2026-11-04,EU_OTHER,HOME,EU_OTHER,HOME,B2B,goods,Electronic components for production,16000.00,HOME_CCY,EU_OTHER111222333,YES
+GEN-2003,1,purchase,2026-11-05,EU_OTHER,HOME,,,B2B,services,Software licence subscription (SaaS),1200.00,HOME_CCY,EU_OTHER444555666,YES
+GEN-2004,1,purchase,2026-11-06,US,HOME,,,B2B,services,Marketing services – online advertising,2500.00,HOME_CCY,,YES
+GEN-2005,1,purchase,2026-11-07,CN,HOME,CN,HOME,B2B,goods,Imported textiles from outside the EU,7000.00,HOME_CCY,,YES
+GEN-2006,1,purchase,2026-11-08,HOME,HOME,,,B2B,services,Construction works – subcontractor for building project,11000.00,HOME_CCY,HOME000000007,YES
+GEN-2007,1,purchase,2026-11-09,HOME,HOME,,,B2B,services,Accounting services – monthly bookkeeping,900.00,HOME_CCY,HOME000000008,YES

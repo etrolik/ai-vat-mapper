@@ -1,0 +1,23 @@
+code,rate,side,treatment,description_en,description_pl,return_boxes,notes
+IES23,23,sale,domestic,Domestic supply at 23% (standard rate),Sprzedaż krajowa 23% (standard rate),T1 (VAT only),"VAT3 shows the VAT amount in T1, not the net sales value"
+IES135,13.5,sale,domestic,Domestic supply at 13.5% (reduced rate),Sprzedaż krajowa 13.5% (reduced rate),T1 (VAT only),"VAT3 shows the VAT amount in T1, not the net sales value"
+IES09,9,sale,domestic,Domestic supply at 9% (second reduced rate),Sprzedaż krajowa 9% (second reduced rate),T1 (VAT only),"VAT3 shows the VAT amount in T1, not the net sales value"
+IES48,4.8,sale,domestic,Domestic supply at 4.8% (livestock rate),Sprzedaż krajowa 4.8% (livestock rate),T1 (VAT only),"VAT3 shows the VAT amount in T1, not the net sales value"
+IES00,0,sale,domestic,"Domestic supply at 0% (zero-rated, e.g. bread, milk, books, children's clothing)","Sprzedaż krajowa 0% (np. chleb, mleko, książki, odzież dziecięca)",none on VAT3,No VAT; net value only in the RTD / books
+IESEX,0,sale,exempt,"Exempt supply (e.g. financial services, insurance)","Sprzedaż zwolniona (np. usługi finansowe, ubezpieczenia)",none on VAT3,No output VAT; input VAT recovery restricted
+IEE1,0,sale,wdt,Intra-EU supply of goods,Wewnątrzwspólnotowa dostawa towarów,E1,Value (not VAT) in E1; VIES return also required
+IEEXP,0,sale,export,Export of goods outside the EU,Eksport towarów poza UE,none on VAT3,Zero-rated; export evidence required
+IEES1,0,sale,art_28b_sale,B2B services to an EU business customer (general rule: place of supply at customer),Usługi B2B dla firmy z UE (zasada ogólna: miejsce świadczenia u nabywcy),ES1,Value in ES1; VIES return also required
+IEOSS,0,sale,oss,EU B2C distance sales (OSS) – not determined by this tool,Sprzedaż wysyłkowa B2C w UE (OSS) – wymaga osobnego rozliczenia,OSS (separate return),Always sent to manual review in this educational project
+IESRCT,0,sale,domestic_reverse_charge,Construction services as sub-contractor under RCT – VAT reverse charged to principal contractor,Usługi budowlane jako podwykonawca (RCT) – VAT rozlicza główny wykonawca,none (principal accounts),Invoice must say 'VAT on this supply to be accounted for by the principal contractor'
+IEP23,23,purchase,domestic,Domestic purchase at 23% (standard rate) – input VAT,Zakup krajowy 23% – VAT naliczony,T2 (VAT only),Deductible only to the extent it relates to taxable supplies
+IEP135,13.5,purchase,domestic,Domestic purchase at 13.5% (reduced rate) – input VAT,Zakup krajowy 13.5% – VAT naliczony,T2 (VAT only),Deductible only to the extent it relates to taxable supplies
+IEP09,9,purchase,domestic,Domestic purchase at 9% (second reduced rate) – input VAT,Zakup krajowy 9% – VAT naliczony,T2 (VAT only),Deductible only to the extent it relates to taxable supplies
+IEP48,4.8,purchase,domestic,Domestic purchase at 4.8% (livestock rate) – input VAT,Zakup krajowy 4.8% – VAT naliczony,T2 (VAT only),Deductible only to the extent it relates to taxable supplies
+IEP00,0,purchase,domestic,Domestic purchase at 0% (zero-rated),Zakup krajowy 0%,none on VAT3,
+IEACQ23,23,purchase,wnt,Intra-EU acquisition of goods at 23%,Wewnątrzwspólnotowe nabycie towarów 23%,E2 + T1 + T2,Value in E2; self-accounted VAT in T1 with matching T2
+IEACQ135,13.5,purchase,wnt,Intra-EU acquisition of goods at 13.5%,Wewnątrzwspólnotowe nabycie towarów 13.5%,E2 + T1 + T2,Reduced-rate goods
+IERCEU,23,purchase,import_services_28b,Services from an EU supplier – reverse charge,Usługi od dostawcy z UE – odwrotne obciążenie,ES2 + T1 + T2,Value in ES2; VAT self-accounted in T1 and deducted in T2
+IERCNE,23,purchase,import_services_third,Services from a non-EU supplier – reverse charge,Usługi od dostawcy spoza UE – odwrotne obciążenie,T1 + T2,Not reported in ES2 (EU only)
+IEPRCT,13.5,purchase,domestic_reverse_charge,Construction services received from sub-contractor under RCT – reverse charge,Usługi budowlane od podwykonawcy (RCT) – odwrotne obciążenie,T1 + T2,Principal contractor accounts for 13.5% VAT; RCT deduction is separate
+IEIMP,23,purchase,import_goods,Import of goods from outside the EU (incl. postponed accounting),Import towarów spoza UE (w tym odroczone rozliczenie VAT),PA1 + T1 + T2 (postponed accounting),Simplified – always flagged for review (customs)

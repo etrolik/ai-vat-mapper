@@ -1,0 +1,107 @@
+{
+  "_comment": "Country module for Poland. Everything country-specific lives here + tax_codes.csv. Patterns are lower-case and WITHOUT accents (the core strips accents before matching).",
+  "code": "PL",
+  "name_en": "Poland",
+  "name_pl": "Polska",
+  "adjective_en": "Polish",
+  "currency": "PLN",
+  "return_name": "JPK_V7",
+  "catalog": "tax_codes.csv",
+  "sample_invoices": "data/sample_invoices.csv",
+  "coverage": "detailed",
+  "return_boxes_verified": true,
+  "return_boxes_note": "JPK_V7 fields (K_19/K_20 domestic 23%, K_21 WDT, K_22 export, K_23 WNT, K_29 import of services Art. 28b, K_42 other purchases ...) checked against the official Ministry of Finance brochure 'JPK_VAT z deklaracją od 1 lutego 2026'. Checked 2026-12-06; forms change – check before use.",
+  "return_boxes_source": "https://podatki.gov.pl/media/wgbkrejs/broszura-jpk_vat-z-deklaracj%C4%85-od-1-lutego-2026-r.pdf",
+  "standard_rate": 23,
+  "rates": [
+    {
+      "rate": 23,
+      "label": "standard rate"
+    },
+    {
+      "rate": 8,
+      "label": "reduced rate"
+    },
+    {
+      "rate": 5,
+      "label": "reduced rate"
+    },
+    {
+      "rate": 0,
+      "label": "zero rate / exports / WDT"
+    }
+  ],
+  "rates_source": {
+    "url": "https://podatki.gov.pl/en/value-added-tax/general-vat-rules-and-rates",
+    "checked_on": "2026-12-06",
+    "note": "Standard 23%, reduced 8% and 5%, zero rate for exports and intra-EU supplies."
+  },
+  "check_before_use": "Educational data. Rates, product classification (CN/PKWiU) and JPK_V7 fields change - always verify against the current law and the current JPK_V7 structure before any real use.",
+  "legal_refs": {
+    "art_28b_sale": "Article 28b",
+    "wdt": "art. 13 ust. 2 ustawy o VAT (WDT)",
+    "wnt": "art. 9 ustawy o VAT (WNT)",
+    "export": "art. 2 pkt 8 / art. 41 ust. 4 ustawy o VAT (eksport)",
+    "import_services_28b": "Article 28b",
+    "exempt": "art. 43 ustawy o VAT (zwolnienia)"
+  },
+  "b2b_services_rule_label": "art. 28b",
+  "exempt_patterns": [
+    "udzielan\\w* kredyt",
+    "posrednictwo finans",
+    "uslug\\w* finans",
+    "zwolnion\\w* z vat",
+    "ubezpiecze",
+    "rachunk\\w* bankow"
+  ],
+  "exempt_message": "Wykryto sformułowania typowe dla usług finansowych zwolnionych – potwierdź, czy zwolnienie z art. 43 rzeczywiście przysługuje.",
+  "domestic_reverse_charge": {
+    "enabled": false
+  },
+  "local_review_rules": [],
+  "rate_rules": [
+    {
+      "rate": 5,
+      "keywords": [
+        "pieczywo",
+        "chleb",
+        "bulki",
+        "bulka",
+        "ksiaz",
+        "isbn",
+        "mleko",
+        "nabial",
+        "owoce",
+        "warzywa",
+        "sok owoc"
+      ],
+      "reason": "opis wskazuje na towar objęty stawką 5% (np. pieczywo, książki)"
+    },
+    {
+      "rate": 8,
+      "keywords": [
+        "gastronom",
+        "catering",
+        "restaurac",
+        "kwiat",
+        "bukiet",
+        "hotel",
+        "nocleg"
+      ],
+      "reason": "opis wskazuje na towar lub usługę objętą stawką 8% (np. gastronomia, kwiaty)"
+    }
+  ],
+  "standard_rate_keywords": [
+    "laptop",
+    "mebl",
+    "ksiegow",
+    "najem"
+  ],
+  "reduced_rate_hint_patterns": [
+    "pieczywo",
+    "chleb",
+    "ksiaz",
+    "kwiat",
+    "mleko"
+  ]
+}

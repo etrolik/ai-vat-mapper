@@ -1,0 +1,296 @@
+# AI-assisted VAT tax-code mapper (EU-27: 27 country modules)
+
+An educational Python project that maps invoice lines to VAT tax codes the way an indirect-tax technology specialist would design it: **deterministic rules first, a language model second, and Python validation last**. Ambiguous or low-confidence results are flagged for a human (`do weryfikacji ręcznej`).
+
+The project has **one common EU core** and **27 country modules defined as config files**, plus a small **Streamlit web demo**. Version 3 extends the original Poland / Germany / Ireland modules to **all 27 EU Member States**. The rates come from the European Commission's official **TEDB** database. Return-box mapping is **detailed and verified against the official national return form for 26 countries** (v3.2) and **indicative (generic)** for Malta, where no current official box-level guidance could be retrieved.
+
+This is a **portfolio / training** project. It is **not tax advice**, it does not file a return, and the bundled invoices and tax-code catalogs are **fictional / indicative example data**.
+
+Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who already knows VAT engines (ONESOURCE, Vertex, SAP tax codes, JPK, KSeF) and wants a concrete, honest way to talk about *AI-assisted tax automation*.
+
+![Streamlit demo](examples/app_screenshot.png)
+
+## Architecture: EU core + country modules
+
+```
+                       ┌───────────────────────────── EU core (code, same for all) ───────────────────────────┐
+invoice CSV/Excel ───► │ rules.py (place of supply) ─► llm.py (JSON suggestion) ─► validate.py ─► report.py   │ ─► Excel
+                       └───────────▲──────────────────────────▲──────────────────────────▲───────────────────┘
+                                   │ local rules              │ country context          │ country's catalog
+                       ┌───────────┴──────────────────────────┴──────────────────────────┴───────────────────┐
+                       │ countries/<CC>/country.json + tax_codes.csv  (27 modules: PL, DE, IE hand-built;    │
+                       │ 24 generated from official TEDB data by tools/build_eu_modules.py)                   │
+                       └───────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+* **Core**: the place-of-supply logic follows the EU VAT Directive, which every Member State implements. It covers:
+  * domestic supplies
+  * intra-EU supplies of goods (WDT / IGL / E1)
+  * exports
+  * B2B services taxed at the customer's place (Art. 44/196)
+  * intra-EU acquisitions
+  * reverse-charge imports of services
+  * OSS and exemptions (both flagged for review)
+  
+  The LLM layer and the validation layer come next. The core hard-codes no rate, tax code or return box.
+* **Country module**: a folder with two files:
+  * `country.json`: rates and their source, date-dependent rate rules, local rules, keyword hints, legal references and the `return_boxes_verified` flag
+  * `tax_codes.csv`: an ERP-style tax-code table mapped to return boxes, with optional `valid_from` / `valid_to` columns for codes that apply only before or after a rate change
+* This mirrors how tax-content products (ONESOURCE, Vertex) separate a calculation engine from per-jurisdiction content. **Adding a country means adding a folder, not changing the engine.** Scaling from 3 to 27 countries needed no change to the place-of-supply rules.
+
+## EU-27 coverage
+
+**Detailed** means the return boxes were checked against the official, public return form or guidance. **Indicative** means the boxes are a generic mapping by VAT treatment, used only where the official form could not be read (`[generic] Output VAT – domestic supplies at 21 %` …), with `return_boxes_verified = false`. That status shows as a column in the Excel report, on its Summary and Disclaimer sheets, and as a badge and metric in the Streamlit app.
+
+| | Country | Standard / reduced rates (situation on 2026-12-06) | Date-dependent changes modelled (2025–2026) | Domestic reverse charge hint | Return boxes |
+|---|---|---|---|---|---|
+| **AT** | Austria | **20** / 13 / 10 / 4.9 | new 4.9 % for selected staple foods from 1.7.2026 (food lines flagged: split by product) | yes | ✅ **verified**: U 30 2026 |
+| **BE** | Belgium | **21** / 12 / 6 | hotel/camping accommodation 6 → 12 % from 1.3.2026 | yes | ✅ **verified**: Intervat grilles |
+| **BG** | Bulgaria | **20** / 9 | – | yes | ✅ **verified**: справка-декларация (Прил. 13, 2020 form) |
+| **CY** | Cyprus | **19** / 9 / 5 / 3 | – | yes | ✅ **verified**: VAT 4 |
+| **CZ** | Czechia | **21** / 12 | – | yes | ✅ **verified**: DPH 25 5401 vzor 26 |
+| **DE** | Germany | **19** / 7 | restaurant food 7 % from 1.1.2026 | yes | ✅ **verified**: UStVA 2026 |
+| **DK** | Denmark | **25** | – | yes | ✅ **verified**: Momsangivelse (JV 2026-2) |
+| **EE** | Estonia | **24** / 13 / 9 | standard 22 → 24 % from 1.7.2025; accommodation 9 → 13 % and press 5 → 9 % from 1.1.2025 | yes | ✅ **verified**: KMD 2025-07 |
+| **ES** | Spain | **21** / 10 / 4 | – | yes | ✅ **verified**: Modelo 303 2026 |
+| **FI** | Finland | **25.5** / 13.5 / 10 | reduced 14 → 13.5 % from 1.1.2026 (food, restaurants, accommodation, transport, books …) | yes | ✅ **verified**: OmaVero ALV return |
+| **FR** | France | **20** / 10 / 5.5 / 2.1 | electricity / gas no longer listed at 5.5 % in TEDB from 1.3.2026 (flagged, *unverified*) | yes | ✅ **verified**: CA3 3310 2026 |
+| **GR** | Greece (EL) | **24** / 13 / 6 / 4 | – | not modelled | ✅ **verified**: Δήλωση Φ.Π.Α. 050 (2026) |
+| **HR** | Croatia | **25** / 13 / 5 | – | yes | ✅ **verified**: Obrazac PDV 2026 |
+| **HU** | Hungary | **27** / 18 / 5 | – | yes | ✅ **verified**: 2665 (2026) |
+| **IE** | Ireland | **23** / 13.5 / 9 / 4.8 | catering, hot takeaway, hairdressing 13.5 → 9 % from 1.7.2026 | yes (RCT) | ✅ **verified**: VAT3 |
+| **IT** | Italy | **22** / 10 / 5 / 4 | – | yes | ✅ **verified**: IVA/2026 quadri VE/VF/VJ |
+| **LT** | Lithuania | **21** / 12 / 5 | accommodation & passenger transport 9 → 12 %, books 9 → 5 % from 1.1.2026; heating/water no longer at 9 % (flagged, *unverified*) | yes | ✅ **verified**: FR0600 v03 (29A for 12 %) |
+| **LU** | Luxembourg | **17** / 14 / 8 / 3 | – | not modelled | ✅ **verified**: eCDF TVA_DECM 2026 |
+| **LV** | Latvia | **21** / 12 / 5 | – | yes | ✅ **verified**: PVN deklarācija (VID 05/2026) |
+| **MT** | Malta | **18** / 12 / 7 / 5 | – | not modelled | ⚠️ indicative (no official current box guidance) |
+| **NL** | Netherlands | **21** / 9 | – | yes | ✅ **verified**: btw-aangifte (Toelichting 2026) |
+| **PL** | Poland | **23** / 8 / 5 | – | – (abolished 2019) | ✅ **verified**: JPK_V7 |
+| **PT** | Portugal (mainland) | **23** / 13 / 6 | – | yes | ✅ **verified**: DP IVA (model in force) |
+| **RO** | Romania | **21** / 11 | standard 19 → 21 %, reduced 9 % / 5 % → single 11 % from 1.8.2025 | yes | ✅ **verified**: D300 (OPANAF 174/2026) |
+| **SE** | Sweden | **25** / 12 / 6 | food 12 → 6 % from 1.4.2026, temporary until 31.12.2027 | yes | ✅ **verified**: Momsdeklaration |
+| **SI** | Slovenia | **22** / 9.5 / 5 | – | yes | ✅ **verified**: DDV-O |
+| **SK** | Slovakia | **23** / 19 / 5 | standard 20 → 23 %, reduced 10 → 19 / 5 % from 1.1.2025 | yes | ✅ **verified**: DP DPH (from 07/2025) |
+
+Every country also has 0 % codes for exports, intra-EU supplies and reverse-charge lines.
+
+### Where the rates come from (checked 2026-12-06: *check before use*)
+
+* **All 27 countries: EU TEDB** (Taxes in Europe Database, European Commission – DG TAXUD), queried through its official public web service.
+  * `tools/tedb_fetch.py` asks for the situation on 2026-12-06. A compact copy is committed as `countries/_sources/tedb_2026-12-06.json`.
+  * The 2025–2026 changes were found by querying TEDB on the day before and the day of each change. They are in `countries/_sources/tedb_changes_2025_2026.json`.
+  * A test checks that the standard rate of **every** module, PL/DE/IE included, equals TEDB, and that the reduced rates of the 24 generated modules match it.
+* **National tax-authority cross-checks** of the big changes:
+  * EE: EMTA (24 % from 1.7.2025)
+  * RO: ANAF (Law 141/2025, 21 % / 11 % from 1.8.2025)
+  * FI: vero.fi (13.5 % from 1.1.2026)
+  * LT: VMI (12 % from 1.1.2026)
+  * BE: Belgian Official Gazette (accommodation 12 % from 1.3.2026)
+  * AT: BMF / USP (4.9 % from 1.7.2026)
+  * SE: Skatteverket and Riksdagen (food 6 % from 1.4.2026 to 31.12.2027)
+  * DE, IE and PL: as in version 2 (gesetze-im-internet / BMF; Revenue.ie; podatki.gov.pl)
+* **Return boxes (detailed modules only)**:
+  * PL: Ministry of Finance brochure *JPK_VAT z deklaracją od 1 lutego 2026*
+  * DE: BMF *Vordruckmuster USt 1 A 2026*
+  * IE: Revenue *Completing a VAT3 return*
+
+
+### Where the return boxes come from (checked 2026-12-06: *check before use*)
+
+Generated in `tools/build_eu_modules.py` from the box tables in `tools/return_forms.py`. Each `country.json` carries `return_boxes_source` (form, version, URL, check date). Where a form has no separate domestic 0 % line, the module has no `S0` code.
+
+| | Official form / guidance | Version | Source |
+|---|---|---|---|
+| AT | U 30 – Umsatzsteuervoranmeldung (UVA) 2026 | U 30, Version vom 13.03.2026; Ausfüllhilfe U 30a 2026 | [link](https://formulare.bmf.gv.at/service/formulare/inter-Steuern/pdfs/2026/U30.pdf) |
+| BE | Déclaration périodique à la TVA (Intervat) | Intervat help – grilles of cadres II–V (SPF Finances); page not dated | [link](https://eservices.minfin.fgov.be/intervat/static/help/FR/cadre_ii_operations_a_la_sortie.htm) |
+| BG | Справка-декларация за данък върху добавената стойност (Приложение № 13 към чл. 116, ал. 1 от ППЗДДС) | Appendix 13 to the PPZDDS, Word file dated 24.11.2020 (the form still published by NRA on 2026-12-06) | [link](https://nra.bg/wps/portal/nra/documents/taxes/zdds/35c5ece4-a1d9-4c15-92a8-04db8c158a0e) |
+| CY | VAT 4 – Φορολογική Δήλωση ΦΠΑ (Tax For All) | Οδηγός Συμπλήρωσης Φορολογικής Δήλωσης ΦΠΑ (Tax Department; text dated 31/08/2020, republished on gov.cy 01/2026) | [link](https://www.gov.cy/media/sites/167/2026/01/%CE%9F%CE%B4%CE%B7%CE%B3%CF%8C%CF%82-%CE%B3%CE%B9%CE%B1-%CE%A3%CF%85%CE%BC%CF%80%CE%BB%CE%AE%CF%81%CF%89%CF%83%CE%B7-%CE%94%CE%AE%CE%BB%CF%89%CF%83%CE%B7%CF%82-%CE%A6%CE%A0%CE%91-06082024.pdf) |
+| CZ | Přiznání k dani z přidané hodnoty (25 5401) | Tiskopis 25 5401 vzor č. 26; Pokyny 25 5412 vzor č. 22 | [link](https://adisspr.mfcr.cz/dpr/adis/idpr_pub/dph/dp3/pokyny/pokyny_dphdp3.pdf) |
+| DK | Momsangivelse (TastSelv Erhverv) | Den juridiske vejledning 2026-2, A.B.3.3.3.2.1 'Særlige konti'; skat.dk field help | [link](https://info.skat.dk/data.aspx?oid=2068799) |
+| EE | Käibedeklaratsioon (vorm KMD) | Vorm KMD 2025-07 with filling instructions on the reverse (in force in 2026) | [link](https://www.emta.ee/sites/default/files/documents/2025-07/vorm_kmd_2025_07.pdf) |
+| ES | Modelo 303 – IVA autoliquidación | Instrucciones Modelo 303 (2026) and form image of the AEAT 2026 VAT manual | [link](https://sede.agenciatributaria.gob.es/Sede/todas-gestiones/impuestos-tasas/iva/modelo-303-iva-autoliquidacion_/instrucciones-2026/instrucciones-02-12-2t-4t-2026.html) |
+| FI | Arvonlisäveroilmoitus (OmaVero – oma-aloitteisten verojen ilmoitus) | Vero.fi 'Näin ilmoitat arvonlisäveron' – ilmoituksen täyttöohje (2026 rates 25.5/13.5/10) | [link](https://www.vero.fi/yritykset-ja-yhteisot/verot-ja-maksut/arvonlisaverotus/ilmoitus-ja-maksuohjeet/) |
+| FR | Déclaration de TVA CA3 (3310-CA3-SD) | Formulaire 3310-CA3-SD 2026 (n° 5377) and notice 3310-NOT-CA3-SD 2026 (n° 5426) | [link](https://www.impots.gouv.fr/sites/default/files/formulaires/3310-ca3-sd/2026/3310-ca3-sd_5377.pdf) |
+| GR | Δήλωση Φ.Π.Α. (έντυπο 050 – Φ.Π.Α.) | Έκδοση 2026 (AADE form F2 / 050-Φ.Π.Α., 1 page) | [link](https://www.aade.gr/sites/default/files/2026-11/f2_050_fpa_2026.pdf) |
+| HR | Obrazac PDV – prijava poreza na dodanu vrijednost | Obrazac PDV published by Porezna uprava (PDF dated 11.12.2025, valid from 2026, incl. section VII food donations) | [link](https://porezna-uprava.gov.hr/UserDocsImages/Propisi/PDV/Obrazac%20PDV.pdf) |
+| HU | 2665 Áfabevallás (2665A-01 lapok) | 2665 kitöltési útmutató and 2665A nyomtatványkép (NAV, 2026 return) | [link](https://nav.gov.hu/pfile/file?path=%2Fnyomtatvanyok%2Fletoltesek%2Fnyomtatvanykitolto_programok%2Fnyomtatvanykitolto_programok_nav%2F2665%2F2665-kitoltesi-utmutato) |
+| IT | Dichiarazione IVA annuale – Modello IVA/2026 (quadri VE, VF, VJ) | Modello IVA/2026 and Istruzioni IVA/2026 (tax year 2025; latest published annual model) | [link](https://www.agenziaentrate.gov.it/portale/documents/20143/9602686/IVA_ANNUALE_2026_istr.pdf/2a42fb92-1b76-229a-d0f5-06069d79b514) |
+| LT | Mokestinio laikotarpio PVM deklaracija (forma FR0600) | FR0600 versija 03, in force from 2026-01-01 (VA-29 as amended by VA-129 of 22.12.2025); field meanings also from VMI memo KM1739 (the memo itself warns that part of its text is outdated after 2026-01-01) | [link](https://www.vmi.lt/evmi/pridetines-vertes-mokesciu-pakeitimai-nuo-2026-m.) |
+| LU | Déclaration TVA mensuelle/trimestrielle (eCDF TVA_DECM / TVA_DECT) | eCDF form TVA_DECM 2026M1V001 (déclaration de janvier 2026) | [link](https://ecdf.b2g.etat.lu/ecdf/formdocs/2026/TVA_DECM/2026M1V001/TVA_DECM_FORMSTATIC_FR_2026M01_2026M1V001.pdf) |
+| LV | PVN deklarācija (taksācijas perioda deklarācija) | VID metodiskais materiāls 'Par PVN deklarācijas un tās pielikumu aizpildīšanu' (updated 29.05.2026) | [link](https://www.vid.gov.lv/lv/media/2299/download?attachment) |
+| NL | Btw-aangifte (omzetbelasting) | Toelichting bij de btw-aangifte 2026 (Belastingdienst, oktober 2026) | [link](https://download.belastingdienst.nl/belastingdienst/docs/toelichting_bij_btw_aangifte_ob0731t63fd.pdf) |
+| PT | Declaração periódica do IVA (quadro 06 / 06-A) | Instruções da declaração periódica (model in force; the new model of Portaria 298/2026/1 applies only to periods from 07/2027 – Ofício-Circulado 25119/2026) | [link](https://info.portaldasfinancas.gov.pt/pt/apoio_contribuinte/modelos_formularios/iva/Documents/declaracao_periodica_IVA.pdf) |
+| RO | Decont de taxă pe valoarea adăugată (formular 300) | Formular 300 and instrucțiuni, OPANAF nr. 174/2026 | [link](https://static.anaf.ro/static/10/Anaf/formulare/D300_OPANAF_174_2026.pdf) |
+| SE | Momsdeklaration | Skatteverket 'Fylla i momsdeklarationen' (field guidance, fält 05–62) | [link](https://www.skatteverket.se/foretag/moms/deklareramoms/fyllaimomsdeklarationen.4.3a2a542410ab40a421c80004214.html) |
+| SI | Obračun DDV (obrazec DDV-O, eDavki) | DDV-O form (EN version, Aug 2025) and Instructions for completing VAT returns (FURS, Nov 2025) | [link](https://edavki.durs.si/OpenPortal/Dokumenti/ddv_o.n.en.pdf) |
+| SK | Daňové priznanie k DPH (vzor MF/007833/2025-731) | Poučenie na vyplnenie DP k DPH za obdobia od 1. júla 2025 (in force in 2026); § 27 Act 222/2004 as of 1.1.2026 | [link](https://pfseform.financnasprava.sk/Formulare/Poucenia/DPHv25-poucenie.pdf) |
+
+Not verified (generic boxes, reason recorded in `country.json`):
+
+* **MT**: No current official box-by-box guidance from the Commissioner for Revenue was found; the only official text (S.L. 406.09 Value Added Tax (Forms) Regulations) carries the form layouts as images from 2010/2016. Secondary guides exist but were not used.
+
+### What is not verified (and is labelled as such)
+
+* **Return boxes for Malta.** They are generic: no current official box-by-box guidance from the Commissioner for Revenue was found. Each `country.json` lists such items under `unverified`, and the report's Disclaimer sheet and the app repeat them.
+* **Domestic zero rates.** TEDB reports them together with exemptions. Generated modules have a "domestic 0 %" code only where the return form has a 0 % line (or, for Malta, as a placeholder).
+* **Special cases in verified countries.** Partial exemption, corrections, margin schemes and regional rates are not mapped. Italy's periodic LIPE carries totals only, so its codes point to the lines of the annual return (IVA/2026).
+* **LT (FR0600).** From 2026-01-01 field **29A** holds 12 % sales VAT (order VA-129 / VMI notice). The published filling memo KM1739 still labels field 30 as "9 proc." and does not mention 29A; those passages are outdated. Field 30 remains on version 03 for residual 9 %.
+* **BG (Appendix 13).** The official form file is dated 24.11.2020 (still the one published by NRA); the footer still says amounts are in leva, though Bulgaria adopted the euro on 1.1.2026. The 20 % / 9 % cells are unchanged. There is no separate supplier cell for domestic reverse charge.
+* **GR (form 050, 2026).** Codes are the mainland lines; Aegean island rates (17 / 9 / 4 / 3 %) are not modelled.
+* **Regional rates are not modelled.** These include Madeira and Azores, Corsica and the French overseas departments, the Greek islands, and Jungholz/Mittelberg. The Canary Islands, Ceuta and Melilla are outside EU VAT.
+* **Rates TEDB stops listing.** If TEDB no longer lists a category at a reduced rate (FR energy, LT heating/water, RO sporting events), the tool does **not** assume the standard rate. It sends those lines to manual review.
+* **Products split across several rates.** Where TEDB lists one category at several rates (e.g. AT food 4.9 / 10 / 13 %, IT food 4 / 5 / 10 %), the tool does not guess and flags the line ("depends on the CN code").
+* **Domestic reverse-charge categories are indicative keyword hints** (construction, scrap, mobile phones …). The national conditions are not modelled, and these lines always go to review.
+* **The IE 4.8 % livestock rate is not in the TEDB response.** The IE module keeps it from Revenue.ie.
+
+## What it does
+
+1. Reads an Excel or CSV file of invoice lines (country, B2B/B2C, goods/services, description, amount, …).
+2. Loads the **country module** of the reporting entity: tax-code catalog, rates, local rules.
+3. **Python rules** decide the VAT *treatment* (EU core + the country's local rules).
+4. An **LLM** (OpenAI, or an offline mock) suggests a tax code, a rate and a short justification as **structured JSON**. The prompt carries the country context (valid rates, legal references, local rules).
+5. **Validation** checks the suggestion against *that country's* catalog and the rule engine. Unknown codes, rate mismatches, conflicts and low confidence go to manual review.
+6. An **Excel report** is written with a line-by-line sheet, a summary sheet (incl. country module) and a disclaimer.
+
+## Quick start
+
+```bash
+cd ai-vat-mapper
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+# Offline demo – no API key required
+python run.py --mode mock                  # Poland (default, as in version 1)
+python run.py --country DE --mode mock     # Germany – 22 sample lines
+python run.py --country IE --mode mock     # Ireland – 25 sample lines
+python run.py --country SE --mode mock     # any of the 27 – uses the generic EU sample (24 lines)
+python run.py --country FR --input data/sample_invoices_generic.csv --mode mock
+```
+
+Reports are written to `output/vat_mapping_report.xlsx` (PL) and `output/vat_mapping_report_<cc>.xlsx` for the other countries. Pre-generated mock reports are in `examples/` (PL, DE, IE and SE with the generic sample).
+
+**Generic sample** (`data/sample_invoices_generic.csv`): 24 fictional lines that use the placeholders `HOME` (the selected country), `EU_OTHER` (another EU country) and `HOME_CCY` (the country's currency). The same file therefore runs with every module. It covers the following, plus two invoices dated 2025 that show the date-dependent rates:
+* domestic standard and reduced-rate lines (books, hotel, food, transport, medicines, cinema)
+* WDT, export, B2B services to the EU, OSS
+* exempt insurance, domestic reverse charge for construction
+* WNT, reverse-charge services, import of goods
+* one vague line
+
+### Web demo (Streamlit)
+
+```bash
+streamlit run app.py        # opens http://localhost:8501
+```
+
+Choose one of the 27 countries (the dropdown marks each as *detailed* or *indicative*, and a badge shows the return-box status), upload a CSV/XLSX (or use the country's own sample or the generic EU sample), pick **Mock** or **OpenAI** mode, run, inspect statuses and flags, and download the Excel report. The page carries a *demo – not tax advice* disclaimer and a *check before use* note per country. In OpenAI mode, invoice descriptions are sent to the OpenAI API – use example data only.
+
+### Optional: use a real OpenAI key
+
+```bash
+cp .env.example .env
+# edit .env and set OPENAI_API_KEY=sk-...
+python run.py --country DE --mode openai
+```
+
+Without a key, `python run.py` falls back to mock mode automatically. Mock results are clearly labelled `MOCK`. Do **not** commit `.env` or upload real invoices to a public API.
+
+## Project layout
+
+```
+ai-vat-mapper/
+├── run.py                     # command line:  python run.py --country DE --mode mock
+├── app.py                     # Streamlit web demo
+├── vat_mapper/                # the EU core
+│   ├── countries.py           # loads a country module (country.json + catalog), date-dependent rates
+│   ├── models.py              # InvoiceLine, TaxCode, results
+│   ├── catalog.py             # load a tax-code table
+│   ├── io_utils.py            # read CSV / Excel invoices
+│   ├── rules.py               # place-of-supply rules (+ local rules from the module)
+│   ├── llm.py                 # OpenAI client + offline mock (pluggable), country-aware prompt
+│   ├── validate.py            # catalog + rule checks, human-in-the-loop flags
+│   ├── report.py              # Excel workbook (+ DataFrame helper for the web demo)
+│   └── pipeline.py            # wires the layers together
+├── countries/                 # one folder per country = the "tax content"
+│   ├── PL/ DE/ IE/            # hand-built, detailed (verified return boxes)
+│   ├── AT/ BE/ … SK/          # 24 generated modules (TEDB rates; 23 with verified return boxes)
+│   └── _sources/              # TEDB snapshot 2026-12-06 + 2025-2026 changes (evidence)
+├── tools/
+│   ├── tedb_fetch.py          # downloads rates from the official TEDB web service
+│   └── build_eu_modules.py    # generates the 24 modules from the TEDB data
+├── data/
+│   ├── sample_invoices.csv        # PL – 21 fictional lines (unchanged from v1)
+│   ├── sample_invoices_de.csv     # DE entity – 22 fictional lines
+│   ├── sample_invoices_ie.csv     # IE entity – 25 fictional lines
+│   └── sample_invoices_generic.csv # 24 fictional lines for ANY country (HOME / EU_OTHER placeholders)
+├── examples/                  # pre-generated reports (mock mode) + screenshot of the demo
+├── tests/                     # pytest: core, country modules, EU-27 consistency, Streamlit smoke test
+├── PRZEWODNIK.md              # step-by-step learning guide (Polish)
+└── README.md                  # this file (English, for GitHub)
+```
+
+## Adding or maintaining a country
+
+* **Generated countries (24):**
+  1. Refresh the official data with `python tools/tedb_fetch.py <date>`.
+  2. Record any new rate change in `countries/_sources/tedb_changes_2025_2026.json`.
+  3. Run `python tools/build_eu_modules.py`.
+  4. Run `pytest -q`. The tests compare every module with the TEDB snapshot.
+  
+  Edit the generator (its `META`, keyword groups and notes), not the generated JSON.
+* **Return boxes of generated countries:** edit `tools/return_forms.py` (one entry per country: form, version, URL, boxes per treatment and rate), then re-run the generator. A country listed there gets `return_boxes_verified = true`; tests check that every catalog code carries the box text recorded from the official form. Countries in `UNVERIFIABLE` stay indicative with the reason shown.
+* **Hand-built countries (PL, DE, IE)**: edit `country.json` / `tax_codes.csv` directly.
+
+No change to the core is needed (a test copies a country folder and runs the whole pipeline to prove it).
+
+## Sample scenarios
+
+| Entity | What the sample lines cover |
+|---|---|
+| **PL** | domestic 23/8/5 %, WDT, export to the UK, art. 28b services, exempt financial services, B2C OSS case, WNT, import of services, three deliberately ambiguous lines |
+| **DE** | 19 % / 7 % (books, food, catering food from 2026), ig. Lieferung (Kz 41), Swiss export (Kz 43), B2B service to NL (Kz 21), § 13b purchases (Kz 46/47, 84/85), construction reverse charge, buffet *with drinks* (split needed), exempt credit brokerage, OSS, import |
+| **IE** | 23 / 13.5 / 9 / 4.8 / 0 %, restaurant meals before and after 1 July 2026, E1 / ES1 / ES2 reporting, RCT construction reverse charge on both sides, livestock, exempt loan arrangement, OSS, import |
+| **Any of the 27** | the generic EU sample: 24 lines, see above |
+
+Mock-mode results (all fictional data):
+* **PL** 21 lines → 16 OK / 5 manual review
+* **DE** 22 lines → 15 OK / 7 manual review
+* **IE** 25 lines → 18 OK / 7 manual review
+* **Generic sample** (24 lines): 13–19 OK per generated country, e.g. SE 17 OK / 7 review.
+
+The bespoke PL/DE/IE samples are in the national language. PL/DE keywords therefore do not match the English generic file, and more lines are flagged there.
+
+## Tests
+
+```bash
+pytest -q
+```
+
+301 tests. They cover the main VAT treatments, the validation guardrails (unknown code, rate mismatch, rule conflict, low confidence, a code from another country's catalog), data integrity of every country module (catalog rates ⊆ declared rates, documented source), date-dependent rates, local reverse-charge rules, a regression test that Poland's results are unchanged from version 1, and a smoke test of the Streamlit app. For each of the 27 countries, parametrized tests also check:
+* the config schema and the return-box flag
+* for the 20 generated countries with verified boxes: an official source (form, version, URL, check date) and every catalog code mapped to the recorded box
+* catalog codes, rates and the required treatments
+* that rates match the TEDB snapshot
+* an end-to-end mock run of the generic sample
+* the 2025–2026 date-dependent rates (EE, RO, FI, SE, LT, BE, AT)
+
+## Honest CV bullets
+
+These describe the project accurately. Do not claim a production VAT engine, country-specific legal expertise in 27 countries, or a trained private model.
+
+- Built a VAT tax-code mapping tool in Python covering all 27 EU Member States. It has a common EU place-of-supply rule core and per-country configuration modules: rates, date-dependent rate changes and ERP-style tax-code catalogs.
+- Sourced the VAT rates for all 27 countries from the European Commission's TEDB web service (a SOAP client written in Python). I captured the 2025–2026 rate changes with effective dates (e.g. EE, RO, FI, LT, BE, SE, AT) and cross-checked the major ones on national tax-authority sites. Automated tests keep every module consistent with the official snapshot.
+- Mapped every tax code to periodic VAT-return boxes for 26 of the 27 EU countries, verified against the official national forms or guidance current in 2026 (e.g. JPK_V7, UStVA, VAT3, CA3, Modelo 303, U 30, Φ2 050, FR0600, справка-декларация). Each mapping records the form version and source. Malta is labelled as indicative, with the reason, because no current official box-level guidance could be retrieved.
+- Added an LLM suggestion layer (OpenAI, country context in the prompt) with structured JSON output and validation against the country's catalog, including code validity dates. A human-in-the-loop workflow flags low-confidence results, unknown codes, rule conflicts and products split across several rates. Offline mock mode; 301 automated pytest tests.
+- Delivered a Streamlit web demo (27-country selection, CSV/XLSX upload, Excel report download) as a proof of concept on fictional example data.
+
+## Important limits
+
+- Rules are simplified and assume one invoice line and a reporting entity in the selected country.
+- There is no VIES call, no triangulation / chain-transaction logic, no full OSS calculation, and no customs import declaration flow.
+- Rates, return boxes and keyword rules in the country modules are **example data for a portfolio project**, were checked on 2026-12-06 and **must be checked before any real use**. The DE Kennzahlen change with each year's form. Return boxes are verified for 26 countries and generic for Malta.
+- Keyword hints for the 24 generated modules are English (derived from TEDB category names). Product-level (CN code) rate splits are flagged, not decided.
+- Messages and justifications are written in Polish (the project's learner); making them multilingual is a good exercise.
+- A language model can be wrong. The validation layer exists for that reason.
+
+If you are learning the code, start with **[PRZEWODNIK.md](PRZEWODNIK.md)** (Polish).

@@ -1,0 +1,26 @@
+invoice_id,line_no,transaction_type,document_date,supplier_country,customer_country,ship_from_country,ship_to_country,b2b_b2c,goods_or_services,description,net_amount,currency,counterparty_vat_id,is_example_data
+IE-1001,1,sale,2026-11-02,IE,IE,IE,IE,B2B,goods,Laptops – IT hardware for office,11000.00,EUR,IE0000001A,YES
+IE-1002,1,sale,2026-11-03,IE,IE,IE,IE,B2C,goods,Children's clothing and shoes,720.00,EUR,,YES
+IE-1003,1,sale,2026-11-04,IE,IE,IE,IE,B2C,goods,Fresh bread and milk – bakery counter,410.00,EUR,,YES
+IE-1004,1,sale,2026-11-05,IE,IE,IE,IE,B2C,goods,Printed books – school textbooks,980.00,EUR,,YES
+IE-1005,1,sale,2026-11-06,IE,IE,IE,IE,B2C,services,Restaurant meals – food only,1850.00,EUR,,YES
+IE-1006,1,sale,2026-05-15,IE,IE,IE,IE,B2C,services,Restaurant meals – food only (May 2026),1700.00,EUR,,YES
+IE-1007,1,sale,2026-11-09,IE,IE,IE,IE,B2C,services,Hairdressing services – salon,640.00,EUR,,YES
+IE-1008,1,sale,2026-11-10,IE,IE,IE,IE,B2B,services,Hotel accommodation – staff conference,5200.00,EUR,IE0000002B,YES
+IE-1009,1,sale,2026-11-11,IE,IE,IE,IE,B2B,services,Cleaning services – office premises,1900.00,EUR,IE0000003C,YES
+IE-1010,1,sale,2026-11-12,IE,IE,IE,IE,B2B,goods,Livestock – cattle for breeding,14500.00,EUR,IE0000004D,YES
+IE-1011,1,sale,2026-11-13,IE,DE,IE,DE,B2B,goods,Machine parts – delivery to Germany,52000.00,EUR,DE000000011,YES
+IE-1012,1,sale,2026-11-16,IE,FR,IE,FR,B2B,goods,Medical devices – delivery to France,36500.00,EUR,FR00000000003,YES
+IE-1013,1,sale,2026-11-17,IE,GB,IE,GB,B2B,goods,Pharmaceutical packaging – shipment to Great Britain,24000.00,EUR,GB000000001,YES
+IE-1014,1,sale,2026-11-18,IE,NL,IE,NL,B2B,services,Software consulting for customer in the Netherlands,17500.00,EUR,NL000000002B01,YES
+IE-1015,1,sale,2026-11-19,IE,IE,IE,IE,B2B,services,Construction services – subcontract works (RCT),30000.00,EUR,IE0000005E,YES
+IE-1016,1,sale,2026-11-20,IE,IE,IE,IE,B2B,services,Loan arrangement – financial services (exempt),8800.00,EUR,IE0000006F,YES
+IE-1017,1,sale,2026-11-23,IE,IT,IE,IT,B2C,goods,Headphones – shipped to a private customer in Italy,260.00,EUR,,YES
+IE-1018,1,sale,2026-11-24,IE,DE,IE,DE,B2B,services,On-site installation of equipment in Germany,12000.00,EUR,DE000000012,YES
+IE-1019,1,sale,2026-11-25,IE,IE,IE,IE,B2B,goods,Goods – description incomplete,1200.00,EUR,IE0000007G,YES
+IE-2001,1,purchase,2026-11-26,IE,IE,IE,IE,B2B,goods,Office furniture – desks and chairs,7600.00,EUR,IE0000008H,YES
+IE-2002,1,purchase,2026-11-27,DE,IE,DE,IE,B2B,goods,Metal components from a German supplier,19800.00,EUR,DE000000013,YES
+IE-2003,1,purchase,2026-11-30,NL,IE,NL,IE,B2B,services,SaaS software licence from a Dutch provider,4200.00,EUR,NL000000003B01,YES
+IE-2004,1,purchase,2026-12-01,US,IE,US,IE,B2B,services,Cloud hosting services (USA),5100.00,EUR,US000000002,YES
+IE-2005,1,purchase,2026-12-02,IE,IE,IE,IE,B2B,services,Construction services – sub-contractor invoice (RCT),21000.00,EUR,IE0000009J,YES
+IE-2006,1,purchase,2026-12-03,CN,IE,CN,IE,B2B,goods,Electronic components – import from China,13400.00,EUR,CN000000002,YES

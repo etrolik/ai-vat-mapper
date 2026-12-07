@@ -1,0 +1,18 @@
+code,rate,side,treatment,description_en,description_pl,return_boxes,notes
+UA19,19,sale,domestic,Domestic supply at 19% (standard rate),Sprzedaż krajowa 19% (stawka podstawowa),KZ 81,Bemessungsgrundlage in Kz 81; Steuer wird berechnet
+UA07,7,sale,domestic,Domestic supply at 7% (reduced rate),Sprzedaż krajowa 7% (stawka obniżona),KZ 86,"E.g. food, books, accommodation, restaurant food (from 1 Jan 2026); drinks stay at 19%"
+UA00,0,sale,domestic_zero,Domestic supply at 0% (e.g. certain photovoltaic supplies),Sprzedaż krajowa 0% (np. część instalacji fotowoltaicznych),KZ 87,Only for a specific 0% rule (§ 12 Abs. 3 UStG)
+UAFREI,0,sale,exempt,Exempt supply without input VAT deduction (§ 4 Nr. 8 ff. UStG),Sprzedaż zwolniona bez prawa do odliczenia (§ 4 Nr. 8 i nast. UStG),KZ 48,"E.g. credit and financial services, insurance"
+UAIGL,0,sale,wdt,Intra-Community supply of goods (§ 4 Nr. 1b UStG),Wewnątrzwspólnotowa dostawa towarów (§ 4 Nr. 1b UStG),KZ 41,Customer VAT ID required; also Zusammenfassende Meldung (ZM)
+UAEXP,0,sale,export,Export supply (§ 4 Nr. 1a UStG),Eksport towarów (§ 4 Nr. 1a UStG),KZ 43,Export evidence (Ausfuhrnachweis) required
+UA21,0,sale,art_28b_sale,B2B services to EU business customer – not taxable in Germany (§ 3a Abs. 2 / § 18b UStG),Usługi B2B dla firmy z UE – nieopodatkowane w DE (§ 3a ust. 2 / § 18b UStG),KZ 21,Also reported in the ZM; general rule: place of supply at the customer
+UAOSS,0,sale,oss,EU B2C distance sales (OSS) – not determined by this tool,Sprzedaż wysyłkowa B2C w UE (OSS) – wymaga osobnego rozliczenia,OSS (separate return),Always sent to manual review in this educational project
+UA13B,0,sale,domestic_reverse_charge,"Domestic reverse charge – supplier side (e.g. construction services, § 13b Abs. 2 Nr. 4 UStG)","Krajowe odwrotne obciążenie – strona dostawcy (np. usługi budowlane, § 13b ust. 2 pkt 4 UStG)",KZ 60,Invoice without VAT; customer owes the tax (§ 13b Abs. 5 UStG). Conditions must be checked
+VS19,19,purchase,domestic,Domestic purchase at 19% (input VAT),Zakup krajowy 19% – VAT naliczony,KZ 66,Vorsteuer aus Rechnungen anderer Unternehmer
+VS07,7,purchase,domestic,Domestic purchase at 7% (input VAT),Zakup krajowy 7% – VAT naliczony,KZ 66,
+VSIGE19,19,purchase,wnt,Intra-Community acquisition of goods at 19%,Wewnątrzwspólnotowe nabycie towarów 19%,KZ 89 + KZ 61,"Output VAT in Kz 89, matching input VAT in Kz 61"
+VSIGE07,7,purchase,wnt,Intra-Community acquisition of goods at 7%,Wewnątrzwspólnotowe nabycie towarów 7%,KZ 93 + KZ 61,Reduced-rate goods
+VS13BEU,19,purchase,import_services_28b,Services from an EU supplier – reverse charge (§ 13b Abs. 1 UStG),Usługi od dostawcy z UE – odwrotne obciążenie (§ 13b ust. 1 UStG),KZ 46 / KZ 47 + KZ 67,Customer accounts for German VAT
+VS13BNE,19,purchase,import_services_third,Services from a non-EU supplier – reverse charge (§ 13b Abs. 2 Nr. 1 UStG),Usługi od dostawcy spoza UE – odwrotne obciążenie (§ 13b ust. 2 pkt 1 UStG),KZ 84 / KZ 85 + KZ 67,Customer accounts for German VAT
+VS13BBAU,19,purchase,domestic_reverse_charge,Domestic reverse charge – construction services received (§ 13b Abs. 2 Nr. 4 UStG),Krajowe odwrotne obciążenie – otrzymane usługi budowlane (§ 13b ust. 2 pkt 4 UStG),KZ 84 / KZ 85 + KZ 67,Only if the recipient is itself a construction contractor (§ 13b Abs. 5 UStG)
+VSEUST,19,purchase,import_goods,Import of goods from outside the EU (import VAT),Import towarów spoza UE (EUSt),KZ 62,Simplified – always flagged for review (customs / Einfuhrumsatzsteuer)

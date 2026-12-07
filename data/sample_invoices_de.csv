@@ -1,0 +1,23 @@
+invoice_id,line_no,transaction_type,document_date,supplier_country,customer_country,ship_from_country,ship_to_country,b2b_b2c,goods_or_services,description,net_amount,currency,counterparty_vat_id,is_example_data
+DE-1001,1,sale,2026-11-02,DE,DE,DE,DE,B2B,goods,Laptops Dell Latitude – IT-Hardware,12000.00,EUR,DE000000001,YES
+DE-1002,1,sale,2026-11-03,DE,DE,DE,DE,B2C,goods,Fachbücher (gedruckt) – Lehrbücher,640.00,EUR,,YES
+DE-1003,1,sale,2026-11-04,DE,DE,DE,DE,B2B,goods,Lebensmittel – Backwaren für Kantine,2100.00,EUR,DE000000002,YES
+DE-1004,1,sale,2026-11-05,DE,DE,DE,DE,B2B,services,Catering Betriebsfeier – nur Speisen,3400.00,EUR,DE000000003,YES
+DE-1005,1,sale,2026-11-06,DE,AT,DE,AT,B2B,goods,Maschinenteile – Lieferung nach Österreich,45000.00,EUR,ATU00000001,YES
+DE-1006,1,sale,2026-11-09,DE,FR,DE,FR,B2B,goods,Industrieausrüstung – Lieferung nach Frankreich,78000.00,EUR,FR00000000001,YES
+DE-1007,1,sale,2026-11-10,DE,CH,DE,CH,B2B,goods,Messgeräte – Versand in die Schweiz,19500.00,EUR,CHE-000.000.001,YES
+DE-1008,1,sale,2026-11-11,DE,NL,DE,NL,B2B,services,Steuerberatung für Kunden in den Niederlanden,14000.00,EUR,NL000000001B01,YES
+DE-1009,1,sale,2026-11-12,DE,DE,DE,DE,B2B,services,Buchhaltung – Führung der Finanzbuchhaltung,5200.00,EUR,DE000000004,YES
+DE-1010,1,sale,2026-11-13,DE,DE,DE,DE,B2B,services,"Kreditvermittlung (Finanzdienstleistung, steuerfrei)",7500.00,EUR,DE000000005,YES
+DE-1011,1,sale,2026-11-16,DE,ES,DE,ES,B2C,goods,Kopfhörer Bluetooth – Versand an Privatperson in Spanien,290.00,EUR,,YES
+DE-1012,1,sale,2026-11-17,DE,DE,DE,DE,B2B,services,Bauleistungen: Trockenbauarbeiten als Subunternehmer,26000.00,EUR,DE000000006,YES
+DE-1013,1,sale,2026-11-18,DE,DE,DE,DE,B2B,services,Buffet inkl. Getränke (Pauschalpreis) für Firmenevent,4800.00,EUR,DE000000007,YES
+DE-1014,1,sale,2026-11-19,DE,IE,DE,IE,B2B,services,Installation einer Maschine beim Kunden in Irland,9500.00,EUR,IE0000001A,YES
+DE-1015,1,sale,2026-11-20,DE,DE,DE,DE,B2B,goods,Waren – Beschreibung unvollständig,1000.00,EUR,DE000000008,YES
+DE-2001,1,purchase,2026-11-23,DE,DE,DE,DE,B2B,goods,Büromöbel – Schreibtische und Stühle,8900.00,EUR,DE000000009,YES
+DE-2002,1,purchase,2026-11-24,PL,DE,PL,DE,B2B,goods,Elektronische Komponenten von einem polnischen Lieferanten,21500.00,EUR,PL0000000001,YES
+DE-2003,1,purchase,2026-11-25,FR,DE,FR,DE,B2B,goods,Lebensmittel – Großhandel (Tiefkühlkost),6200.00,EUR,FR00000000002,YES
+DE-2004,1,purchase,2026-11-26,IE,DE,IE,DE,B2B,services,Software-Lizenz SaaS von einem irischen Anbieter,3600.00,EUR,IE0000002B,YES
+DE-2005,1,purchase,2026-11-27,US,DE,US,DE,B2B,services,Cloud-Hosting-Dienste (USA),4100.00,EUR,US000000001,YES
+DE-2006,1,purchase,2026-11-30,DE,DE,DE,DE,B2B,services,Steuerberatung – Jahresabschluss,3300.00,EUR,DE000000010,YES
+DE-2007,1,purchase,2026-12-01,CN,DE,CN,DE,B2B,goods,Elektronische Bauteile – Import aus China,15800.00,EUR,CN000000001,YES

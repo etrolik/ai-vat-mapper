@@ -1,0 +1,130 @@
+{
+  "_comment": "Country module for Germany (indicative). Edit rates/rules here; the core code does not change.",
+  "code": "DE",
+  "name_en": "Germany",
+  "name_pl": "Niemcy",
+  "adjective_en": "German",
+  "currency": "EUR",
+  "return_name": "UStVA (Umsatzsteuer-Voranmeldung) Kennzahlen",
+  "catalog": "tax_codes.csv",
+  "sample_invoices": "data/sample_invoices_de.csv",
+  "coverage": "detailed",
+  "return_boxes_verified": true,
+  "return_boxes_note": "UStVA Kennzahlen checked against the official BMF Vordruckmuster USt 1 A 2026. Checked 2026-12-06; forms change – check before use.",
+  "return_boxes_source": "https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-vordruckmuster-USt-voranmeldung-2026.pdf",
+  "standard_rate": 19,
+  "rates": [
+    {
+      "rate": 19,
+      "label": "Regelsteuersatz (§ 12 Abs. 1 UStG)"
+    },
+    {
+      "rate": 7,
+      "label": "ermäßigter Steuersatz (§ 12 Abs. 2 UStG)"
+    },
+    {
+      "rate": 0,
+      "label": "0 % in specific cases (§ 12 Abs. 3 UStG), exports, ig. Lieferungen"
+    }
+  ],
+  "rates_source": {
+    "url": "https://www.gesetze-im-internet.de/ustg_1980/__12.html",
+    "checked_on": "2026-12-06",
+    "additional_sources": [
+      "https://www.bundesfinanzministerium.de/Content/DE/Standardartikel/Themen/Steuern/das-aendert-sich-2026.html",
+      "https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-vordruckmuster-USt-voranmeldung-2026.pdf"
+    ],
+    "note": "19% standard, 7% reduced. From 1 Jan 2026 restaurant and catering FOOD is permanently 7% (drinks stay 19%). Kennzahlen follow the official USt 1 A 2026 form; the form changes yearly."
+  },
+  "check_before_use": "Indicative only. Verify rates and Kennzahlen against the Vordruckmuster of the relevant year and with a German tax adviser before any real use. Kennzahlen can change from year to year.",
+  "legal_refs": {
+    "art_28b_sale": "§ 3a Abs. 2, § 18b UStG (B2B-Leistungen im EU-Ausland, Kz 21, ZM)",
+    "wdt": "§ 4 Nr. 1b i.V.m. § 6a UStG (innergemeinschaftliche Lieferung, Kz 41)",
+    "wnt": "§ 1a UStG (innergemeinschaftlicher Erwerb)",
+    "export": "§ 4 Nr. 1a i.V.m. § 6 UStG (Ausfuhrlieferung)",
+    "import_services_28b": "§ 13b Abs. 1 UStG (Reverse Charge, EU-Leistungen)",
+    "import_services_third": "§ 13b Abs. 2 Nr. 1 UStG",
+    "domestic_reverse_charge": "§ 13b Abs. 2 Nr. 4 und Abs. 5 UStG (Bauleistungen)",
+    "exempt": "§ 4 Nr. 8 ff. UStG (Steuerbefreiungen)"
+  },
+  "b2b_services_rule_label": "§ 3a Abs. 2 UStG",
+  "exempt_patterns": [
+    "kreditvermittlung",
+    "finanzdienst",
+    "versicherung",
+    "kreditgewahrung",
+    "steuerfrei nach",
+    "wohnraumvermietung"
+  ],
+  "exempt_message": "Beschreibung deutet auf eine steuerfreie Leistung (z. B. Finanz-/Versicherungsleistung, § 4 Nr. 8 ff. UStG) – Befreiung und Option zur Steuerpflicht prüfen.",
+  "domestic_reverse_charge": {
+    "enabled": true,
+    "patterns": [
+      "bauleistung",
+      "trockenbau",
+      "rohbau",
+      "subunternehmer",
+      "bauarbeiten",
+      "estricharbeiten"
+    ],
+    "message": "Mögliche Bauleistung nach § 13b Abs. 2 Nr. 4 UStG (Reverse Charge im Inland): Voraussetzung ist, dass der Leistungsempfänger selbst Bauleistungen erbringt (§ 13b Abs. 5 UStG) – bitte prüfen."
+  },
+  "local_review_rules": [
+    {
+      "id": "de_drinks",
+      "patterns": [
+        "getrank",
+        "buffet inkl"
+      ],
+      "message": "Getränke unterliegen 19 % (nicht 7 %). Bei Kombiangeboten/Buffets ist eine Aufteilung nötig (pauschal 30 % Getränkeanteil möglich) – manuell prüfen."
+    }
+  ],
+  "rate_rules": [
+    {
+      "rate": 7,
+      "keywords": [
+        "lebensmittel",
+        "backwaren",
+        "bucher",
+        "fachbuch",
+        "lehrbuch",
+        "zeitung",
+        "zeitschrift",
+        "blumen",
+        "ubernachtung",
+        "beherbergung"
+      ]
+    },
+    {
+      "rate": 7,
+      "valid_from": "2026-01-01",
+      "keywords": [
+        "speisen",
+        "restaurant",
+        "verpflegung",
+        "catering",
+        "buffet"
+      ]
+    }
+  ],
+  "standard_rate_keywords": [
+    "laptop",
+    "mobel",
+    "buchhaltung",
+    "steuerberatung",
+    "rechtsberatung",
+    "software",
+    "hardware",
+    "miete",
+    "beratung",
+    "reparatur",
+    "komponenten",
+    "metall",
+    "elektro"
+  ],
+  "reduced_rate_hint_patterns": [
+    "lebensmittel",
+    "backwaren",
+    "bucher"
+  ]
+}

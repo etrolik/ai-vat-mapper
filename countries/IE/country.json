@@ -1,0 +1,172 @@
+{
+  "_comment": "Country module for Ireland (indicative). Edit rates/rules here; the core code does not change.",
+  "code": "IE",
+  "name_en": "Ireland",
+  "name_pl": "Irlandia",
+  "adjective_en": "Irish",
+  "currency": "EUR",
+  "return_name": "VAT3 (boxes T1/T2/E1/E2/ES1/ES2/PA1)",
+  "catalog": "tax_codes.csv",
+  "sample_invoices": "data/sample_invoices_ie.csv",
+  "coverage": "detailed",
+  "return_boxes_verified": true,
+  "return_boxes_note": "VAT3 boxes (T1, T2, E1, E2, ES1, ES2, PA1) checked against Revenue's 'Completing a VAT3 return' guidance. Checked 2026-12-06; forms change – check before use.",
+  "return_boxes_source": "https://www.revenue.ie/en/vat/accounting-for-vat/how-to-account-for-value-added-tax/completing-vat3-return.aspx",
+  "standard_rate": 23,
+  "rates": [
+    {
+      "rate": 23,
+      "label": "standard rate"
+    },
+    {
+      "rate": 13.5,
+      "label": "reduced rate"
+    },
+    {
+      "rate": 9,
+      "label": "second reduced rate"
+    },
+    {
+      "rate": 4.8,
+      "label": "livestock rate"
+    },
+    {
+      "rate": 0,
+      "label": "zero rate"
+    }
+  ],
+  "rates_source": {
+    "url": "https://www.revenue.ie/en/vat/vat-rates/search-vat-rates/current-vat-rates.aspx",
+    "checked_on": "2026-12-06",
+    "additional_sources": [
+      "https://www.revenue.ie/en/vat/vat-rates/what-are-vat-rates/second-reduced-rate-vat.aspx",
+      "https://www.revenue.ie/en/vat/accounting-for-vat/how-to-account-for-value-added-tax/completing-vat3-return.aspx",
+      "https://www.revenue.ie/en/tax-professionals/tdm/value-added-tax/part11-immovable-goods/construction-services/construction-servcies-20250102075627.pdf"
+    ],
+    "note": "From 1 Jan 2026: 23 / 13.5 / 9 / 4.8. Restaurant/catering, hot takeaway food and hairdressing moved from 13.5% to 9% on 1 July 2026 - the rate rules below are date-dependent."
+  },
+  "check_before_use": "Indicative only. Verify rates (e.g. the 1 July 2026 change for catering) and VAT3 box usage with Revenue.ie and an Irish tax adviser before any real use.",
+  "legal_refs": {
+    "art_28b_sale": "VATCA 2010 - general B2B rule for services (reported in ES1)",
+    "wdt": "VATCA 2010 - intra-Community supply of goods (E1)",
+    "wnt": "VATCA 2010 - intra-Community acquisition (E2, T1/T2)",
+    "export": "VATCA 2010 - zero-rated export",
+    "import_services_28b": "VATCA 2010 s.12 - reverse charge on services received (ES2, T1/T2)",
+    "domestic_reverse_charge": "VATCA 2010 s.16(2) / RCT - construction services reverse charge (T1/T2)",
+    "exempt": "VATCA 2010 Sch. 1 - exempt activities"
+  },
+  "b2b_services_rule_label": "general B2B rule (VATCA 2010)",
+  "exempt_patterns": [
+    "financial services",
+    "loan arrangement",
+    "insurance",
+    "credit arrangement",
+    "exempt supply"
+  ],
+  "exempt_message": "Description looks like an exempt supply (e.g. financial services / insurance, VATCA 2010 Schedule 1) – confirm the exemption applies and the effect on input VAT recovery.",
+  "domestic_reverse_charge": {
+    "enabled": true,
+    "patterns": [
+      "construction services",
+      "subcontract",
+      "sub-contract",
+      "rct"
+    ],
+    "message": "Possible construction services under RCT (reverse charge): applies only between a sub-contractor and a principal contractor for relevant contracts – confirm RCT status and the invoice wording."
+  },
+  "local_review_rules": [
+    {
+      "id": "ie_alcohol_drinks",
+      "patterns": [
+        "alcohol",
+        "soft drink",
+        "bottled water"
+      ],
+      "message": "Alcohol, soft drinks and bottled water are excluded from the 9% catering rate (23%) – split the line manually."
+    }
+  ],
+  "rate_rules": [
+    {
+      "rate": 0,
+      "keywords": [
+        "bread",
+        "milk",
+        "books",
+        "textbook",
+        "ebook",
+        "newspaper",
+        "children's clothing",
+        "childrens clothing"
+      ]
+    },
+    {
+      "rate": 9,
+      "valid_from": "2026-07-01",
+      "keywords": [
+        "restaurant",
+        "catering",
+        "hairdress",
+        "takeaway"
+      ]
+    },
+    {
+      "rate": 13.5,
+      "valid_to": "2026-06-30",
+      "keywords": [
+        "restaurant",
+        "catering",
+        "hairdress",
+        "takeaway"
+      ]
+    },
+    {
+      "rate": 9,
+      "keywords": [
+        "electricity",
+        "gas supply",
+        "periodical",
+        "magazine"
+      ]
+    },
+    {
+      "rate": 4.8,
+      "keywords": [
+        "livestock",
+        "greyhound",
+        "cattle"
+      ]
+    },
+    {
+      "rate": 13.5,
+      "keywords": [
+        "hotel",
+        "accommodation",
+        "guesthouse",
+        "cinema",
+        "theatre",
+        "cleaning services",
+        "repair services",
+        "building works",
+        "heating oil",
+        "tour guide"
+      ]
+    }
+  ],
+  "standard_rate_keywords": [
+    "laptop",
+    "furniture",
+    "accounting",
+    "consult",
+    "legal",
+    "software",
+    "hardware",
+    "tax advis",
+    "components",
+    "metal"
+  ],
+  "reduced_rate_hint_patterns": [
+    "bread",
+    "milk",
+    "books"
+  ]
+}

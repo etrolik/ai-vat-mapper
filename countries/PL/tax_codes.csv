@@ -1,0 +1,18 @@
+code,rate,side,treatment,description_en,description_pl,return_boxes,notes
+AO23,23,sale,domestic,Domestic supply of goods or services at 23%,Sprzedaż krajowa towarów lub usług 23%,"K_19, K_20",Standard Polish VAT rate
+AO08,8,sale,domestic,Domestic supply at 8%,Sprzedaż krajowa towarów lub usług 8%,"K_17, K_18","Reduced rate, e.g. catering, some foodstuffs, cut flowers"
+AO05,5,sale,domestic,Domestic supply at 5%,Sprzedaż krajowa towarów lub usług 5%,"K_15, K_16","Reduced rate, e.g. bread, books, selected foodstuffs"
+AO00,0,sale,domestic_zero,Domestic zero-rated supply,Sprzedaż krajowa opodatkowana stawką 0%,K_13,Use only when a specific domestic 0% rule applies
+AEX,0,sale,exempt,Exempt supply (e.g. certain financial services),"Sprzedaż zwolniona z VAT (np. niektóre usługi finansowe, art. 43)",K_10,No output VAT; input VAT recovery may be restricted
+AWDT,0,sale,wdt,Intra-EU supply of goods (WDT),Wewnątrzwspólnotowa dostawa towarów (WDT),K_21,B2B goods dispatched from PL to another EU country; customer VAT ID required
+AEXP,0,sale,export,Export of goods outside the EU,Eksport towarów poza UE,K_22,Goods must leave the EU; export evidence is required in real life
+A28B,0,sale,art_28b_sale,B2B services – place of supply at the customer (Article 28b),Usługi B2B art. 28b – miejsce świadczenia u nabywcy,"K_11, K_12",Generally not taxable in Poland when the customer is established outside Poland
+AOSS,0,sale,oss,EU B2C distance sales of goods (OSS) – not determined by this tool,Sprzedaż wysyłkowa B2C w UE (procedura OSS) – wymaga osobnego rozliczenia,OSS (not a standard JPK_V7 domestic box),Always sent to manual review in this educational project
+AI23,23,purchase,domestic,Domestic purchase at 23% (input VAT),Zakup krajowy 23% – VAT naliczony,"K_42, K_43",Recoverable input VAT subject to normal rules
+AI08,8,purchase,domestic,Domestic purchase at 8% (input VAT),Zakup krajowy 8% – VAT naliczony,"K_42, K_43",
+AI05,5,purchase,domestic,Domestic purchase at 5% (input VAT),Zakup krajowy 5% – VAT naliczony,"K_42, K_43",
+EWNT,23,purchase,wnt,Intra-EU acquisition of goods (WNT),Wewnątrzwspólnotowe nabycie towarów (WNT),"K_23, K_24 + K_42, K_43",Output VAT on the acquisition and usually matching input VAT; rate can differ for reduced-rate goods
+E28B,23,purchase,import_services_28b,Import of services – Article 28b reverse charge,Import usług art. 28b – odwrotne obciążenie,"K_29, K_30 + K_42, K_43",The Polish customer accounts for VAT
+EIMP,23,purchase,import_services_third,Import of services from outside the EU – reverse charge,Import usług spoza UE – odwrotne obciążenie,"K_27, K_28 + K_42, K_43",Similar reverse-charge mechanics; no customs process for services
+EIG,23,purchase,import_goods,Import of goods from outside the EU,Import towarów spoza UE,"K_25, K_26 (art. 33a) or import VAT via customs",Simplified – always flagged for review (customs / import codes)
+AZNV,0,purchase,no_vat,Purchase with no Polish VAT,Zakup bez polskiego VAT,—,E.g. a truly exempt purchase; check input-VAT recoverability
