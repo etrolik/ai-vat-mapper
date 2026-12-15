@@ -12,6 +12,19 @@ Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who
 
 ![Country view](examples/app_country_screenshot.png)
 
+## New in v3.7: VAT register ↔ Intrastat sync – dashboard and simulation
+
+Intrastat is not reported from invoices but from delivery / goods-movement reports, while the VAT return comes from the VAT register. The new page (dashboard → **Open VAT ↔ Intrastat**) reconciles the two:
+
+* **SAP-like example data** – VAT register (BKPF / BSEG / BSET), Intrastat report (LIKP / LIPS / MKPF / MSEG) and document flow (VBFA), Oct–Dec 2026, 31 realistic scenarios – or your own files with column mapping and templates.
+* **Document linking** invoice → delivery → Intrastat line through a key cascade (billing document, VBFA, purchase order, XBLNR), including one invoice with several deliveries and the opposite.
+* **Every difference explained** by country × month × flow: timing, services, triangulation, price corrections, returns, repair, call-off stock, own-goods transfers, below threshold – separated from what needs a look and the real errors.
+* **Dashboard** (KPIs, bars, waterfall, heatmap, drill-down with the document flow graph) and a **step-by-step simulation** of one month. Excel export. Details and a worked example: [docs/VAT_INTRASTAT_SYNC.md](docs/VAT_INTRASTAT_SYNC.md).
+
+![VAT ↔ Intrastat sync dashboard](examples/app_sync_dashboard_screenshot.png)
+
+![Simulation – document matching](examples/app_sync_simulation_screenshot.png)
+
 ## New in v3.6.1: per-line Intrastat decision, completeness and net-mass reconciliation
 
 * **Must this line go to Intrastat?** Every line gets *Intrastat required – Arrival / Dispatch*, *Below threshold*, *Not applicable* or *Check manually* with a short reason (EN / PL). The flow is derived from the document type, process or ship-from / ship-to when the file has none.

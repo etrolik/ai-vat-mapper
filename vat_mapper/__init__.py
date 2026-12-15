@@ -1,3 +1,3 @@
 """AI-assisted VAT tax-code mapping – educational project."""
 
-__version__ = "3.6.1"
+__version__ = "3.7.0"

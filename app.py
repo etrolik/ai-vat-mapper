@@ -684,6 +684,16 @@ def render_dashboard() -> None:
                 go_intrastat()
                 st.rerun()
 
+    with st.container(border=True):
+        text_col, button_col = st.columns([5, 1], vertical_alignment="center")
+        with text_col:
+            st.markdown(f"**{t('sy_nav_title')}**")
+            st.caption(t("sy_nav_text"))
+        with button_col:
+            if st.button(t("sy_open"), type="primary", key="open_sync", width="stretch"):
+                go_sync()
+                st.rerun()
+
     map_col, list_col = st.columns([3, 2], vertical_alignment="top")
     with map_col:
         st.subheader(t("map_title"))
@@ -1953,6 +1963,7 @@ def render_intrastat() -> None:
     st.title("📦 " + t("is_title"))
     render_disclaimer()
     st.write(t("is_intro"))
+    st.button(t("sy_open_is"), key="open_sync_is", on_click=go_sync)
 
     # Step 1 - system
     st.subheader(t("is_step1"))
@@ -2355,6 +2366,555 @@ def render_intrastat_results(stored: dict, system_label: str) -> None:
 
 
 # ---------------------------------------------------------------------------
+# VAT <-> Intrastat sync dashboard and simulation (v3.7.0)
+# ---------------------------------------------------------------------------
+from vat_mapper.sync import engine as sy_engine  # noqa: E402
+from vat_mapper.sync import sample as sy_sample  # noqa: E402
+from vat_mapper.sync import schema as sy_schema  # noqa: E402
+from vat_mapper.sync.report import localize as sy_localize  # noqa: E402
+from vat_mapper.sync.report import write_sync_report  # noqa: E402
+from vat_mapper.sync.texts import BRIDGE_ORDER as SY_ORDER  # noqa: E402
+from vat_mapper.sync.texts import CLASS_TEXT as SY_CLASS_TEXT  # noqa: E402
+from vat_mapper.sync.texts import FLOW_TEXT as SY_FLOW_TEXT  # noqa: E402
+from vat_mapper.sync.texts import LINK_TEXT as SY_LINK_TEXT  # noqa: E402
+from vat_mapper.sync.texts import UI as SY_UI  # noqa: E402
+from vat_mapper.sync.texts import cat_class as sy_cat_class  # noqa: E402
+from vat_mapper.sync.texts import cat_label as sy_cat_label  # noqa: E402
+
+for _lang in ("en", "pl"):
+    T[_lang].update({f"sy_{k}": v for k, v in SY_UI[_lang].items()})
+
+SY_COLOURS = {"explained": "#70AD47", "check": "#FFC000", "unexplained": "#C00000"}
+SY_VAT_COLOUR, SY_INT_COLOUR = "#1F4E79", "#ED7D31"
+SY_MAX_LINES = 200_000
+SY_MAX_PICK = 1_500  # drill-down options per kind (non-matched groups first)
+SY_EAGER_EXCEL = 20_000  # above this many lines the Excel export is built on request
+SY_STEPS = ["extract", "match", "diff", "explain", "result"]
+
+
+def go_sync() -> None:
+    st.session_state.view = "sync"
+
+
+def sy_lang() -> str:
+    return "pl" if st.session_state.get("lang") == "pl" else "en"
+
+
+def sy_eur(x: float) -> str:
+    return f"{x:,.0f}".replace(",", " ") + " EUR"
+
+
+@st.cache_data(show_spinner=False)
+def sy_sample_raw():
+    return sy_sample.load()
+
+
+@st.cache_data(show_spinner=False)
+def sy_template(kind: str, lang: str) -> bytes:
+    ex = dict(zip(("vat", "intrastat", "docflow"), sy_sample.load()))[kind]
+    return sy_schema.template_excel(kind, lang, ex)
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def sy_read(digest: str, name: str, _data: bytes) -> pd.DataFrame:
+    buf = io.BytesIO(_data)
+    if name.lower().endswith((".xlsx", ".xls")):
+        raw = pd.read_excel(buf, dtype=str, header=None).fillna("")
+        head = 1 if len(raw) > 1 and any("*" in str(x) or "[" in str(x) for x in raw.iloc[0]) else 0  # template description row
+        frame = raw.iloc[head + 1:].reset_index(drop=True)
+        frame.columns = [str(c) for c in raw.iloc[head]]
+        return frame
+    text = _data.decode("utf-8-sig", errors="replace")
+    sep = ";" if text.split("\n", 1)[0].count(";") > text.split("\n", 1)[0].count(",") else ","
+    return pd.read_csv(io.StringIO(text), dtype=str, keep_default_na=False, sep=sep)
+
+
+@st.cache_data(show_spinner=False, max_entries=6)
+def sy_compute(vat_raw, int_raw, flow_raw, maps_json: str, period: tuple, tax_json: str, exempt: tuple, abs_tol: float, pct_tol: float):
+    maps = json.loads(maps_json)
+    vat = sy_schema.apply(vat_raw, maps["vat"], "vat")
+    intr = sy_schema.apply(int_raw, maps["intrastat"], "intrastat")
+    flow = sy_schema.apply(flow_raw, maps["docflow"], "docflow") if flow_raw is not None and maps.get("docflow") else None
+    return sy_engine.reconcile(vat, intr, flow, period=period, tax_codes=json.loads(tax_json), exempt=set(exempt),
+                               abs_tol=abs_tol, pct_tol=pct_tol)
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def sy_excel(_res, key: str, lang: str) -> bytes:
+    return write_sync_report(_res, lang)
+
+
+def sy_inputs():
+    """Data source, column mapping and settings -> (raw frames, maps, settings) or None."""
+    lang = sy_lang()
+    src = st.radio(t("sy_src"), ["sample", "upload"], format_func=lambda s, lg=lang: T[lg][f"sy_src_{s}"], horizontal=True, key="sy_src")
+    vs, is_, fs = sy_sample_raw()
+    if src == "sample":
+        st.info(t("sy_sample_info"))
+        frames = [vs, is_, fs]
+    else:
+        st.caption(t("sy_upload_help"))
+        frames = []
+        cols = st.columns(3)
+        for col, kind in zip(cols, ("vat", "intrastat", "docflow")):
+            with col:
+                up = st.file_uploader(t(f"sy_up_{kind}"), type=["csv", "txt", "xlsx", "xls"], key=f"sy_up_{kind}")
+                st.download_button(t("sy_tpl"), data=sy_template(kind, lang), file_name=f"template_{kind}.xlsx", key=f"sy_tpl_{kind}",
+                                   mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width="stretch")
+                frame = None
+                if up is not None:
+                    data = up.getvalue()
+                    try:
+                        frame = sy_read(hashlib.sha1(data).hexdigest(), up.name, data)
+                    except Exception as exc:  # friendly message
+                        st.error(f"{t('read_error')}: {exc}")
+                    if frame is not None and len(frame) > SY_MAX_LINES:
+                        st.error(t("sy_too_many").format(n=SY_MAX_LINES, rows=len(frame)))
+                        frame = None
+                    if frame is not None:
+                        st.caption(t("sy_rows").format(n=len(frame)))
+                frames.append(frame)
+        if frames[0] is None or frames[1] is None:
+            st.warning(t("sy_need_files"))
+            return None
+    maps: dict = {}
+    ok = True
+    with st.expander(t("sy_map_title"), expanded=(src == "upload")):
+        st.caption(t("sy_map_help"))
+        cols = st.columns(3)
+        for col, kind, frame in zip(cols, ("vat", "intrastat", "docflow"), frames):
+            with col:
+                st.markdown(f"**{t('sy_file_' + kind)}**")
+                if frame is None:
+                    st.caption(t("sy_no_flow"))
+                    maps[kind] = {}
+                    continue
+                prop = sy_schema.propose(list(frame.columns), kind)
+                opts = ["-"] + list(frame.columns)
+                digest = hashlib.sha1("|".join(frame.columns).encode()).hexdigest()[:8]
+                m = {}
+                for f, (en, pl, _al, req) in sy_schema.SCHEMAS[kind].items():
+                    default = prop.get(f)
+                    sel = st.selectbox(("* " if req else "") + f, opts, index=opts.index(default) if default in opts else 0,
+                                       key=f"sy_map_{kind}_{f}_{digest}", help=pl if lang == "pl" else en)
+                    if sel != "-":
+                        m[f] = sel
+                miss = sy_schema.missing(m, kind)
+                if miss:
+                    st.error(t("sy_missing").format(fields=", ".join(miss)))
+                    ok = ok and kind == "docflow"
+                    if kind == "docflow":
+                        m = {}
+                else:
+                    st.success(t("sy_map_ok").format(n=len(m)))
+                maps[kind] = m
+    if not ok:
+        return None
+    vat_months = sorted(set(sy_schema.to_date(frames[0][maps["vat"]["posting_date"]]).dt.strftime("%Y-%m").dropna()))
+    int_months = sorted(set(sy_schema.to_date(frames[1][maps["intrastat"]["movement_date"]]).dt.strftime("%Y-%m").dropna()))
+    all_months = sorted(set(vat_months) | set(int_months))
+    if not all_months:
+        st.error(t("sy_no_dates"))
+        return None
+    with st.expander(t("sy_settings"), expanded=False):
+        c1, c2, c3, c4 = st.columns(4)
+        if src == "sample":
+            d_start, d_end = sy_sample.PERIOD
+        else:
+            d_start, d_end = (vat_months or all_months)[0], (vat_months or all_months)[-1]
+        start = c1.selectbox(t("sy_from"), all_months, index=all_months.index(d_start) if d_start in all_months else 0, key=f"sy_from_{src}")
+        end = c2.selectbox(t("sy_to"), all_months, index=all_months.index(d_end) if d_end in all_months else len(all_months) - 1, key=f"sy_to_{src}")
+        if end < start:
+            start, end = end, start
+        abs_tol = c3.number_input(t("sy_tol_abs"), min_value=0.0, value=float(sy_engine.DEFAULT_ABS), step=1.0, key="sy_tol_abs")
+        pct_tol = c4.number_input(t("sy_tol_pct"), min_value=0.0, value=float(sy_engine.DEFAULT_PCT), step=0.1, key="sy_tol_pct")
+        bukrs_col = maps["vat"].get("company_code")
+        ccs = sorted(set(frames[0][bukrs_col].astype(str))) if bukrs_col else [""]
+        ex_opts = [f"{c}|{f}" for c in ccs for f in ("A", "D")]
+        ex_default = ["CZ01|A"] if src == "sample" and "CZ01|A" in ex_opts else []
+        exempt = st.multiselect(t("sy_exempt"), ex_opts, default=ex_default, key=f"sy_exempt_{src}", help=t("sy_exempt_help"),
+                                format_func=lambda o, lg=lang: f"{o.split('|')[0] or '-'} · {SY_FLOW_TEXT[lg][o.split('|')[1]]}")
+        st.markdown(f"**{t('sy_taxmap')}**")
+        st.caption(t("sy_taxmap_help"))
+        tcol = maps["vat"].get("tax_code")
+        codes = sorted(set(frames[0][tcol].astype(str).str.strip().str.upper())) if tcol else []
+        tm = pd.DataFrame({"tax_code": codes, "kind": [sy_schema.DEFAULT_TAX_CODES.get(c, "unknown") for c in codes]})
+        edited = st.data_editor(tm, hide_index=True, key=f"sy_taxmap_{src}_{len(codes)}", width="stretch", disabled=["tax_code"],
+                                column_config={"kind": st.column_config.SelectboxColumn(t("sy_kind_col"), options=sy_schema.KINDS + ["unknown"], required=True),
+                                               "tax_code": st.column_config.TextColumn(t("sy_code_col"))})
+        tax_codes = {r["tax_code"]: r["kind"] for r in edited.to_dict("records") if r["kind"] != "unknown"}
+    settings = dict(period=(start, end), tax=tax_codes, exempt=tuple(sorted(tuple(e.split("|")) for e in exempt)), abs_tol=abs_tol, pct_tol=pct_tol)
+    return frames, maps, settings
+
+
+def sy_filters(res, prefix: str):
+    lang = sy_lang()
+    c1, c2, c3 = st.columns([3, 2, 2])
+    months = c1.multiselect(t("sy_f_months"), res.months, default=res.months, key=f"{prefix}_months")
+    flow_opt = c2.radio(t("sy_f_flow"), ["ALL", "D", "A"], horizontal=True, key=f"{prefix}_flow",
+                        format_func=lambda f, lg=lang: T[lg]["sy_f_all"] if f == "ALL" else SY_FLOW_TEXT[lg][f])
+    ccs = sorted(set(res.values["company_code"]))
+    company = c3.multiselect(t("sy_f_company"), ccs, default=[], key=f"{prefix}_company")
+    return (months or res.months), ([] if flow_opt == "ALL" else [flow_opt]), company
+
+
+def sy_waterfall_fig(res, months, flows, company, height=420):
+    lang = sy_lang()
+    wf = sy_engine.waterfall(res, months, flows, company)
+    labels = [t("sy_vat_total") if s == "VAT" else (t("sy_int_total") if s == "INTRASTAT" else sy_cat_label(s, lang)) for s in wf["step"]]
+    measure = ["absolute" if k == "total" and s == "VAT" else ("total" if k == "total" else "relative") for s, k in zip(wf["step"], wf["kind"])]
+    fig = go.Figure(go.Waterfall(x=labels, y=wf["amount"], measure=measure, connector={"line": {"color": "#A0AEC0"}},
+                                 increasing={"marker": {"color": "#5B9BD5"}}, decreasing={"marker": {"color": "#F4B183"}},
+                                 totals={"marker": {"color": SY_INT_COLOUR}}, text=[sy_eur(a) for a in wf["amount"]], textposition="outside"))
+    levels, run = [], 0.0
+    for s, k, amt in zip(wf["step"], wf["kind"], wf["amount"]):
+        run = amt if k == "total" else run + amt
+        levels.append(run)
+    steps = [abs(a) for k, a in zip(wf["kind"], wf["amount"]) if k == "step"] or [1.0]
+    pad = max(max(steps) * 1.2, 0.02 * max(abs(x) for x in levels) if levels else 1.0)
+    lo, hi = min(levels) - pad, max(levels) + pad
+    fig.update_layout(height=height, margin=dict(l=10, r=10, t=40, b=10), showlegend=False, yaxis_title="EUR",
+                      title=t("sy_ch_waterfall"), yaxis=dict(range=[lo, hi]))
+    fig.add_annotation(text=t("sy_wf_zoom"), xref="paper", yref="paper", x=0, y=1.0, showarrow=False, font=dict(size=10, color="#718096"),
+                       xanchor="left", yanchor="bottom")
+    return fig
+
+
+def sy_bar_fig(res, months, flows, company, by: str, height=360):
+    s = sy_engine.summary(res, months, flows, company, by=(by,))
+    fig = go.Figure([go.Bar(name=t("sy_vat"), x=s[by], y=s["vat_value"], marker_color=SY_VAT_COLOUR),
+                     go.Bar(name="Intrastat", x=s[by], y=s["int_value"], marker_color=SY_INT_COLOUR)])
+    fig.update_layout(barmode="group", height=height, margin=dict(l=10, r=10, t=40, b=10), yaxis_title="EUR",
+                      title=t("sy_ch_by_country") if by == "country" else t("sy_ch_by_month"),
+                      legend=dict(orientation="h", y=1.02, x=1, xanchor="right", yanchor="bottom"), xaxis=dict(type="category"))
+    return fig
+
+
+def sy_heatmap_fig(res, months, flows, company, only_unexplained: bool, height=360):
+    s = sy_engine.summary(res, months, flows, company, by=("country", "month"))
+    col = "unexplained" if only_unexplained else "difference"
+    piv = s.pivot_table(index="country", columns="month", values=col, aggfunc="sum", fill_value=0.0)
+    if piv.empty:
+        return None
+    lim = max(1.0, float(piv.abs().max().max()))
+    fig = go.Figure(go.Heatmap(z=piv.values, x=list(piv.columns), y=list(piv.index), colorscale="RdBu", zmid=0, zmin=-lim, zmax=lim,
+                               text=[[sy_eur(v) if abs(v) > 0.5 else "" for v in row] for row in piv.values], texttemplate="%{text}",
+                               colorbar=dict(title="EUR")))
+    fig.update_layout(height=height, margin=dict(l=10, r=10, t=40, b=10), title=t("sy_ch_heat_unexpl") if only_unexplained else t("sy_ch_heat"),
+                      xaxis=dict(type="category"), yaxis=dict(type="category"))
+    return fig
+
+
+def sy_causes_fig(res, months, flows, company, height=360):
+    lang = sy_lang()
+    c = sy_engine.causes(res, months, flows, company)
+    if c.empty:
+        return None
+    c = c.iloc[::-1]
+    fig = go.Figure(go.Bar(x=c["abs_amount"], y=[sy_cat_label(x, lang) for x in c["category"]], orientation="h",
+                           marker_color=[SY_COLOURS.get(x, "#999") for x in c["class"]], text=[sy_eur(a) for a in c["abs_amount"]],
+                           textposition="auto", customdata=[SY_CLASS_TEXT[lang].get(x, x) for x in c["class"]],
+                           hovertemplate="%{y}<br>%{customdata}<br>%{x:,.0f} EUR<extra></extra>"))
+    fig.update_layout(height=height, margin=dict(l=10, r=10, t=40, b=10), title=t("sy_ch_causes"), xaxis_title=t("sy_abs_eur"))
+    return fig
+
+
+def sy_sankey_fig(res, months, height=380):
+    lang = sy_lang()
+    v = res.vat[res.vat["in_period"] & res.vat["month"].isin(months) & (res.vat["category"] != "EXCLUDED")]
+    if v.empty:
+        return None
+    v = v.assign(src=v["kind"].map(lambda k: t(f"sy_kind_{k}") if f"sy_kind_{k}" in T["en"] else k),
+                 mid=v["match_key"].map(lambda k: t(f"sy_key_{k or 'none'}")),
+                 dst=v["category"].map(lambda c: sy_cat_label(c, lang)), val=v["net_value"].abs())
+    nodes = list(dict.fromkeys(list(v["src"]) + list(v["mid"]) + list(v["dst"])))
+    idx = {n: k for k, n in enumerate(nodes)}
+    a = v.groupby(["src", "mid"])["val"].sum().reset_index()
+    b = v.groupby(["mid", "dst"])["val"].sum().reset_index()
+    colour = {sy_cat_label(c, lang): SY_COLOURS[sy_cat_class(c)] for c in set(v["category"])}
+    fig = go.Figure(go.Sankey(node=dict(label=nodes, pad=14, thickness=16, color=[colour.get(n, "#5B9BD5") for n in nodes]),
+                              link=dict(source=[idx[x] for x in a["src"]] + [idx[x] for x in b["mid"]],
+                                        target=[idx[x] for x in a["mid"]] + [idx[x] for x in b["dst"]],
+                                        value=list(a["val"]) + list(b["val"]), color="rgba(160,174,192,0.35)")))
+    fig.update_layout(height=height, margin=dict(l=10, r=10, t=40, b=10), title=t("sy_ch_sankey"))
+    return fig
+
+
+def sy_table(frame: pd.DataFrame, height: int = 320):
+    lang = sy_lang()
+    f = sy_localize(frame, lang)
+    f = f.drop(columns=[c for c in ("category", "class", "reason") if c in f.columns])
+    f = f.rename(columns={"category_text": t("sy_col_cat"), "match_key_text": t("sy_col_link"), "class_text": t("sy_col_class"),
+                          "action": t("sy_action")})
+    for c in f.columns:
+        if pd.api.types.is_datetime64_any_dtype(f[c]):
+            f[c] = f[c].dt.strftime("%Y-%m-%d")
+    if "flow" in f:
+        f["flow"] = f["flow"].map(lambda x: SY_FLOW_TEXT[lang].get(x, x))
+    st.dataframe(f, hide_index=True, width="stretch", height=height)
+
+
+def sy_drilldown(res, key: str):
+    lang = sy_lang()
+    g = res.groups
+    opts, labels = [], {}
+    if len(g):
+        order = g.assign(o=(g["category"] == "MATCHED").astype(int)).sort_values(["o", "group_id"]).head(SY_MAX_PICK)
+        for r in order.to_dict("records"):
+            k = "G:" + r["group_id"]
+            opts.append(k)
+            labels[k] = f"{r['group_id']} · {r['vat_docs'][:40]} → {r['deliveries'][:30]} · {sy_cat_label(r['category'], lang)}"
+    for r in res.vat[(res.vat["group_id"] == "") & res.vat["in_period"]].head(SY_MAX_PICK).to_dict("records"):
+        k = f"V:{r['row_id']}"
+        opts.append(k)
+        labels[k] = f"VAT {r['reference'] or r['fi_document']} · {r['partner_country']} · {sy_cat_label(r['category'], lang)}"
+    for r in res.intrastat[(res.intrastat["group_id"] == "") & res.intrastat["in_period"]].head(SY_MAX_PICK).to_dict("records"):
+        k = f"I:{r['line_key']}"
+        opts.append(k)
+        labels[k] = f"Intrastat {r['delivery'] or r['material_doc']} · {r['partner_country']} · CN8 {r['cn8']} · {sy_cat_label(r['category'], lang)}"
+    if not opts:
+        st.info(t("sy_no_docs"))
+        return
+    pick = st.selectbox(t("sy_pick_doc"), opts, format_func=lambda k: labels[k], key=key)
+    kind, ident = pick.split(":", 1)
+    if kind == "G":
+        dot = sy_engine.doc_flow_dot(res, group_id=ident, lang=lang)
+        a, b = res.vat[res.vat["group_id"] == ident], res.intrastat[res.intrastat["group_id"] == ident]
+        cat = g.loc[g["group_id"] == ident, "category"].iloc[0]
+    elif kind == "V":
+        dot = sy_engine.doc_flow_dot(res, vat_row=int(ident), lang=lang)
+        a, b = res.vat[res.vat["row_id"] == int(ident)], res.intrastat.iloc[0:0]
+        cat = a["category"].iloc[0]
+    else:
+        dot = sy_engine.doc_flow_dot(res, int_key=ident, lang=lang)
+        a, b = res.vat.iloc[0:0], res.intrastat[res.intrastat["line_key"] == ident]
+        cat = b["category"].iloc[0]
+    from vat_mapper.sync.texts import cat_action, cat_reason
+
+    box = {"explained": st.success, "check": st.warning, "unexplained": st.error}[sy_cat_class(cat)]
+    box(f"**{sy_cat_label(cat, lang)}** – {cat_reason(cat, lang)}  \n{t('sy_action')}: {cat_action(cat, lang)}")
+    st.graphviz_chart(dot, width="stretch")
+    if len(a):
+        st.caption(t("sy_vat_side"))
+        sy_table(a[sy_engine.VAT_VIEW], height=min(220, 60 + 35 * len(a)))
+    if len(b):
+        st.caption(t("sy_int_side"))
+        sy_table(b[sy_engine.INT_VIEW], height=min(260, 60 + 35 * len(b)))
+
+
+def sy_dashboard(res) -> None:
+    lang = sy_lang()
+    months, flows, company = sy_filters(res, "sy_d")
+    k = sy_engine.kpis(res, months, flows, company)
+    c = st.columns(4)
+    c[0].metric(t("sy_k_docs"), f"{k['vat_docs']:,}", help=t("sy_k_docs_help"))
+    c[1].metric(t("sy_k_lines"), f"{k['vat_lines']:,} · {k['int_lines']:,}")
+    c[2].metric(t("sy_k_matched"), f"{k['matched_pct']:.1f} %", help=t("sy_k_matched_help").format(v=k["matched_value_pct"]))
+    c[3].metric(t("sy_k_int_linked"), f"{k['int_linked_pct']:.1f} %")
+    c = st.columns(4)
+    c[0].metric(t("sy_k_vat"), sy_eur(k["vat_value"]))
+    c[1].metric(t("sy_k_int"), sy_eur(k["int_value"]), delta=sy_eur(k["difference"]), delta_color="off")
+    c[2].metric(t("sy_k_check"), sy_eur(k["to_check_abs"]), help=t("sy_k_check_help"))
+    c[3].metric(t("sy_k_unexpl"), sy_eur(k["unexplained_abs"]), help=t("sy_k_unexpl_help"))
+    for w in res.warnings:
+        if w.startswith("unknown_tax_codes:"):
+            st.warning(t("sy_unknown_codes").format(codes=w.split(":", 1)[1]))
+    left, right = st.columns(2)
+    left.plotly_chart(sy_bar_fig(res, months, flows, company, "country"), width="stretch", key="sy_ch_country")
+    right.plotly_chart(sy_bar_fig(res, months, flows, company, "month"), width="stretch", key="sy_ch_month")
+    left, right = st.columns([3, 2])
+    left.plotly_chart(sy_waterfall_fig(res, months, flows, company), width="stretch", key="sy_ch_wf")
+    fig = sy_causes_fig(res, months, flows, company, height=420)
+    if fig is not None:
+        right.plotly_chart(fig, width="stretch", key="sy_ch_causes")
+    only_u = st.toggle(t("sy_heat_toggle"), value=False, key="sy_heat_u")
+    fig = sy_heatmap_fig(res, months, flows, company, only_u)
+    if fig is not None:
+        st.plotly_chart(fig, width="stretch", key="sy_ch_heat")
+    tabs = st.tabs([t("sy_tab_cmf"), t("sy_tab_only_vat"), t("sy_tab_only_int"), t("sy_tab_timing"), t("sy_tab_groups"), t("sy_tab_drill")])
+    with tabs[0]:
+        s = sy_engine.summary(res, months, flows, company)
+        s["flow"] = s["flow"].map(lambda f: SY_FLOW_TEXT[lang].get(f, f))
+        st.dataframe(s.style.format(precision=2, thousands=" ").map(
+            lambda x: "background-color: #FFC7CE" if isinstance(x, float) and abs(x) > 0.5 else "", subset=["unexplained"]),
+            hide_index=True, width="stretch", height=360)
+    with tabs[1]:
+        ov = sy_engine.only_in_vat(res, months)
+        st.caption(t("sy_only_vat_note").format(n=len(ov)))
+        sy_table(ov)
+    with tabs[2]:
+        oi = sy_engine.only_in_intrastat(res, months)
+        st.caption(t("sy_only_int_note").format(n=len(oi)))
+        sy_table(oi)
+    with tabs[3]:
+        tm = sy_engine.timing(res)
+        st.caption(t("sy_timing_note"))
+        if len(tm):
+            sy_table(tm[["group_id", "category", "relation", "link_key", "vat_docs", "deliveries", "vat_months", "int_months",
+                         "vat_value", "int_value", "difference", "difference_period"]])
+    with tabs[4]:
+        if len(res.groups):
+            sy_table(res.groups.drop(columns=["has_timing"]))
+    with tabs[5]:
+        sy_drilldown(res, "sy_drill_pick")
+
+
+def sy_step_bar(step: int) -> None:
+    chips = []
+    for n, s in enumerate(SY_STEPS):
+        colour = "#1F4E79" if n == step else ("#70AD47" if n < step else "#CBD5E0")
+        text = "#FFFFFF" if n <= step else "#4A5568"
+        chips.append(f"<span style='background:{colour};color:{text};padding:0.35rem 0.8rem;border-radius:1rem;margin-right:0.4rem;"
+                     f"font-weight:600;font-size:0.9rem;display:inline-block;margin-bottom:0.3rem'>{n + 1}. {t('sy_step_' + s)}</span>")
+    st.markdown("".join(chips), unsafe_allow_html=True)
+    st.progress((step + 1) / len(SY_STEPS))
+
+
+def _sy_set_step(n: int) -> None:
+    st.session_state.sy_step = max(0, min(len(SY_STEPS) - 1, n))
+
+
+def sy_simulation(res, frames) -> None:
+    lang = sy_lang()
+    months = res.months
+    default = sy_sample.SIM_MONTH if sy_sample.SIM_MONTH in months else months[-1]
+    m = st.selectbox(t("sy_sim_month"), months, index=months.index(default), key="sy_sim_month")
+    step = int(st.session_state.get("sy_step", 0))
+    sy_step_bar(step)
+    b1, b2, b3, _ = st.columns([1, 1, 1, 4])
+    b1.button("◀ " + t("sy_prev"), key="sy_prev", on_click=_sy_set_step, args=(step - 1,), disabled=step == 0, width="stretch")
+    b2.button(t("sy_next") + " ▶", key="sy_next", on_click=_sy_set_step, args=(step + 1,), disabled=step == len(SY_STEPS) - 1,
+              type="primary", width="stretch")
+    b3.button("↺ " + t("sy_restart"), key="sy_restart", on_click=_sy_set_step, args=(0,), width="stretch")
+    name = SY_STEPS[step]
+    st.subheader(f"{step + 1}. {t('sy_step_' + name)}")
+    st.write(t(f"sy_sim_{name}_text"))
+    v = res.vat[res.vat["month"] == m]
+    i = res.intrastat[res.intrastat["month"] == m]
+    k = sy_engine.kpis(res, [m])
+    if name == "extract":
+        c = st.columns(4)
+        c[0].metric(t("sy_sim_vat_lines"), len(v))
+        c[1].metric(t("sy_k_vat"), sy_eur(k["vat_value"]))
+        c[2].metric(t("sy_sim_int_lines"), len(i))
+        c[3].metric(t("sy_k_int"), sy_eur(k["int_value"]))
+        left, right = st.columns(2)
+        with left:
+            st.markdown(f"**{t('sy_sim_vat_src')}**")
+            raw = frames[0].iloc[(v["row_id"] - 1).tolist()]
+            st.dataframe(raw.drop(columns=[c for c in ("SCENARIO",) if c in raw.columns]), hide_index=True, width="stretch", height=360)
+        with right:
+            st.markdown(f"**{t('sy_sim_int_src')}**")
+            raw = frames[1].iloc[(i["row_id"] - 1).tolist()]
+            st.dataframe(raw.drop(columns=[c for c in ("SCENARIO",) if c in raw.columns]), hide_index=True, width="stretch", height=360)
+    elif name == "match":
+        fig = sy_sankey_fig(res, [m])
+        left, right = st.columns([3, 2])
+        if fig is not None:
+            left.plotly_chart(fig, width="stretch", key="sy_sim_sankey")
+        with right:
+            keys = v[v["in_period"]]["match_key"].replace("", "none").value_counts()
+            tbl = pd.DataFrame({t("sy_col_key"): [t(f"sy_key_{x}") for x in keys.index], t("sy_col_lines"): keys.values})
+            st.markdown(f"**{t('sy_sim_cascade')}**")
+            st.dataframe(tbl, hide_index=True, width="stretch")
+            st.caption(t("sy_sim_cascade_note"))
+        g = res.groups
+        gm = g[g["vat_months"].str.contains(m) | g["int_months"].str.contains(m)] if len(g) else g
+        if len(gm):
+            pick = gm.assign(o=(gm["relation"] == "1:1").astype(int) + (gm["category"] == "MATCHED").astype(int)).sort_values(["o", "group_id"]).iloc[0]
+            st.markdown(f"**{t('sy_sim_example')}** – {pick['group_id']} ({pick['relation']})")
+            st.graphviz_chart(sy_engine.doc_flow_dot(res, group_id=pick["group_id"], lang=lang), width="stretch")
+    elif name == "diff":
+        left, right = st.columns([3, 2])
+        left.plotly_chart(sy_bar_fig(res, [m], [], [], "country"), width="stretch", key="sy_sim_bar")
+        s = sy_engine.summary(res, [m], by=("country", "flow"))
+        s["flow"] = s["flow"].map(lambda f: SY_FLOW_TEXT[lang].get(f, f))
+        right.dataframe(s[["country", "flow", "vat_value", "int_value", "difference"]].style.format(precision=0, thousands=" ").map(
+            lambda x: "color: #C00000" if isinstance(x, float) and abs(x) > 0.5 else "", subset=["difference"]),
+            hide_index=True, width="stretch", height=380)
+        st.info(t("sy_sim_diff_total").format(diff=sy_eur(k["difference"])))
+    elif name == "explain":
+        left, right = st.columns([3, 2])
+        left.plotly_chart(sy_waterfall_fig(res, [m], [], []), width="stretch", key="sy_sim_wf")
+        cs = sy_localize(sy_engine.causes(res, [m]), lang)
+        cs = cs[["category_text", "class_text", "items", "amount", "reason"]].rename(columns={
+            "category_text": t("sy_col_cat"), "class_text": t("sy_col_class"), "items": t("sy_col_items"), "amount": "Δ EUR",
+            "reason": t("sy_col_reason")})
+        right.dataframe(cs.style.format(precision=0, thousands=" "), hide_index=True, width="stretch", height=420)
+    else:
+        c = st.columns(3)
+        c[0].metric(t("sy_k_matched"), f"{k['matched_pct']:.1f} %")
+        c[1].metric(t("sy_k_check"), sy_eur(k["to_check_abs"]))
+        c[2].metric(t("sy_k_unexpl"), sy_eur(k["unexplained_abs"]))
+        br = res.bridge[(res.bridge["month"] == m) & (res.bridge["class"] != "explained")]
+        items = sorted(set(br["source"]))
+        rows = []
+        for src in items:
+            if src.startswith("V"):
+                r = res.vat[res.vat["row_id"] == int(src[1:])].iloc[0]
+                doc, cat, val = r["reference"] or r["fi_document"], r["category"], -r["net_value"]
+            elif src.startswith("I"):
+                r = res.intrastat[res.intrastat["line_key"] == src].iloc[0]
+                doc, cat, val = r["delivery"] or r["material_doc"], r["category"], r["stat_value"]
+            else:
+                r = res.groups[res.groups["group_id"] == src].iloc[0]
+                doc, cat, val = f"{r['vat_docs']} → {r['deliveries']}", r["category"], br.loc[br["source"] == src, "amount"].sum()
+            rows.append({"source": src, "document": doc, "category": cat, "amount": round(float(val), 2)})
+        if rows:
+            out = sy_localize(pd.DataFrame(rows), lang)
+            st.dataframe(out[["document", "category_text", "amount", "action"]].rename(columns={
+                "document": t("sy_col_doc"), "category_text": t("sy_col_cat"), "amount": t("sy_col_amount"), "action": t("sy_action")}),
+                hide_index=True, width="stretch")
+        else:
+            st.success(t("sy_sim_all_explained"))
+        st.success(t("sy_sim_done"))
+
+
+def render_sync() -> None:
+    language_bar()
+    top, _ = st.columns([2, 5])
+    with top:
+        if st.button(t("back"), key="back_dash_sy"):
+            go_dashboard()
+            st.rerun()
+    st.title("🔄 " + t("sy_title"))
+    render_disclaimer()
+    st.write(t("sy_intro"))
+    got = sy_inputs()
+    if got is None:
+        st.caption(f"{t('footer')} · v{__version__}")
+        return
+    frames, maps, s = got
+    try:
+        res = sy_compute(frames[0], frames[1], frames[2] if maps.get("docflow") else None, json.dumps(maps, sort_keys=True),
+                         tuple(s["period"]), json.dumps(s["tax"], sort_keys=True), s["exempt"], float(s["abs_tol"]), float(s["pct_tol"]))
+    except Exception as exc:  # friendly message instead of a stack trace
+        st.error(f"{t('sy_error')}: {exc}")
+        st.caption(f"{t('footer')} · v{__version__}")
+        return
+    lang = sy_lang()
+    mode = st.segmented_control(t("sy_mode"), ["dashboard", "simulation"], format_func=lambda x, lg=lang: T[lg][f"sy_mode_{x}"],
+                                default="dashboard", key="sy_mode", selection_mode="single") or "dashboard"
+    if mode == "simulation":
+        sy_simulation(res, frames)
+    else:
+        sy_dashboard(res)
+    fp = "".join(str(int(pd.util.hash_pandas_object(f, index=False).sum())) for f in frames if f is not None)
+    key = hashlib.sha1((json.dumps(maps, sort_keys=True) + str(s) + fp).encode()).hexdigest()
+    big = len(res.vat) + len(res.intrastat) > SY_EAGER_EXCEL
+    if big and st.session_state.get("sy_xl_ready") != key:
+        if st.button(t("sy_prep_xl"), key="sy_prep_xl"):
+            st.session_state.sy_xl_ready = key
+            st.rerun()
+    else:
+        with st.spinner(t("is_building_report")):
+            data = sy_excel(res, key, sy_lang())
+        st.download_button(t("sy_dl"), data=data, file_name="vat_intrastat_sync.xlsx",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="sy_dl", type="primary")
+    st.caption(f"{t('footer')} · v{__version__}")
+
+
+# ---------------------------------------------------------------------------
 # Router
 # ---------------------------------------------------------------------------
 if st.session_state.view == "country" and st.session_state.country_code:
@@ -2363,5 +2923,7 @@ elif st.session_state.view == "regression":
     render_regression()
 elif st.session_state.view == "intrastat":
     render_intrastat()
+elif st.session_state.view == "sync":
+    render_sync()
 else:
     render_dashboard()
