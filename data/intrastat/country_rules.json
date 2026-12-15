@@ -1,0 +1,1078 @@
+{
+ "snapshot_date": "2026-12-15",
+ "threshold_year": 2026,
+ "description": "Intrastat country rules for EU-27 (portfolio demo, not legal advice). threshold_status: verified_official = number read on the national authority's own page or official act; verified_official_notification = no fixed threshold, reporters selected by notification (confirmed on official page); to_verify_secondary_only = only professional/secondary sources found. Thresholds are annual, in national currency, per flow.",
+ "eu_wide_rules": "Partner VAT ID and country of origin are mandatory on dispatches EU-wide since reference period January 2022 (Regulation (EU) 2019/2152, Implementing Regulation (EU) 2020/1197).",
+ "legal_basis": [
+  "Regulation (EU) 2019/2152 (European Business Statistics)",
+  "Commission Implementing Regulation (EU) 2020/1197"
+ ],
+ "northern_ireland": {
+  "code": "XI",
+  "note": "Goods trade between EU Member States and Northern Ireland is reported in Intrastat with partner country XI; GB is extra-EU. UK (NI) thresholds 2026: GBP 500,000 arrivals / GBP 250,000 dispatches (secondary: TaxOlia/Deloitte).",
+  "threshold_status": "to_verify_secondary_only"
+ },
+ "countries": [
+  {
+   "code": "AT",
+   "name": "Austria",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 5000000,
+   "dispatches_threshold": 1200000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": "Detailed declaration above EUR 12 million per flow (Deloitte 2026, secondary)",
+   "next_year": null,
+   "portal": {
+    "name": "RTIC (Reporting Tool Intra Collect)",
+    "status": "verified",
+    "url": "https://www.statistik.at/ueber-uns/erhebungen/unternehmen/aussenhandel-intrastat"
+   },
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": null,
+   "mode_of_transport_collected": false,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://www.statistik.at/ueber-uns/erhebungen/unternehmen/aussenhandel-intrastat",
+     "type": "official",
+     "note": "Statistik Austria: Assimilationsschwelle ab Berichtsjahr 2026 Import 5.000.000 EUR, Export 1.200.000 EUR"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "BE",
+   "name": "Belgium",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 1500000,
+   "dispatches_threshold": 1000000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": "Standard declaration; extended declaration (delivery terms, mode of transport) above EUR 25 million per flow (NBB, official)",
+   "next_year": null,
+   "portal": {
+    "name": "OneGate (NBB)",
+    "status": "verified",
+    "url": "https://www.onegate.be"
+   },
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://www.nbb.be/doc/dd/onegate/data/intrastat-quick-guide_en.pdf",
+     "type": "official",
+     "note": "NBB quick guide: arrivals EUR 1.5 million, dispatches EUR 1 million; extended declaration EUR 25 million"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ],
+   "fields_note": "Delivery terms and mode of transport only in the extended declaration"
+  },
+  {
+   "code": "BG",
+   "name": "Bulgaria",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 899874,
+   "dispatches_threshold": 1150407,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": "Statistical value thresholds: arrivals EUR 9,591,836, dispatches EUR 17,772,506 (Deloitte 2026, secondary)",
+   "next_year": null,
+   "portal": {
+    "name": "NRA Intrastat portal",
+    "status": "to_verify",
+    "url": "https://nra.bg/wps/portal/nra/intrastat"
+   },
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": null,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://intrastat.bg/docs/Intrastat_Z05655-2025.pdf",
+     "type": "official",
+     "note": "NSI order: arrivals BGN 1,760,000 / EUR 899,874; dispatches BGN 2,250,000 / EUR 1,150,407 (euro since 1 Jan 2026)"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "HR",
+   "name": "Croatia",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 450000,
+   "dispatches_threshold": 300000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": null,
+   "next_year": {
+    "year": 2027,
+    "arrivals_threshold": 1000000,
+    "dispatches_threshold": 500000,
+    "status": "verified_official"
+   },
+   "portal": null,
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://dzs.gov.hr/istaknute-teme-162/intrastat-264/obveza-izvjestavanja/952",
+     "type": "official",
+     "note": "DZS: 2026 arrivals EUR 450,000, dispatches EUR 300,000; 2027 arrivals EUR 1,000,000, dispatches EUR 500,000"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ],
+   "fields_note": "Deloitte notes Croatia was not updated for 2026"
+  },
+  {
+   "code": "CY",
+   "name": "Cyprus",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 380000,
+   "dispatches_threshold": 75000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": "Simplified declaration below simplification thresholds: arrivals EUR 2,700,000, dispatches EUR 5,800,000 (official)",
+   "next_year": null,
+   "portal": null,
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://www.gov.cy/mof-tax/en/documents/intrastat/intrastat/",
+     "type": "official",
+     "note": "Tax Department: 2026 exemption thresholds EUR 380,000 imports / EUR 75,000 exports; simplification thresholds EUR 2,700,000 / EUR 5,800,000"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "CZ",
+   "name": "Czechia",
+   "currency": "CZK",
+   "threshold_year": 2026,
+   "arrivals_threshold": 15000000,
+   "dispatches_threshold": 15000000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": null,
+   "next_year": null,
+   "portal": {
+    "name": "InstatEVO (Celní správa ČR)",
+    "status": "verified",
+    "url": "https://celnisprava.gov.cz"
+   },
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://celnisprava.gov.cz/cz/o-nas/informace-dle-zak-c-1061999sb/zivotni-situace/Stranky/sber-dat-intrastatu.aspx",
+     "type": "official",
+     "note": "Celní správa: práh pro vykazování 15 000 000 Kč (per flow)"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "DK",
+   "name": "Denmark",
+   "currency": "DKK",
+   "threshold_year": 2026,
+   "arrivals_threshold": 42000000,
+   "dispatches_threshold": 11800000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": "Reporters are split into two groups with different deadlines; Statistics Denmark contacts reporters",
+   "simplified": null,
+   "next_year": null,
+   "portal": {
+    "name": "IDEP.web",
+    "status": "verified",
+    "url": "https://www.dst.dk/en/Indberet/oplysningssider/intrastat"
+   },
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": null,
+   "mode_of_transport_collected": null,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://www.dst.dk/en/Indberet/oplysningssider/intrastat",
+     "type": "official",
+     "note": "Statistics Denmark: 2026 Group 1 import > DKK 42 million and/or export > 16.5 million; Group 2 export between 11.8 and 16.5 million"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "EE",
+   "name": "Estonia",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": null,
+   "dispatches_threshold": 325000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": false,
+   "special_rule": "Arrivals no longer collected since 2025",
+   "simplified": null,
+   "next_year": null,
+   "portal": {
+    "name": "eSTAT self-service environment",
+    "status": "verified",
+    "url": "https://stat.ee/en/intrastat"
+   },
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": null,
+   "mode_of_transport_collected": null,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://stat.ee/en/intrastat",
+     "type": "official",
+     "note": "Statistics Estonia: 2026 statistical threshold EUR 325,000 for dispatches"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "FI",
+   "name": "Finland",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": null,
+   "dispatches_threshold": 800000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": false,
+   "special_rule": "Arrivals no longer collected from 2026",
+   "simplified": null,
+   "next_year": null,
+   "portal": null,
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": false,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://tilastot.tulli.fi/en/intrastat/who-provides-intrastat-information",
+     "type": "official",
+     "note": "Finnish Customs: 2026 threshold EUR 800 000 for dispatches; arrivals were collected until 2025"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "FR",
+   "name": "France",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": null,
+   "dispatches_threshold": null,
+   "threshold_status": "verified_official_notification",
+   "threshold_basis": "selection_by_notification",
+   "arrivals_collected": true,
+   "special_rule": "EMEBI statistical survey: only businesses notified by customs (DGDDI) respond; sample frame >= EUR 460,000 per flow. The fiscal recapitulative statement (ESL) is separate.",
+   "simplified": null,
+   "next_year": null,
+   "portal": null,
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": null,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://www.cnis.fr/enquetes/echanges-de-biens-intra-ue-emebi-enquete-mensuelle-sur-les-2026m043ec/",
+     "type": "official",
+     "note": "CNIS: EMEBI survey sample drawn from units with at least EUR 460 000 of intra-EU imports or exports"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "DE",
+   "name": "Germany",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 3000000,
+   "dispatches_threshold": 1000000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": "Statistical value only from about EUR 49-50 million per flow (Deloitte 2026, secondary)",
+   "next_year": null,
+   "portal": {
+    "name": "IDEV (web form) / IDES",
+    "status": "to_verify",
+    "url": null
+   },
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": false,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://erhebungsportal.estatistik.de/Erhebungsportal/informationen/intrahandel-1276",
+     "type": "official",
+     "note": "Destatis: Meldeschwellen Versendung 1 Million Euro, Eingang 3 Millionen Euro; obligation from the month of first exceeding and for the whole following year"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "GR",
+   "name": "Greece",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 250000,
+   "dispatches_threshold": 90000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": null,
+   "next_year": null,
+   "portal": {
+    "name": "ELSTAT Intrastat portal (eurostat.statistics.gr)",
+    "status": "to_verify",
+    "url": "https://eurostat.statistics.gr"
+   },
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": null,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://lms.statistics.gr/documents/20181/18755679/NWS_INTRASTAT_EN.pdf/ae5e5061-1b83-8e76-92b8-cbd45456c362?t=1769768903082",
+     "type": "official",
+     "note": "ELSTAT: exemption thresholds 2026 intra-EU imports EUR 250,000, exports EUR 90,000"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ],
+   "country_code_note": "Country code GR in Intrastat; VAT prefix EL"
+  },
+  {
+   "code": "HU",
+   "name": "Hungary",
+   "currency": "HUF",
+   "threshold_year": 2026,
+   "arrivals_threshold": 500000000,
+   "dispatches_threshold": 200000000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": "Specific rules for processing transactions (NoT 41, 42, 51, 52)",
+   "simplified": null,
+   "next_year": null,
+   "portal": null,
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": false,
+   "mode_of_transport_collected": false,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://www.ksh.hu/docs/hun/info/adatgyujtes/2026/intrastat_kuszobertekek_2026_evre.pdf",
+     "type": "official",
+     "note": "KSH: 2026 beérkezés 500 millió Ft, kiszállítás 200 millió Ft"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "IE",
+   "name": "Ireland",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 750000,
+   "dispatches_threshold": 750000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": "All VAT-registered traders also report boxes E1/E2 on the VAT3 return",
+   "simplified": null,
+   "next_year": null,
+   "portal": null,
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": null,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://www.revenue.ie/en/customs/businesses/importing-exporting/vies-intrastat-mutual-assistance-vima/index.aspx",
+     "type": "official",
+     "note": "Revenue: detailed monthly Intrastat if annual imports or exports exceed EUR 750,000"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "IT",
+   "name": "Italy",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": null,
+   "dispatches_threshold": null,
+   "threshold_status": "verified_official",
+   "threshold_basis": "special",
+   "arrivals_collected": true,
+   "special_rule": "Arrivals (INTRA-2 bis, statistical): monthly only if quarterly acquisitions >= EUR 2,000,000 in one of the previous four quarters (official). Dispatches (INTRA-1 bis): no exemption threshold; monthly above EUR 50,000 per quarter (secondary, to verify).",
+   "simplified": null,
+   "next_year": null,
+   "portal": null,
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://www.adm.gov.it/portale/documents/20182/6100183/84415+-+03022026+-+Determinazione+direttoriale+ADM+-+Agenzia+Entrate+-+Istat.pdf/07969fe6-73dd-6460-cda3-6d258129b89a?t=1770197140122",
+     "type": "official",
+     "note": "ADM determination 84415/2026: monthly arrivals lists only if quarterly intra-EU acquisitions >= EUR 2,000,000 in at least one of the four previous quarters"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ],
+   "arrivals_quarterly_threshold": 2000000
+  },
+  {
+   "code": "LV",
+   "name": "Latvia",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 380000,
+   "dispatches_threshold": 220000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": null,
+   "next_year": null,
+   "portal": null,
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": null,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://www.vestnesis.lv/op/2026/1.5",
+     "type": "official",
+     "note": "Latvijas Vēstnesis (official gazette): 2026 robežvērtības ievedumiem 380 000 EUR, izvedumiem 220 000 EUR"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "LT",
+   "name": "Lithuania",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 600000,
+   "dispatches_threshold": 400000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": null,
+   "next_year": null,
+   "portal": null,
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": null,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://www.temidy.lt/teises-aktas/624771",
+     "type": "official",
+     "note": "State Data Agency order DĮ-252 (legal database copy): 2026 arrivals EUR 600 thousand, dispatches EUR 400 thousand, based on the previous calendar year"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "LU",
+   "name": "Luxembourg",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 250000,
+   "dispatches_threshold": 200000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": "Simplified declaration above EUR 250k/200k; detailed above EUR 375,000; extended detailed above EUR 4,000,000 arrivals / EUR 8,000,000 dispatches (official)",
+   "next_year": null,
+   "portal": {
+    "name": "IDEP.WEB",
+    "status": "verified",
+    "url": "https://statistiques.public.lu"
+   },
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": false,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://statistiques.public.lu/fr/enquetes/enquetes-entreprises/intrastat-commerce-exterieur/1-4-declaration.html",
+     "type": "official",
+     "note": "STATEC: dispense below EUR 250,000 arrivals / EUR 200,000 dispatches; simplified, detailed (> EUR 375,000) and extended detailed (> EUR 4m arrivals / EUR 8m dispatches)"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "MT",
+   "name": "Malta",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 700,
+   "dispatches_threshold": 700,
+   "threshold_status": "to_verify_secondary_only",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": "EUR 700 threshold; in practice almost every trader reports (secondary). No simplified declaration (Deloitte).",
+   "simplified": null,
+   "next_year": null,
+   "portal": null,
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    },
+    {
+     "url": "https://www.deloitte.com/content/dam/assets-zone2/be/en/docs/services/tax/2026/Deloitte%20Intrastat%20Guide%202026.pdf",
+     "type": "secondary",
+     "note": "Deloitte Intrastat Guide 2026 (required-fields tables, portals, detailed/simplified tiers)"
+    }
+   ]
+  },
+  {
+   "code": "NL",
+   "name": "Netherlands",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": null,
+   "dispatches_threshold": null,
+   "threshold_status": "verified_official_notification",
+   "threshold_basis": "selection_by_notification",
+   "arrivals_collected": true,
+   "special_rule": "CBS selects reporters and notifies them by letter",
+   "simplified": null,
+   "next_year": null,
+   "portal": {
+    "name": "IDEP+",
+    "status": "verified",
+    "url": "https://www.cbs.nl"
+   },
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": null,
+   "mode_of_transport_collected": null,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://www.cbs.nl/nl-nl/deelnemers-enquetes/bedrijven/faq-n/internationale-handel-in-goederen/specifiek/wanneer-ben-ik-opgaveplichtig-voor-internationale-handel-in-goederen-",
+     "type": "official",
+     "note": "CBS: businesses included in the obligation receive a letter; IDEP+ shows months and flows"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "PL",
+   "name": "Poland",
+   "currency": "PLN",
+   "threshold_year": 2026,
+   "arrivals_threshold": 6000000,
+   "dispatches_threshold": 2800000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": "Detailed threshold (statistical value, delivery terms, mode of transport): arrivals PLN 105,000,000, dispatches PLN 148,000,000 (official)",
+   "next_year": null,
+   "portal": {
+    "name": "PUESC (Polish customs e-services)",
+    "status": "to_verify",
+    "url": "https://puesc.gov.pl"
+   },
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": null,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://stat.gov.pl/en/news/the-statistical-thresholds-for-2026-in-the-intrastat-system,184,1.html",
+     "type": "official",
+     "note": "Statistics Poland (02.01.2026): basic thresholds arrivals PLN 6,000,000, dispatches PLN 2,800,000; detailed PLN 105,000,000 / 148,000,000"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "PT",
+   "name": "Portugal",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 650000,
+   "dispatches_threshold": 600000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": "Statistical value threshold EUR 6,500,000 per flow; Madeira assimilation threshold EUR 50,000 (official)",
+   "next_year": null,
+   "portal": {
+    "name": "WebInq (INE)",
+    "status": "verified",
+    "url": "https://webinq.ine.pt"
+   },
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://webinq.ine.pt/public/pages/queryInfo.aspx?id=INTRA-CH",
+     "type": "official",
+     "note": "INE: assimilation threshold arrivals EUR 650,000, dispatches EUR 600,000; statistical value from EUR 6,500,000; Madeira EUR 50,000"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "RO",
+   "name": "Romania",
+   "currency": "RON",
+   "threshold_year": 2026,
+   "arrivals_threshold": 1000000,
+   "dispatches_threshold": 1000000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": "Statistical value from RON 10 million arrivals / RON 20 million dispatches (secondary)",
+   "next_year": null,
+   "portal": null,
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "http://www.intrastat.ro/doc/OPINS_PRAGURI_1604_2026.pdf",
+     "type": "official",
+     "note": "INS order 1604/2025: 2026 thresholds RON 1,000,000 dispatches and RON 1,000,000 arrivals"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "SK",
+   "name": "Slovakia",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 1000000,
+   "dispatches_threshold": 1000000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": "Agriculture and food sector: EUR 200,000 arrivals, EUR 400,000 dispatches (official)",
+   "simplified": null,
+   "next_year": null,
+   "portal": null,
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://intrastat.statistics.sk/Intrastat/spravodajska-povinnost-2026/",
+     "type": "official",
+     "note": "ŠÚ SR: 2026 exemption threshold EUR 1,000,000 for both flows; agriculture/food EUR 200,000 arrivals, EUR 400,000 dispatches"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "SI",
+   "name": "Slovenia",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 300000,
+   "dispatches_threshold": 280000,
+   "threshold_status": "to_verify_secondary_only",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": null,
+   "next_year": null,
+   "portal": null,
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": true,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://www.iusinfo.si/medijsko-sredisce/kolumne/bjavljena-navodila-za-intrastat-porocanje-za-leto-2026-321784",
+     "type": "secondary",
+     "note": "IUS-INFO news citing SURS: 2026 arrivals EUR 300,000, dispatches EUR 280,000"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ],
+   "fields_note": "Delivery terms and mode of transport in the detailed declaration only"
+  },
+  {
+   "code": "ES",
+   "name": "Spain",
+   "currency": "EUR",
+   "threshold_year": 2026,
+   "arrivals_threshold": 400000,
+   "dispatches_threshold": 400000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "previous_year_or_current_year_cumulative",
+   "arrivals_collected": true,
+   "special_rule": null,
+   "simplified": null,
+   "next_year": null,
+   "portal": null,
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": null,
+   "mode_of_transport_collected": true,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://sede.agenciatributaria.gob.es/Sede/aduanas/intrastat-obligaciones-estadisticas/obligacion-presentar-declaracion-plazos-presentacion.html",
+     "type": "official",
+     "note": "AEAT: annual exemption threshold currently EUR 400,000, separately per flow"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  },
+  {
+   "code": "SE",
+   "name": "Sweden",
+   "currency": "SEK",
+   "threshold_year": 2026,
+   "arrivals_threshold": 15000000,
+   "dispatches_threshold": 12000000,
+   "threshold_status": "verified_official",
+   "threshold_basis": "rolling_12_months",
+   "arrivals_collected": true,
+   "special_rule": "SCB uses a rolling 12-month value from VAT return data and contacts the reporter",
+   "simplified": null,
+   "next_year": null,
+   "portal": {
+    "name": "IDEP.WEB",
+    "status": "verified",
+    "url": "https://www.scb.se"
+   },
+   "partner_vat_id_required_dispatches": true,
+   "country_of_origin_required_dispatches": true,
+   "delivery_terms_collected": false,
+   "mode_of_transport_collected": false,
+   "fields_source": "Deloitte Intrastat Guide 2026 required-fields table (secondary); null = not confirmed, to verify",
+   "sources": [
+    {
+     "url": "https://www.scb.se/contentassets/af95fe8923c844c8a60f3cb39acf7d17/ha0201_intrastathandledning-2026-idep_260608.pdf",
+     "type": "official",
+     "note": "SCB Handledning 2026: rolling 12-month value SEK 15 000 000 arrivals, SEK 12 000 000 dispatches"
+    },
+    {
+     "url": "https://taxolia.ro/en/tools/eu-intrastat-thresholds/",
+     "type": "secondary",
+     "note": "EU-27 2026 table, data verified 18 Sep 2026"
+    },
+    {
+     "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
+     "type": "secondary",
+     "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    }
+   ]
+  }
+ ]
+}

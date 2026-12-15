@@ -1,0 +1,49 @@
+# EXAMPLE DATA ONLY - fictional company codes DE01 / PL01, fictional VAT IDs. Built by tools/build_intrastat_sample.py
+company_code,document_id,line_no,flow,document_date,reporting_country,partner_country,partner_vat_id,cn8,description,net_mass_kg,supplementary_qty,invoice_value,currency,fx_rate,nature_of_transaction,delivery_terms,mode_of_transport,country_of_origin,region,material_id,partner_id,process,same_legal_entity,ship_from_country,ship_to_country,vat_tax_code,esl_flag,triangulation,scenario,is_example_data
+DE01,9000101,10,dispatch,2026-10-06,DE,FR,FR40123456789,84713000,Laptop 14in,220,100,98000,EUR,,11,DAP,3,DE,09,M-100,C-FR01,OTC,,,,A1,Y,,clean,YES
+DE01,9000102,10,dispatch,2026-10-13,DE,IT,IT01234567890,84713000,Laptop 14in,330,150,147000,EUR,,11,DAP,3,DE,09,M-100,C-IT01,OTC,,,,A1,Y,,clean,YES
+DE01,9000103,10,dispatch,2026-10-20,DE,AT,ATU12345678,84713000,Laptop 14in,110,50,49000,EUR,,11,DAP,3,DE,09,M-100,C-AT01,OTC,,,,A1,Y,,clean,YES
+DE01,9000104,10,dispatch,2026-11-03,DE,NL,NL123456789B01,84713000,Laptop 14in,2200,10,9800,EUR,,11,DAP,3,DE,09,M-100,C-NL01,OTC,,,,A1,Y,,NET_MASS_OUTLIER: weight maintained in g instead of kg,YES
+DE01,9000105,10,dispatch,2026-11-04,DE,FR,FR40123456789,85171300,Smartphone 128GB,45,250,112500,EUR,,11,DAP,3,CN,,M-110,C-FR01,OTC,,,,A1,Y,,clean,YES
+DE01,9000106,10,dispatch,2026-11-05,DE,IT,IT01234567890,85171300,Smartphone 128GB,36,,90000,EUR,,11,DAP,3,CN,,M-110,C-IT01,OTC,,,,A1,Y,,SUPP_UNIT_MISSING: no alternative unit p/st in material master,YES
+DE01,9000107,10,dispatch,2026-11-10,DE,CZ,CZ12345678,40111000,Car tyre 205/55 R16,4250,500,310000,EUR,,11,DAP,3,DE,,M-120,C-CZ01,OTC,,,,A1,Y,,clean,YES
+DE01,9000108,10,dispatch,2026-11-12,DE,ES,ESB12345674,40111000,Car tyre 205/55 R16,0,300,186000,EUR,,11,DAP,3,DE,,M-121,C-ES01,OTC,,,,A1,Y,,"OTC: sales order dispatch, material master has no net weight",YES
+DE01,9000109,10,dispatch,2026-11-14,DE,PL,,40111000,Car tyre 205/55 R16,1700,200,124000,EUR,,11,DAP,3,DE,,M-120,C-PL09,OTC,,,,A1,Y,,VAT_ID_MISSING: customer master without VAT registration number,YES
+DE01,9000110,10,dispatch,2026-11-16,DE,FR,FR123,61091000,T-shirt cotton,120,600,7200,EUR,,11,DAP,3,BD,,M-130,C-FR02,OTC,,,,A1,Y,,VAT_ID_FORMAT,YES
+DE01,9000111,10,dispatch,2026-11-17,DE,AT,ATU12345678,61091000,T-shirt cotton,80,400,4800,EUR,,11,DAP,3,,,M-130,C-AT01,OTC,,,,A1,Y,,ORIGIN_MISSING_DISPATCH: material master without country of origin,YES
+DE01,9000112,10,dispatch,2026-11-18,DE,NL,NL123456789B01,,Spare parts kit,15,,2300,EUR,,11,DAP,3,DE,,M-140,C-NL01,OTC,,,,A1,Y,,CN8_MISSING: material without commodity code,YES
+DE01,9000113,10,dispatch,2026-11-19,DE,IT,IT01234567890,847130,Laptop 14in (old plant),22,10,9800,EUR,,11,DAP,3,DE,,M-101,C-IT01,OTC,,,,A1,Y,,CN8_FORMAT: only HS6 maintained in material master,YES
+DE01,9000127,10,dispatch,2026-11-19,DE,AT,DE987654321,84181020,Fridge-freezer 360 l,1450,20,13900,EUR,,11,DAP,3,TR,,M-190,C-AT02,OTC,,,,A1,Y,,"VAT_ID_COUNTRY: sold-to German VAT ID, goods delivered to AT",YES
+DE01,9000128,10,dispatch,2026-11-19,DE,BE,BE0123456789,84181020,Fridge-freezer 360 l,725,10,6950,EUR,,11,DAP,,TR,,M-190,C-BE01,OTC,,,,A1,Y,,TRANSPORT_MISSING: shipping type not mapped to mode of transport,YES
+DE01,9000114,10,dispatch,2026-11-20,DE,DE,DE123456789,84713000,Laptop 14in,22,10,9800,EUR,,11,DAP,3,DE,,M-100,C-DE05,OTC,,,,A1,Y,,PARTNER_SAME_AS_REPORTING: domestic delivery in extract,YES
+DE01,9000115,10,dispatch,2026-11-20,DE,GB,GB123456789,84713000,Laptop 14in,22,10,9800,EUR,,11,DAP,3,DE,,M-100,C-GB01,OTC,,,,A1,Y,,PARTNER_NOT_EU: GB is extra-EU (customs),YES
+DE01,9000116,10,dispatch,2026-11-21,DE,EL,EL123456789,22030001,Beer 0.5l bottles,9000,12000,15600,EUR,,11,DAP,3,DE,,M-150,C-GR01,OTC,,,,A1,Y,,PARTNER_CODE_EL: VAT prefix used as country code,YES
+DE01,9000117,10,dispatch,2026-11-23,DE,FR,FR40123456789,84713000,Laptop 14in,44,20,19600,EUR,,1,DAP,3,DE,,M-100,C-FR01,OTC,,,,A1,Y,,NOT_INVALID: legacy 1-digit nature of transaction,YES
+DE01,9000118,10,dispatch,2026-11-24,DE,IT,IT01234567890,84713000,Laptop 14in,22,10,9800,EUR,,21,DAP,3,DE,,M-100,C-IT01,OTC,,,,A1,Y,,NOT_FLOW_MISMATCH: sales order item category mapped to 21,YES
+DE01,9000119,10,dispatch,2026-11-24,DE,CZ,CZ12345678,40111000,Car tyre 205/55 R16,850,100,62000,EUR,,11,DAP,6,DE,,M-120,C-CZ01,OTC,,,,A1,Y,,TRANSPORT_INVALID: code 6 not used,YES
+DE01,9000120,10,dispatch,2026-11-25,DE,AT,ATU12345678,61091000,T-shirt cotton (free samples),4,20,0,EUR,,11,DAP,3,BD,,M-130,C-AT01,OTC,,,,A1,Y,,VALUE_ZERO: free-of-charge item without value (should be NoT 34 with value),YES
+DE01,9000121,10,dispatch,2026-11-25,DE,NL,NL123456789B01,84714100,Desktop PC,400,50,21000,USD,,11,DAP,3,DE,,M-160,C-NL02,OTC,,,,A1,Y,,FX_MISSING: USD invoice without exchange rate,YES
+DE01,9000107,10,dispatch,2026-11-10,DE,CZ,CZ12345678,40111000,Car tyre 205/55 R16,4250,500,310000,EUR,,11,DAP,3,DE,,M-120,C-CZ01,OTC,,,,A1,Y,,DUPLICATE_LINE: billing joined twice with delivery,YES
+DE01,9100001,10,dispatch,2026-11-26,DE,FR,FR40123456789,84713000,Laptop 14in - credit note,0,0,-4900,EUR,,11,DAP,3,DE,,M-100,C-FR01,OTC,,,,A1,Y,,VALUE_NEGATIVE: price credit note in Intrastat extract,YES
+DE01,9000122,10,dispatch,2026-11-27,DE,IT,IT01234567890,84713000,Laptop 14in (chain FR->IT),22,10,9800,EUR,,11,DAP,3,CN,,M-100,C-IT01,OTC,,FR,IT,A3,Y,Y,NO_PHYSICAL_MOVEMENT: DE01 is the middle party in a triangular deal,YES
+DE01,9000123,10,dispatch,2026-11-27,DE,FR,FR40123456789,84713000,Laptop returned after repair,2,1,350,EUR,,11,DAP,3,DE,,M-100,C-FR01,REP,,,,A1,N,,REPAIR_EXCLUDED: repair order in Intrastat extract,YES
+DE01,9000124,10,dispatch,2026-11-30,DE,AT,ATU12345678,40111000,Car tyre 205/55 R16,425,50,31000,EUR,,11,DAP,3,DE,,M-120,C-AT01,OTC,,,,A0,N,,ESL_FLAG_MISMATCH: domestic tax code on intra-EU sale,YES
+DE01,9000125,10,dispatch,2026-11-30,DE,FR,FR40123456789,64041100,Running shoes,60,100,5500,EUR,,12,DAP,3,VN,,M-170,C-FR03,OTC,,,,A1,Y,,NOT_PRIVATE_WITH_VAT: B2B customer classified as consumer,YES
+DE01,9000126,10,dispatch,2026-11-30,DE,NL,NL123456789B01,85171300,Smartphone 128GB,18,100,45000,EUR,,11,DAP,3,CN,,M-100,C-NL01,OTC,,,,A1,Y,,CN8_INCONSISTENT: material M-100 carries two commodity codes,YES
+DE01,4500900,10,dispatch,2026-11-09,DE,PL,PL5260001234,40111000,Car tyre - STO to PL01,2125,250,0,EUR,,11,DAP,3,DE,,M-120,PL01,STO,N,,,A1,Y,,STO between company codes DE01->PL01 without transfer price (STO_ZERO_VALUE),YES
+DE01,4500901,10,dispatch,2026-11-11,DE,AT,ATU99999999,84713000,Laptop - transfer to own AT warehouse,66,30,29400,EUR,,11,DAP,3,DE,,M-100,WH-AT,STO,Y,,,A1,Y,,STO_INTRA_ENTITY_11: own-goods transfer coded 11,YES
+DE01,4500902,10,dispatch,2026-11-12,DE,CZ,CZ12345678,40111000,Car tyre - STO to CZ toll manufacturer,850,100,56000,EUR,,,DAP,3,DE,,M-120,V-CZ77,STO,Y,,,A1,Y,,STO_NOT: nature of transaction not determined,YES
+DE01,4500903,10,dispatch,2026-10-15,DE,CZ,CZ12345678,72083900,Steel coil sent for processing,18000,,14400,EUR,,41,DAP,3,DE,,M-180,V-CZ77,STO,Y,,,A1,N,,"Processing (subcontracting) - in Intrastat, not in ESL",YES
+DE01,5000201,10,arrival,2026-10-07,DE,PL,,94036010,Dining table oak,3200,,41000,EUR,,11,DAP,3,PL,,M-300,V-PL01,STP,,,,E1,,,clean,YES
+DE01,5000202,10,arrival,2026-11-09,DE,IT,,04069099,Cheese,1500,,18000,EUR,,11,DAP,3,,,M-310,V-IT01,STP,,,,E1,,,STP: purchase order receipt without country of origin,YES
+DE01,5000203,10,arrival,2026-11-18,DE,FR,,84713000,Customer return laptop,22,10,9800,EUR,,11,DAP,3,CN,,M-100,C-FR01,RET,,,,E1,,,RETURN_PROCESS_NOT: customer return coded 11 instead of 21,YES
+PL01,PL-GR-1001,1,arrival,2026-10-02,PL,DE,,40111000,Opona 205/55 R16,4250,500,1302000,PLN,,11,FCA,3,DE,30,M-120,V-DE01,STP,,,,E1,,,clean,YES
+PL01,PL-GR-1002,1,arrival,2026-10-21,PL,CZ,,48191000,Kartony,5200,,61000,PLN,,11,EXW,3,CZ,30,M-400,V-CZ02,STP,,,,E1,,,clean,YES
+PL01,PL-GR-1003,1,arrival,2026-11-05,PL,IT,,15179099,Mieszanka tłuszczów,20000,,236000,EUR,4.25,11,,3,IT,,M-410,V-IT02,STP,,,,E1,,,DELIVERY_TERMS_MISSING: PL collects delivery terms; vendor master has no Incoterms,YES
+PL01,PL-GR-1004,1,arrival,2026-11-06,PL,DE,,90183110,Strzykawki,800,,412000,PLN,,11,DDU,3,,,M-420,V-DE02,STP,,,,E1,,,STP: purchase order receipt without country of origin + legacy Incoterm DDU,YES
+PL01,PL-GR-1005,1,arrival,2026-11-10,PL,DE,,40111000,Opona - STO z DE01,2125,250,651000,PLN,,11,FCA,3,DE,,M-120,DE01,STO,N,,,E1,,,Arrival side of STO DE01->PL01 (value from PL01 invoice receipt),YES
+PL01,PL-GR-1006,1,arrival,2026-11-19,PL,SK,,17019910,Cukier biały,24000,,98000,PLN,,21,DAP,3,SK,,M-430,V-SK01,STP,,,,E1,,,NOT_FLOW_MISMATCH: purchase receipt coded as return 21,YES
+PL01,PL-FV-2001,1,dispatch,2026-10-12,PL,DE,DE123456789,94036010,Stół dębowy,3200,,174000,PLN,,11,FCA,3,PL,30,M-300,C-DE01,OTC,,,,A1,Y,,clean,YES
+PL01,PL-FV-2002,1,dispatch,2026-11-13,PL,LT,LT123456789,94036010,Stół dębowy,1600,,21000,EUR,4.24,11,DAP,3,PL,30,M-300,C-LT01,OTC,,,,A1,Y,,clean,YES
+PL01,PL-FV-2003,1,dispatch,2026-11-20,PL,CZ,CZ12345678,39269097,Elementy z tworzyw,900,,88000,PLN,,11,,3,PL,,M-440,C-CZ05,OTC,,,,A1,Y,,DELIVERY_TERMS_MISSING on dispatch,YES
+PL01,PL-FV-2004,1,dispatch,2026-11-24,PL,DE,DE123456789,22011011,Woda mineralna 1.5l,30000,28000,52000,PLN,,11,FCA,3,PL,,M-450,C-DE01,OTC,,,,A1,Y,,clean,YES

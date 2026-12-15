@@ -1,0 +1,6 @@
+# EXAMPLE DATA ONLY - fictional company codes DE01 / PL01, fictional VAT IDs. Built by tools/build_intrastat_sample.py
+reporting_country,period,intra_eu_supplies_goods,intra_eu_acquisitions_goods
+DE,2026-10,294000.0,41000.0
+DE,2026-11,1122610.0,25300.0
+PL,2026-10,174000.0,1363000.0
+PL,2026-11,247440.0,2164000.0

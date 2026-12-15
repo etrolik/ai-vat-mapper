@@ -1,0 +1,105 @@
+{
+ "snapshot_date": "2026-12-15",
+ "eu27_country_codes": [
+  "AT",
+  "BE",
+  "BG",
+  "CY",
+  "CZ",
+  "DE",
+  "DK",
+  "EE",
+  "ES",
+  "FI",
+  "FR",
+  "GR",
+  "HR",
+  "HU",
+  "IE",
+  "IT",
+  "LT",
+  "LU",
+  "LV",
+  "MT",
+  "NL",
+  "PL",
+  "PT",
+  "RO",
+  "SE",
+  "SI",
+  "SK"
+ ],
+ "special_partner_codes": {
+  "XI": "Northern Ireland - reported as intra-EU partner for goods (Windsor Framework)",
+  "EL": "Invalid as Intrastat country code: EL is only the VAT prefix of Greece, use GR",
+  "GB": "Great Britain - extra-EU since 2021 (customs declarations, not Intrastat); use XI only for Northern Ireland"
+ },
+ "vat_prefix_overrides": {
+  "GR": "EL",
+  "XI": "XI"
+ },
+ "unknown_partner_vat_id": "QV999999999999",
+ "unknown_country_of_origin": "QU",
+ "nature_of_transaction": {
+  "source": "Commission Implementing Regulation (EU) 2020/1197, Annex VI (two-digit coding applicable from reference period January 2022)",
+  "codes": {
+   "11": "Outright purchase/sale except direct trade with/by private consumers",
+   "12": "Direct trade with/by private consumers (incl. distance sales)",
+   "21": "Return of goods",
+   "22": "Replacement for returned goods",
+   "23": "Replacement (e.g. under warranty) for goods not being returned",
+   "31": "Movements to/from a warehouse (excluding call-off and consignment stock)",
+   "32": "Supply for sale on approval or after trial (incl. call-off and consignment stock)",
+   "33": "Financial leasing",
+   "34": "Transactions involving transfer of ownership without financial compensation",
+   "41": "Processing: goods expected to return to the initial Member State/country of export",
+   "42": "Processing: goods not expected to return to the initial Member State/country of export",
+   "51": "After processing: goods returning to the initial Member State/country of export",
+   "52": "After processing: goods not returning to the initial Member State/country of export",
+   "60": "Particular transactions recorded for national purposes",
+   "71": "Release for free circulation in a Member State with subsequent export to another Member State",
+   "72": "Transport from one Member State to another to place the goods under the export procedure",
+   "80": "Supply of building materials and technical equipment under a general construction contract without separate invoicing of the goods",
+   "91": "Hire, loan and operational leasing longer than 24 months",
+   "99": "Other"
+  }
+ },
+ "mode_of_transport": {
+  "source": "Mode-of-transport coding used in Intrastat and customs (code 6 is not used)",
+  "codes": {
+   "1": "Sea transport",
+   "2": "Rail transport",
+   "3": "Road transport",
+   "4": "Air transport",
+   "5": "Postal consignment",
+   "7": "Fixed transport installations",
+   "8": "Inland waterway transport",
+   "9": "Own propulsion"
+  }
+ },
+ "incoterms": {
+  "source": "Incoterms 2020 (ICC); Intrastat also accepts XXX = other/unknown in most Member States",
+  "codes": {
+   "EXW": "Ex Works",
+   "FCA": "Free Carrier",
+   "CPT": "Carriage Paid To",
+   "CIP": "Carriage and Insurance Paid To",
+   "DAP": "Delivered at Place",
+   "DPU": "Delivered at Place Unloaded",
+   "DDP": "Delivered Duty Paid",
+   "FAS": "Free Alongside Ship",
+   "FOB": "Free on Board",
+   "CFR": "Cost and Freight",
+   "CIF": "Cost, Insurance and Freight",
+   "XXX": "Other delivery terms"
+  },
+  "legacy": [
+   "DAT",
+   "DAF",
+   "DES",
+   "DEQ",
+   "DDU"
+  ]
+ },
+ "national_currency_override_note": "Bulgaria uses EUR from 1 January 2026"
+}
