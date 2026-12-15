@@ -1,0 +1,25 @@
+DataAreaId;InvoiceId;LineNum;Direction;InvoiceDate;SellerCountryRegionId;BuyerCountryRegionId;ShipFromCountryRegionId;DeliveryCountryRegionId;CustomerClassification;ItemType;Name;LineAmount;CurrencyCode;VATNum;is_example_data
+demo;GEN-1001;1;Sales;02.11.2026;HOME;HOME;HOME;HOME;B2B;Item;Laptops – IT hardware for office use;12000,00;HOME_CCY;HOME000000001;YES
+demo;GEN-1002;1;Sales;03.11.2026;HOME;HOME;HOME;HOME;B2C;Item;Printed books – school textbooks;640,00;HOME_CCY;;YES
+demo;GEN-1003;1;Sales;04.11.2026;HOME;HOME;;;B2C;Service;Hotel accommodation – 3 nights;450,00;HOME_CCY;;YES
+demo;GEN-1004;1;Sales;05.11.2026;HOME;HOME;;;B2B;Service;Restaurant and catering services – company event;2100,00;HOME_CCY;HOME000000002;YES
+demo;GEN-1005;1;Sales;05.11.2026;HOME;HOME;HOME;HOME;B2C;Item;Food products – bread and milk;380,00;HOME_CCY;;YES
+demo;GEN-1006;1;Sales;06.11.2026;HOME;EU_OTHER;HOME;EU_OTHER;B2B;Item;Steel components for machinery;25000,00;HOME_CCY;EU_OTHER123456789;YES
+demo;GEN-1007;1;Sales;07.11.2026;HOME;US;HOME;US;B2B;Item;Industrial machinery parts – export;18000,00;HOME_CCY;;YES
+demo;GEN-1008;1;Sales;08.11.2026;HOME;EU_OTHER;;;B2B;Service;IT consulting services – software implementation;9500,00;HOME_CCY;EU_OTHER987654321;YES
+demo;GEN-1009;1;Sales;09.11.2026;HOME;EU_OTHER;HOME;EU_OTHER;B2C;Item;Online shop order – clothing shipped to consumer;120,00;HOME_CCY;;YES
+demo;GEN-1010;1;Sales;10.11.2026;HOME;HOME;;;B2B;Service;Insurance brokerage and credit intermediation;3000,00;HOME_CCY;HOME000000003;YES
+demo;GEN-1011;1;Sales;11.11.2026;HOME;HOME;;;B2B;Service;Construction services – subcontractor drywall works;15000,00;HOME_CCY;HOME000000004;YES
+demo;GEN-1012;1;Sales;12.11.2026;HOME;HOME;;;B2C;Service;Passenger transport – bus tickets;220,00;HOME_CCY;;YES
+demo;GEN-1013;1;Sales;12.11.2026;HOME;HOME;HOME;HOME;B2C;Item;Pharmaceutical products – medicines;310,00;HOME_CCY;;YES
+demo;GEN-1014;1;Sales;13.11.2026;HOME;HOME;;;B2C;Service;Cinema tickets – evening screening;90,00;HOME_CCY;;YES
+demo;GEN-1015;1;Sales;14.11.2026;HOME;HOME;HOME;HOME;B2B;Item;Various goods as per attachment;700,00;HOME_CCY;HOME000000005;YES
+demo;GEN-1016;1;Sales;16.06.2025;HOME;HOME;HOME;HOME;B2B;Item;Laptops – IT hardware (invoice from June 2025);8000,00;HOME_CCY;HOME000000001;YES
+demo;GEN-1017;1;Sales;15.12.2025;HOME;HOME;HOME;HOME;B2C;Item;Food products – bread and milk (December 2025);300,00;HOME_CCY;;YES
+demo;GEN-2001;1;Purchase;03.11.2026;HOME;HOME;HOME;HOME;B2B;Item;Office furniture – desks and chairs;4200,00;HOME_CCY;HOME000000006;YES
+demo;GEN-2002;1;Purchase;04.11.2026;EU_OTHER;HOME;EU_OTHER;HOME;B2B;Item;Electronic components for production;16000,00;HOME_CCY;EU_OTHER111222333;YES
+demo;GEN-2003;1;Purchase;05.11.2026;EU_OTHER;HOME;;;B2B;Service;Software licence subscription (SaaS);1200,00;HOME_CCY;EU_OTHER444555666;YES
+demo;GEN-2004;1;Purchase;06.11.2026;US;HOME;;;B2B;Service;Marketing services – online advertising;2500,00;HOME_CCY;;YES
+demo;GEN-2005;1;Purchase;07.11.2026;CN;HOME;CN;HOME;B2B;Item;Imported textiles from outside the EU;7000,00;HOME_CCY;;YES
+demo;GEN-2006;1;Purchase;08.11.2026;HOME;HOME;;;B2B;Service;Construction works – subcontractor for building project;11000,00;HOME_CCY;HOME000000007;YES
+demo;GEN-2007;1;Purchase;09.11.2026;HOME;HOME;;;B2B;Service;Accounting services – monthly bookkeeping;900,00;HOME_CCY;HOME000000008;YES

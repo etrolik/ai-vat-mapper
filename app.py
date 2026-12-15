@@ -10,6 +10,8 @@ This is a DEMO for learning. It is not tax advice.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import tempfile
@@ -21,7 +23,35 @@ import plotly.graph_objects as go
 import streamlit as st
 from dotenv import load_dotenv
 
+from vat_mapper.automap import (
+    confidence_label,
+    load_mapping_file,
+    mapping_to_excel,
+    mapping_to_json,
+    propose_mapping,
+    suggest_with_llm,
+)
 from vat_mapper.catalog import load_catalog
+from vat_mapper.erp_presets import (
+    FOUND,
+    FOUND_ALIAS,
+    MAPPED,
+    MISSING_OPTIONAL,
+    MISSING_REQUIRED,
+    OTHER_KEY,
+    PRESET_KEYS,
+    PRESET_LABELS,
+    PRESET_LABELS_PL,
+    PRESETS,
+    SAMPLE_SUFFIX,
+    describe,
+    field_check,
+    field_check_excel,
+    input_template_excel,
+    mapping_table,
+    names_for,
+    read_table,
+)
 from vat_mapper.countries import GENERIC_SAMPLE, get_country, list_countries
 from vat_mapper.llm import build_llm_client
 from vat_mapper import __version__
@@ -35,6 +65,8 @@ from vat_mapper.regression import (
     generate_pack,
     load_actual,
     rules_snapshot,
+    actual_template,
+    normalize_actual,
     sample_actual_results,
     scenario_pack_csv,
     scenario_pack_excel,
@@ -43,6 +75,7 @@ from vat_mapper.regression import (
     write_test_report,
 )
 from vat_mapper.report import results_to_dataframe, write_report
+from vat_mapper.tabular import MAX_UPLOAD_MB, PROFILE_ROWS
 from vat_mapper.validate import MIN_ACCEPT_CONFIDENCE, STATUS_OK
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -109,7 +142,8 @@ T = {
         "upload_help": (
             "Required columns: invoice_id, line_no, transaction_type (sale/purchase), document_date, "
             "supplier_country, customer_country, b2b_b2c, goods_or_services (goods/services), "
-            "description, net_amount."
+            "description, net_amount – or the field names of the selected system (e.g. BELNR, MWSKZ in SAP). "
+            "A row of readable descriptions above the header is skipped automatically."
         ),
         "sample_loaded": "Sample loaded",
         "file_loaded": "File loaded",
@@ -195,7 +229,8 @@ T = {
         "upload_help": (
             "Wymagane kolumny: invoice_id, line_no, transaction_type (sale/purchase), document_date, "
             "supplier_country, customer_country, b2b_b2c, goods_or_services (goods/services), "
-            "description, net_amount."
+            "description, net_amount – albo nazwy pól wybranego systemu (np. BELNR, MWSKZ w SAP). "
+            "Wiersz opisów nad nagłówkiem jest pomijany automatycznie."
         ),
         "sample_loaded": "Wczytano przykład",
         "file_loaded": "Wczytano plik",
@@ -323,6 +358,107 @@ T["pl"].update(
         "rt_not_run": "Brak wyniku",
         "rt_pass_rate": "Zgodność",
         "rt_download": "Pobierz raport testów (Excel)",
+    }
+)
+
+
+# Labels of the source-system / field-mapping features (v3.5).
+T["en"].update(
+    {
+        "sys_select": "Source / target system",
+        "sys_help": "Field names used to read your file and to write templates and reports. Generic = the app's own layout. Other = any file, matched by smart auto-mapping.",
+        "sys_name": "System and version (optional)",
+        "sys_name_ph": "e.g. Microsoft Dynamics 365 F&O, SAP Business One, NetSuite",
+        "privacy": "🔒 Uploaded files are processed only in this session's memory and are not stored by the app. Use example or anonymised data.",
+        "tpl_xlsx": "Download empty input template (Excel)",
+        "tpl_own": "Download template in your column names (Excel)",
+        "desc_row": "Readable description row above the field names in Excel exports",
+        "sample_auto": "Sample data for {system} loaded automatically",
+        "sample_auto_tail": "example data – upload your own file to replace it",
+        "fc_title": "Field check",
+        "fc_ok": "All required fields found – ready for analysis.",
+        "fc_missing": "Missing required fields – add these columns to the file (or map them) to continue:",
+        "fc_extra": "Columns not recognised (ignored)",
+        "fc_context": "Known context fields (not used by the analysis)",
+        "fc_detected": "The headers look like **{detected}**, not **{selected}**.",
+        "fc_switch": "Switch to {detected}",
+        "fc_download": "Download field check (Excel)",
+        "map_title": "Proposed column mapping – change the 'File column' where needed",
+        "map_help": "Matched by header synonyms (EN / PL / DE and SAP, Oracle, Dynamics, NetSuite, JDE-style names) and by the content of the first {n:,} rows (country codes, VAT number patterns, dates, amounts, rates, flags). Confidence: high ≥ 0.75, medium ≥ 0.5. Works without any API key.",
+        "map_dl_json": "Download mapping (JSON)",
+        "map_dl_xlsx": "Download mapping (Excel)",
+        "map_upload": "Reuse a saved mapping file (JSON / Excel)",
+        "map_loaded": "Saved mapping applied",
+        "ai_button": "Ask AI for mapping suggestions",
+        "ai_none": "No AI suggestion (no API key configured or no answer in time) – rules and data profiling are used.",
+        "ai_ok": "AI suggestions added to the proposal",
+        "sheet_pick": "Excel sheet",
+        "file_info": "Read {rows:,} rows · {details}",
+        "too_many": "This demo maps up to {n:,} lines at once ({rows:,} in the file). Split or filter the file.",
+        "too_many_ai": "OpenAI mode is limited to {n:,} lines – switch to Mock mode or use a smaller file.",
+        "read_error": "Could not read the file",
+        "check_error": "Could not check the fields",
+        "col_desc": "Description",
+        "col_code": "Field code",
+        "col_field": "App field",
+        "col_req": "Required",
+        "col_status": "Status",
+        "col_file": "File column",
+        "col_conf": "Confidence",
+        "col_reason": "Why",
+        "col_note": "Note",
+        "map_table_title": "Field mapping of the presets",
+        "rt_sys_caption": "The scenario pack, the actual-results template and the test report use the field names of the selected system.",
+        "rt_tpl": "Download actual-results template (Excel)",
+    }
+)
+T["pl"].update(
+    {
+        "sys_select": "System źródłowy / docelowy",
+        "sys_help": "Nazwy pól używane przy wczytywaniu pliku oraz w szablonach i raportach. Ogólny = układ aplikacji. Inny = dowolny plik, dopasowany automatycznie.",
+        "sys_name": "System i wersja (opcjonalnie)",
+        "sys_name_ph": "np. Microsoft Dynamics 365 F&O, SAP Business One, NetSuite",
+        "privacy": "🔒 Wgrane pliki są przetwarzane tylko w pamięci tej sesji i nie są zapisywane przez aplikację. Używaj danych przykładowych lub zanonimizowanych.",
+        "tpl_xlsx": "Pobierz pusty szablon (Excel)",
+        "tpl_own": "Pobierz szablon z Twoimi nazwami kolumn (Excel)",
+        "desc_row": "Wiersz opisów nad nazwami pól w eksportach Excel",
+        "sample_auto": "Automatycznie wczytano dane przykładowe dla {system}",
+        "sample_auto_tail": "dane przykładowe – wgraj własny plik, aby je zastąpić",
+        "fc_title": "Kontrola pól",
+        "fc_ok": "Wszystkie wymagane pola są – można uruchomić analizę.",
+        "fc_missing": "Brakuje wymaganych pól – dodaj te kolumny do pliku (lub je zmapuj):",
+        "fc_extra": "Nierozpoznane kolumny (pomijane)",
+        "fc_context": "Znane pola kontekstowe (nieużywane w analizie)",
+        "fc_detected": "Nagłówki wyglądają na **{detected}**, a nie **{selected}**.",
+        "fc_switch": "Przełącz na {detected}",
+        "fc_download": "Pobierz kontrolę pól (Excel)",
+        "map_title": "Proponowane mapowanie kolumn – zmień 'Kolumnę w pliku', jeśli trzeba",
+        "map_help": "Dopasowanie po synonimach nagłówków (EN / PL / DE oraz nazwy w stylu SAP, Oracle, Dynamics, NetSuite, JDE) i po zawartości pierwszych {n:,} wierszy (kody krajów, wzorce numerów VAT, daty, kwoty, stawki, flagi). Pewność: wysoka ≥ 0,75, średnia ≥ 0,5. Działa bez klucza API.",
+        "map_dl_json": "Pobierz mapowanie (JSON)",
+        "map_dl_xlsx": "Pobierz mapowanie (Excel)",
+        "map_upload": "Użyj zapisanego pliku mapowania (JSON / Excel)",
+        "map_loaded": "Zastosowano zapisane mapowanie",
+        "ai_button": "Poproś AI o propozycję mapowania",
+        "ai_none": "Brak podpowiedzi AI (brak klucza API lub odpowiedzi na czas) – działają reguły i profilowanie danych.",
+        "ai_ok": "Dodano podpowiedzi AI",
+        "sheet_pick": "Arkusz Excela",
+        "file_info": "Wczytano {rows:,} wierszy · {details}",
+        "too_many": "To demo mapuje do {n:,} linii naraz (w pliku: {rows:,}). Podziel lub przefiltruj plik.",
+        "too_many_ai": "Tryb OpenAI jest ograniczony do {n:,} linii – przełącz na Mock albo użyj mniejszego pliku.",
+        "read_error": "Nie udało się wczytać pliku",
+        "check_error": "Nie udało się sprawdzić pól",
+        "col_desc": "Opis",
+        "col_code": "Kod pola",
+        "col_field": "Pole aplikacji",
+        "col_req": "Wymagane",
+        "col_status": "Status",
+        "col_file": "Kolumna w pliku",
+        "col_conf": "Pewność",
+        "col_reason": "Dlaczego",
+        "col_note": "Uwagi",
+        "map_table_title": "Mapowanie pól w presetach",
+        "rt_sys_caption": "Pakiet scenariuszy, szablon wyników i raport testów używają nazw pól wybranego systemu.",
+        "rt_tpl": "Pobierz szablon wyników (Excel)",
     }
 )
 
@@ -617,18 +753,248 @@ def render_dashboard() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Source / target system, field check and smart auto-mapping (v3.5) - shared by both flows
+# ---------------------------------------------------------------------------
+DATA_DIR = PROJECT_ROOT / "data"
+MAPPER_MAX_LINES = 20_000  # mock mode; the rule engine is fast, the styled Excel report is the slow part
+MAPPER_MAX_LINES_AI = 300  # OpenAI mode: one API call per line
+STATUS_ICON = {FOUND: "✅", FOUND_ALIAS: "✅", MAPPED: "🔗", MISSING_REQUIRED: "❌", MISSING_OPTIONAL: "⚪"}
+
+
+def preset_label(key: str) -> str:
+    labels = PRESET_LABELS_PL if st.session_state.get("lang") == "pl" else PRESET_LABELS
+    return labels.get(key, key)
+
+
+def erp_sample_path(kind: str, preset: str) -> Path | None:
+    suffix = SAMPLE_SUFFIX.get(preset)
+    if not suffix:
+        return None
+    stem = "sample_invoices" if kind == "invoice" else "sample_tax_engine_results"
+    path = DATA_DIR / f"{stem}_{suffix}.csv"
+    return path if path.exists() else None
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def parse_cached(digest: str, name: str, sheet, _data: bytes):
+    return read_table(_data, name, sheet)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def proposals_cached(digest: str, sheet, kind: str, hints_key: str, _frame: pd.DataFrame, _hints: dict):
+    return propose_mapping(_frame, kind, hints=_hints or None)
+
+
+def system_selector(prefix: str, on_change) -> tuple[str, str]:
+    """Source / target system select box + optional free-text system name."""
+    c1, c2 = st.columns([3, 3])
+    with c1:
+        st.selectbox(t("sys_select"), PRESET_KEYS, format_func=preset_label, key=f"{prefix}_preset",
+                     on_change=on_change, help=t("sys_help"))
+    with c2:
+        st.text_input(t("sys_name"), key=f"{prefix}_sysname", placeholder=t("sys_name_ph"))
+    with st.expander(t("map_table_title")):
+        table = mapping_table()
+        table.columns = ["description", "generic"] + [PRESET_LABELS[k] for k in PRESETS if k != "generic"]
+        st.dataframe(table, hide_index=True, width="stretch")
+        st.caption("(field) = no standard field in that system - the generic column name is kept. "
+                   + " · ".join(f"{p.label}: {p.tables}" for k, p in PRESETS.items() if k != "generic"))
+    return st.session_state[f"{prefix}_preset"], st.session_state.get(f"{prefix}_sysname", "") or ""
+
+
+def mapping_file_uploader(prefix: str) -> None:
+    """Optional: reuse a mapping saved earlier (JSON / Excel)."""
+    with st.expander(t("map_upload")):
+        up = st.file_uploader(t("map_upload"), type=["json", "xlsx"], key=f"{prefix}_mapfile", label_visibility="collapsed")
+        if up is not None:
+            try:
+                saved = load_mapping_file(up.getvalue(), up.name)
+                st.session_state[f"{prefix}_saved_mapping"] = saved["fields"]
+                st.success(f"{t('map_loaded')}: {len(saved['fields'])}" + (f" · {saved['system']}" if saved.get("system") else ""))
+            except Exception as exc:  # friendly message instead of a stack trace
+                st.error(str(exc))
+        else:
+            st.session_state.pop(f"{prefix}_saved_mapping", None)
+
+
+def _switch_preset(prefix: str, key: str) -> None:
+    st.session_state[f"{prefix}_preset"] = key
+
+
+def _code(text: str) -> str:
+    return f"\x60{text}\x60"
+
+
+def field_check_panel(prefix: str, kind: str, data: bytes, name: str, system_name: str) -> dict | None:
+    """Parse the file, (auto-)map its columns, show the field check. Returns the result or None on errors."""
+    preset = st.session_state.get(f"{prefix}_preset", "generic")
+    lang = st.session_state.get("lang", "en")
+    digest = hashlib.md5(data).hexdigest()
+    try:
+        frame, info = parse_cached(digest, name, None, data)
+        sheet = None
+        if len(info.get("sheets") or []) > 1:
+            sheet = st.selectbox(t("sheet_pick"), info["sheets"], index=info["sheets"].index(info["sheet"]),
+                                 key=f"{prefix}_sheet_{digest[:8]}")
+            if sheet != info["sheet"]:
+                frame, info = parse_cached(digest, name, sheet, data)
+    except Exception as exc:  # friendly message instead of a stack trace
+        st.error(f"{t('read_error')}: {exc}")
+        return None
+
+    details = [f"{k}: {info[k]}" for k in ("delimiter", "encoding", "sheet") if info.get(k)]
+    if info.get("title_rows"):
+        details.append(f"title rows skipped: {info['title_rows']}")
+    details.append("description row above the header: " + ("skipped" if info.get("description_row") else "none"))
+    st.caption(t("file_info").format(rows=len(frame), details=" · ".join(details)))
+
+    try:
+        columns = list(frame.columns)
+        saved = st.session_state.get(f"{prefix}_saved_mapping") or {}
+        mapping: dict[str, str] | None = {k: v for k, v in saved.items() if v in columns} or None
+        confidences = None
+        if preset == OTHER_KEY:
+            hints = {**saved, **st.session_state.get(f"{prefix}_ai_{digest[:8]}", {})}
+            hints = {k: v for k, v in hints.items() if v in columns}
+            hints_key = json.dumps(hints, sort_keys=True)
+            proposals = proposals_cached(digest, str(sheet), kind, hints_key, frame, hints)
+            st.markdown(f"**{t('map_title')}**")
+            st.caption(t("map_help").format(n=PROFILE_ROWS))
+            if os.getenv("OPENAI_API_KEY"):
+                if st.button(t("ai_button") + (f" ({system_name})" if system_name else ""), key=f"{prefix}_ai_btn"):
+                    with st.spinner("…"):
+                        got = suggest_with_llm(columns, kind, system_name, frame.head(5), timeout=8.0)
+                    st.session_state[f"{prefix}_ai_{digest[:8]}"] = got
+                    if not got:
+                        st.info(t("ai_none"))
+            editor = pd.DataFrame([
+                {
+                    "description": p["description"],
+                    "internal_field": p["internal_field"],
+                    "required": p["required"],
+                    "file_column": p["file_column"],
+                    "confidence": f"{p['confidence']:.2f} ({confidence_label(p['confidence'])})" if p["file_column"] else "–",
+                    "reason": p["reason"],
+                }
+                for p in proposals
+            ])
+            edited = st.data_editor(
+                editor,
+                column_config={
+                    "description": st.column_config.TextColumn(t("col_desc")),
+                    "internal_field": st.column_config.TextColumn(t("col_field")),
+                    "required": st.column_config.CheckboxColumn(t("col_req")),
+                    "file_column": st.column_config.SelectboxColumn(t("col_file"), options=[""] + columns, required=False),
+                    "confidence": st.column_config.TextColumn(t("col_conf")),
+                    "reason": st.column_config.TextColumn(t("col_reason"), width="large"),
+                },
+                disabled=["description", "internal_field", "required", "confidence", "reason"],
+                hide_index=True,
+                width="stretch",
+                key=f"{prefix}_editor_{digest[:8]}_{hashlib.md5(hints_key.encode()).hexdigest()[:6]}",
+            )
+            mapping = {r["internal_field"]: (r["file_column"] or "") for r in edited.to_dict("records")}
+            confidences = {p["internal_field"]: p["confidence"] for p in proposals
+                           if mapping.get(p["internal_field"]) == p["file_column"]}
+            confidences.update({k: 1.0 for k, v in mapping.items() if v and k not in confidences})
+        check = field_check(columns, preset, kind, mapping, lang=lang, confidences=confidences)
+    except Exception as exc:  # friendly message instead of a stack trace
+        st.error(f"{t('check_error')}: {exc}")
+        return None
+
+    st.markdown(f"**{t('fc_title')}**")
+    detected = check["detected_preset"]
+    if detected != preset and not (detected == "generic" and preset == OTHER_KEY):
+        st.warning(t("fc_detected").format(detected=preset_label(detected), selected=preset_label(preset)))
+        st.button(t("fc_switch").format(detected=preset_label(detected)), key=f"{prefix}_switch",
+                  on_click=_switch_preset, args=(prefix, detected))
+    rows = check["rows"].copy()
+    rows["status"] = rows["status"].map(lambda s: f"{STATUS_ICON.get(s, '')} {s}")
+    column_config = {
+        "description": st.column_config.TextColumn(t("col_desc")),
+        "field_code": st.column_config.TextColumn(t("col_code")),
+        "internal_field": st.column_config.TextColumn(t("col_field")),
+        "required": st.column_config.CheckboxColumn(t("col_req")),
+        "status": st.column_config.TextColumn(t("col_status")),
+        "file_column": st.column_config.TextColumn(t("col_file")),
+        "note": st.column_config.TextColumn(t("col_note"), width="large"),
+    }
+    if "confidence" in rows.columns:
+        column_config["confidence"] = st.column_config.NumberColumn(t("col_conf"), format="%.2f")
+    st.dataframe(rows, column_config=column_config, hide_index=True, width="stretch")
+    if check["ok"]:
+        st.success(t("fc_ok"))
+    else:
+        missing_rows = [r for r in check["rows"].to_dict("records") if r["status"] == MISSING_REQUIRED]
+        st.error(t("fc_missing") + "\n\n" + "\n".join(
+            f"- **{r['description']} ({r['field_code']})** – {check['missing_why'].get(r['internal_field'], '')}"
+            for r in missing_rows
+        ))
+    if check["extra_columns"]:
+        st.caption(f"{t('fc_extra')}: " + ", ".join(_code(c) for c in check["extra_columns"][:40]))
+    if check["context_columns"]:
+        st.caption(f"{t('fc_context')}: " + ", ".join(_code(c) for c in check["context_columns"][:40]))
+
+    label = system_name or preset_label(preset)
+    d1, d2, d3, d4 = st.columns(4)
+    with d1:
+        st.download_button(t("fc_download"), data=field_check_excel(check, label), file_name="field_check.xlsx",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                           key=f"{prefix}_dl_fc", width="stretch")
+    with d2:
+        st.download_button(t("map_dl_json"), data=mapping_to_json(check["mapping"], kind, system_name, preset),
+                           file_name="column_mapping.json", mime="application/json", key=f"{prefix}_dl_mapjson",
+                           width="stretch")
+    with d3:
+        st.download_button(t("map_dl_xlsx"), data=mapping_to_excel(check["mapping"], kind, system_name, preset),
+                           file_name="column_mapping.xlsx",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                           key=f"{prefix}_dl_mapxlsx", width="stretch")
+    if preset == OTHER_KEY:
+        with d4:
+            st.download_button(t("tpl_own"), data=input_template_excel(kind, OTHER_KEY, check["mapping"], lang=lang,
+                                                                         system_label=label),
+                               file_name="input_template_own_columns.xlsx",
+                               mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                               key=f"{prefix}_dl_own", width="stretch")
+    return {"check": check, "mapping": check["mapping"], "preset": preset, "sheet": sheet, "rows": len(frame),
+            "frame": frame, "label": label}
+
+
+def labelled_table(frame: pd.DataFrame, preset: str, mapping: dict[str, str] | None = None):
+    """Rename internal columns to the system's field codes; descriptions become labels / tooltips."""
+    lang = st.session_state.get("lang", "en")
+    names = names_for(preset, mapping if preset == OTHER_KEY else None)
+    renamed = frame.rename(columns={c: names[c] for c in frame.columns if c in names})
+    config = {}
+    for internal, shown in zip(frame.columns, renamed.columns):
+        desc = describe(internal, lang)
+        label = f"{shown} · {desc}" if shown != internal else None
+        config[shown] = st.column_config.Column(label=label, help=desc)
+    return renamed, config, names
+
+
+# ---------------------------------------------------------------------------
 # Country view
 # ---------------------------------------------------------------------------
 def current_input_path(country):
     kind = st.session_state.get("input_kind")
+    preset = st.session_state.get("map_preset", "generic")
+    if kind == "upload":
+        path = st.session_state.get("upload_path")
+        return Path(path) if path else None
+    if preset != "generic":
+        # ERP presets and "Other system": the bundled sample for that system is loaded automatically
+        return erp_sample_path("invoice", preset)
     if kind == "sample_country":
         return country.sample_invoices_path
     if kind == "sample_generic":
         return PROJECT_ROOT / GENERIC_SAMPLE
-    if kind == "upload":
-        path = st.session_state.get("upload_path")
-        return Path(path) if path else None
     return None
+
+
+def _reset_map_run() -> None:
+    st.session_state.pop("run", None)
 
 
 def render_country() -> None:
@@ -727,6 +1093,21 @@ def render_country() -> None:
 
     # Step 1
     st.subheader(t("step1"))
+    preset, system_name = system_selector("map", _reset_map_run)
+    lang = st.session_state.get("lang", "en")
+    tpl_col, desc_col = st.columns([2, 3])
+    with tpl_col:
+        st.download_button(
+            t("tpl_xlsx"),
+            data=input_template_excel("invoice", preset if preset != OTHER_KEY else "generic", lang=lang,
+                                      system_label=system_name),
+            file_name=f"invoice_template_{preset}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            key="map_tpl",
+            width="stretch",
+        )
+    with desc_col:
+        st.checkbox(t("desc_row"), value=True, key="map_desc_row")
     has_own = country.sample_invoices_file != GENERIC_SAMPLE
     b1, b2, _ = st.columns([2, 2, 3])
     with b1:
@@ -734,39 +1115,63 @@ def render_country() -> None:
             st.session_state.input_kind = "sample_country" if has_own else "sample_generic"
             st.session_state.pop("run", None)
     with b2:
-        if has_own and st.button(t("use_generic"), width="stretch", key="use_generic"):
+        if has_own and preset == "generic" and st.button(t("use_generic"), width="stretch", key="use_generic"):
             st.session_state.input_kind = "sample_generic"
             st.session_state.pop("run", None)
     st.caption(t("upload"))
     st.caption(t("upload_help"))
-    uploaded = st.file_uploader("Invoice file", type=["csv", "xlsx", "xls"], label_visibility="collapsed")
+    uploaded = st.file_uploader("Invoice file", type=["csv", "txt", "xlsx", "xls"], label_visibility="collapsed")
+    st.caption(t("privacy") + f" (max {MAX_UPLOAD_MB} MB)")
     if uploaded is not None:
-        suffix = Path(uploaded.name).suffix.lower()
-        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as handle:
-            handle.write(uploaded.getvalue())
+        if st.session_state.get("upload_name") != uploaded.name + str(uploaded.size):
+            suffix = Path(uploaded.name).suffix.lower()
+            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as handle:
+                handle.write(uploaded.getvalue())
             st.session_state.upload_path = handle.name
-            st.session_state.input_kind = "upload"
+            st.session_state.upload_name = uploaded.name + str(uploaded.size)
             st.session_state.pop("run", None)
+        st.session_state.input_kind = "upload"
+    elif st.session_state.get("input_kind") == "upload":
+        st.session_state.pop("input_kind", None)
+        st.session_state.pop("upload_name", None)
+    mapping_file_uploader("map")
 
     input_path = current_input_path(country)
+    fc = None
     if input_path is not None:
         kind = st.session_state.get("input_kind")
-        if kind == "sample_generic":
+        if kind == "upload":
+            st.success(t("file_loaded"))
+        elif preset != "generic":
+            st.success(f"{t('sample_auto').format(system=preset_label(preset))}: "
+                       f"{_code(str(input_path.relative_to(PROJECT_ROOT)))} – {t('sample_auto_tail')}")
+        elif kind == "sample_generic":
             st.success(
-                f"{t('sample_loaded')}: `{GENERIC_SAMPLE}` — 'HOME' → {country.code}."
+                f"{t('sample_loaded')}: {_code(GENERIC_SAMPLE)} — 'HOME' → {country.code}."
             )
         elif kind == "sample_country":
-            st.success(f"{t('sample_loaded')}: `{input_path.relative_to(PROJECT_ROOT)}`")
-        else:
-            st.success(t("file_loaded"))
+            st.success(f"{t('sample_loaded')}: {_code(str(input_path.relative_to(PROJECT_ROOT)))}")
+        try:
+            data = input_path.read_bytes()
+        except OSError as exc:
+            st.error(f"{t('read_error')}: {exc}")
+            data = None
+        if data is not None:
+            fname = uploaded.name if kind == "upload" and uploaded is not None else input_path.name
+            fc = field_check_panel("map", "invoice", data, fname, system_name)
 
     # Step 2
     st.subheader(t("step2"))
     if input_path is None:
         st.caption(t("need_data"))
-    run_clicked = st.button(t("map_button"), type="primary", disabled=input_path is None, key="map_codes")
+    limit = MAPPER_MAX_LINES_AI if mode == "openai" else MAPPER_MAX_LINES
+    too_many = fc is not None and fc["rows"] > limit
+    if too_many:
+        st.error((t("too_many_ai") if mode == "openai" else t("too_many")).format(n=limit, rows=fc["rows"]))
+    ready = input_path is not None and fc is not None and fc["check"]["ok"] and not too_many
+    run_clicked = st.button(t("map_button"), type="primary", disabled=not ready, key="map_codes")
 
-    if run_clicked and input_path is not None:
+    if run_clicked and ready:
         try:
             client = build_llm_client(mode)
             with st.spinner("…"):
@@ -776,10 +1181,15 @@ def render_country() -> None:
                     llm_client=client,
                     min_confidence=min_conf,
                     write=False,
+                    preset=preset,
+                    mapping=fc["mapping"],
+                    sheet=fc["sheet"],
                 )
                 with tempfile.TemporaryDirectory() as tmp:
                     report_file = write_report(
-                        results, Path(tmp) / "vat_mapping_report.xlsx", llm_mode=client.mode, country=country
+                        results, Path(tmp) / "vat_mapping_report.xlsx", llm_mode=client.mode, country=country,
+                        preset=preset, mapping=fc["mapping"] if preset == OTHER_KEY else None,
+                        descriptions=bool(st.session_state.get("map_desc_row", True)), system_label=system_name,
                     )
                     report_bytes = report_file.read_bytes()
             st.session_state["run"] = {
@@ -788,6 +1198,8 @@ def render_country() -> None:
                 "frame": results_to_dataframe(results, country),
                 "boxes_verified": country.return_boxes_verified,
                 "excel": report_bytes,
+                "preset": preset,
+                "mapping": fc["mapping"],
             }
         except Exception as exc:  # show a friendly message instead of a stack trace
             st.session_state.pop("run", None)
@@ -850,10 +1262,12 @@ def render_country() -> None:
             "invoice_id", "description", "net_amount", "rule_treatment", "suggested_tax_code",
             "suggested_rate", "return_boxes", "return_boxes_status", "confidence", "status", "flags",
         ]
+        shown, config, names = labelled_table(view[columns].head(2000), run.get("preset", "generic"), run.get("mapping"))
+        fmt = {"net_amount": "{:,.2f}", "suggested_rate": "{:g}", "confidence": "{:.2f}"}
         st.dataframe(
-            view[columns]
-            .style.map(status_style, subset=["status"])
-            .format({"net_amount": "{:,.2f}", "suggested_rate": "{:g}", "confidence": "{:.2f}"}, na_rep=""),
+            shown.style.map(status_style, subset=[names.get("status", "status")])
+            .format({names.get(k, k): v for k, v in fmt.items()}, na_rep=""),
+            column_config=config,
             hide_index=True,
             width="stretch",
         )
@@ -861,7 +1275,7 @@ def render_country() -> None:
         st.download_button(
             t("download"),
             data=run["excel"],
-            file_name=f"vat_mapping_report_{run['country'].lower()}.xlsx",
+            file_name=f"vat_mapping_report_{run['country'].lower()}_{run.get('preset', 'generic')}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             type="primary",
         )
@@ -952,6 +1366,10 @@ def rt_scope_codes() -> list[str]:
     return list(CODES) if scope in (None, "ALL") else [scope]
 
 
+def _reset_rt_result() -> None:
+    st.session_state.pop("rt_result", None)
+
+
 def render_regression() -> None:
     language_bar()
     top, _ = st.columns([2, 5])
@@ -964,6 +1382,13 @@ def render_regression() -> None:
     render_disclaimer()
     st.write(t("rt_intro"))
 
+    preset, system_name = system_selector("rt", _reset_rt_result)
+    export_preset = preset if preset in PRESETS else "generic"
+    lang = st.session_state.get("lang", "en")
+    st.checkbox(t("desc_row"), value=True, key="rt_desc_row")
+    with_desc = bool(st.session_state.get("rt_desc_row", True))
+    st.caption(t("rt_sys_caption"))
+
     # Step 1 - scenario pack
     st.subheader(t("rt_step1"))
     scope_col, _ = st.columns([2, 3])
@@ -975,7 +1400,7 @@ def render_regression() -> None:
             key="rt_scope",
         )
     codes = rt_scope_codes()
-    scope_key = ",".join(codes)
+    scope_key = ",".join(codes) + "|" + preset
     pack = cached_pack(tuple(codes))
     snap = rules_snapshot(codes)
     st.info(f"**{t('rt_snapshot')}: {snap['date']}** – {t('rt_snapshot_text')}")
@@ -984,21 +1409,30 @@ def render_regression() -> None:
     m1.metric(t("rt_k_scen"), len(pack))
     m2.metric(t("rt_k_countries"), pack["reporting_country"].nunique())
     m3.metric(t("rt_k_types"), pack["category"].nunique())
+    pack_cols = [
+        "scenario_id", "category", "title", "customer_type", "customer_vat_id", "expected_tax_code",
+        "expected_rate", "expected_reverse_charge", "expected_return_boxes", "expected_invoice_wording",
+    ]
+    shown, config, names = labelled_table(pack[pack_cols], export_preset)
     st.dataframe(
-        pack[[
-            "scenario_id", "category", "title", "customer_type", "customer_vat_id", "expected_tax_code",
-            "expected_rate", "expected_reverse_charge", "expected_return_boxes", "expected_invoice_wording",
-        ]].style.format({"expected_rate": "{:g}"}),
+        shown.style.format({names.get("expected_rate", "expected_rate"): "{:g}"}),
+        column_config=config,
         hide_index=True,
         width="stretch",
         height=300,
     )
-    suffix = "eu27" if len(codes) > 1 else codes[0].lower()
+    suffix = ("eu27" if len(codes) > 1 else codes[0].lower()) + ("" if export_preset == "generic" else f"_{export_preset}")
     d1, d2, _ = st.columns([2, 2, 3])
+    try:
+        pack_xlsx = scenario_pack_excel(pack, export_preset, descriptions=with_desc, lang=lang)
+        pack_csv = scenario_pack_csv(pack, export_preset)
+    except Exception as exc:  # friendly message instead of a stack trace
+        st.error(f"{t('rt_error')}: {exc}")
+        pack_xlsx, pack_csv = b"", b""
     with d1:
         st.download_button(
             t("rt_dl_pack_xlsx"),
-            data=scenario_pack_excel(pack),
+            data=pack_xlsx,
             file_name=f"vat_regression_scenarios_{suffix}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             width="stretch",
@@ -1007,7 +1441,7 @@ def render_regression() -> None:
     with d2:
         st.download_button(
             t("rt_dl_pack_csv"),
-            data=scenario_pack_csv(pack),
+            data=pack_csv,
             file_name=f"vat_regression_scenarios_{suffix}.csv",
             mime="text/csv",
             width="stretch",
@@ -1017,45 +1451,84 @@ def render_regression() -> None:
 
     # Step 2 - actual results
     st.subheader(t("rt_step2"))
-    s1, _ = st.columns([3, 4])
+    s1, s2, _ = st.columns([3, 3, 1])
     with s1:
         if st.button(t("rt_use_sample"), width="stretch", key="rt_use_sample"):
             st.session_state.rt_actual_kind = "sample"
             st.session_state.pop("rt_result", None)
+    with s2:
+        st.download_button(
+            t("rt_tpl"),
+            data=input_template_excel("actual", export_preset, rows=actual_template(pack), lang=lang,
+                                      system_label=system_name),
+            file_name=f"actual_results_template_{suffix}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            width="stretch",
+            key="rt_tpl",
+        )
     st.caption(t("rt_upload"))
     st.caption(t("rt_upload_help"))
     uploaded = st.file_uploader(
-        "Actual results file", type=["csv", "xlsx", "xls"], label_visibility="collapsed", key="rt_upload"
+        "Actual results file", type=["csv", "txt", "xlsx", "xls"], label_visibility="collapsed", key="rt_upload"
     )
-    if uploaded is not None and st.session_state.get("rt_upload_name") != uploaded.name + str(uploaded.size):
-        suffix_up = Path(uploaded.name).suffix.lower()
-        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix_up) as handle:
-            handle.write(uploaded.getvalue())
-        st.session_state.rt_upload_path = handle.name
-        st.session_state.rt_upload_name = uploaded.name + str(uploaded.size)
+    st.caption(t("privacy") + f" (max {MAX_UPLOAD_MB} MB)")
+    if uploaded is not None:
+        if st.session_state.get("rt_upload_name") != uploaded.name + str(uploaded.size):
+            suffix_up = Path(uploaded.name).suffix.lower()
+            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix_up) as handle:
+                handle.write(uploaded.getvalue())
+            st.session_state.rt_upload_path = handle.name
+            st.session_state.rt_upload_name = uploaded.name + str(uploaded.size)
+            st.session_state.pop("rt_result", None)
         st.session_state.rt_actual_kind = "upload"
-        st.session_state.pop("rt_result", None)
+    elif st.session_state.get("rt_actual_kind") == "upload":
+        st.session_state.pop("rt_actual_kind", None)
+        st.session_state.pop("rt_upload_name", None)
+    mapping_file_uploader("rt")
+
     kind = st.session_state.get("rt_actual_kind")
-    if kind == "sample":
-        st.success(t("rt_sample_loaded"))
-    elif kind == "upload":
+    source_path: Path | None = None
+    if kind == "upload":
+        source_path = Path(st.session_state.rt_upload_path)
         st.success(t("rt_file_loaded"))
+    elif preset != "generic":
+        source_path = erp_sample_path("actual", preset)
+        kind = "erp_sample" if source_path else kind
+        if source_path:
+            st.success(f"{t('sample_auto').format(system=preset_label(preset))}: "
+                       f"{_code(str(source_path.relative_to(PROJECT_ROOT)))} – {t('sample_auto_tail')}")
+    elif kind == "sample":
+        st.success(t("rt_sample_loaded"))
+    fc = None
+    if source_path is not None:
+        try:
+            data = source_path.read_bytes()
+            fname = uploaded.name if kind == "upload" and uploaded is not None else source_path.name
+            fc = field_check_panel("rt", "actual", data, fname, system_name)
+        except OSError as exc:
+            st.error(f"{t('read_error')}: {exc}")
 
     # Step 3 - compare
     st.subheader(t("rt_step3"))
+    ready = (kind == "sample" and source_path is None) or (fc is not None and fc["check"]["ok"])
     if kind is None:
         st.caption(t("rt_need"))
-    if st.button(t("rt_run"), type="primary", disabled=kind is None, key="rt_run"):
+    if st.button(t("rt_run"), type="primary", disabled=not ready, key="rt_run"):
         try:
-            if kind == "sample":
+            if fc is None:
                 actual = sample_actual_results(pack)
             else:
-                actual = load_actual(st.session_state.rt_upload_path)
+                actual = normalize_actual(fc["frame"], preset, fc["mapping"])
             results = compare_results(pack, actual)
             st.session_state.rt_result = {
                 "scope": scope_key,
                 "results": results,
-                "excel": write_test_report(results),
+                "excel": write_test_report(
+                    results, None, export_preset if preset != OTHER_KEY else OTHER_KEY,
+                    descriptions=with_desc, mapping=fc["mapping"] if fc and preset == OTHER_KEY else None,
+                    system_label=system_name, lang=lang,
+                ),
+                "preset": export_preset,
             }
         except Exception as exc:  # friendly message instead of a stack trace
             st.session_state.pop("rt_result", None)
@@ -1138,10 +1611,13 @@ def render_regression_results(result: dict, multi: bool) -> None:
         "actual_rate", "expected_reverse_charge", "actual_reverse_charge", "category",
     ]
     view = view.assign(actual_rate=pd.to_numeric(view["actual_rate"], errors="coerce"))
+    shown, config, names = labelled_table(view[columns], result.get("preset", "generic"))
     st.dataframe(
-        view[columns].style.map(rt_status_style, subset=["status"]).format(
-            {"expected_rate": "{:g}", "actual_rate": "{:g}"}, na_rep="—"
+        shown.style.map(rt_status_style, subset=["status"]).format(
+            {names.get("expected_rate", "expected_rate"): "{:g}", names.get("actual_rate", "actual_rate"): "{:g}"},
+            na_rep="—",
         ),
+        column_config=config,
         hide_index=True,
         width="stretch",
     )

@@ -1,0 +1,25 @@
+CUSTOMER_TRX_ID,TRX_NUMBER,LINE_NUMBER,transaction_type,TRX_DATE,supplier_country,customer_country,ship_from_country,ship_to_country,b2b_b2c,goods_or_services,DESCRIPTION,EXTENDED_AMOUNT,INVOICE_CURRENCY_CODE,TAX_REFERENCE,is_example_data,LINE_TYPE,ORG_ID
+10450,GEN-1001,1,sale,02-NOV-2026,HOME,HOME,HOME,HOME,B2B,goods,Laptops – IT hardware for office use,12000.00,HOME_CCY,HOME000000001,YES,LINE,204
+10451,GEN-1002,1,sale,03-NOV-2026,HOME,HOME,HOME,HOME,B2C,goods,Printed books – school textbooks,640.00,HOME_CCY,,YES,LINE,204
+10452,GEN-1003,1,sale,04-NOV-2026,HOME,HOME,,,B2C,services,Hotel accommodation – 3 nights,450.00,HOME_CCY,,YES,LINE,204
+10453,GEN-1004,1,sale,05-NOV-2026,HOME,HOME,,,B2B,services,Restaurant and catering services – company event,2100.00,HOME_CCY,HOME000000002,YES,LINE,204
+10454,GEN-1005,1,sale,05-NOV-2026,HOME,HOME,HOME,HOME,B2C,goods,Food products – bread and milk,380.00,HOME_CCY,,YES,LINE,204
+10455,GEN-1006,1,sale,06-NOV-2026,HOME,EU_OTHER,HOME,EU_OTHER,B2B,goods,Steel components for machinery,25000.00,HOME_CCY,EU_OTHER123456789,YES,LINE,204
+10456,GEN-1007,1,sale,07-NOV-2026,HOME,US,HOME,US,B2B,goods,Industrial machinery parts – export,18000.00,HOME_CCY,,YES,LINE,204
+10457,GEN-1008,1,sale,08-NOV-2026,HOME,EU_OTHER,,,B2B,services,IT consulting services – software implementation,9500.00,HOME_CCY,EU_OTHER987654321,YES,LINE,204
+10458,GEN-1009,1,sale,09-NOV-2026,HOME,EU_OTHER,HOME,EU_OTHER,B2C,goods,Online shop order – clothing shipped to consumer,120.00,HOME_CCY,,YES,LINE,204
+10459,GEN-1010,1,sale,10-NOV-2026,HOME,HOME,,,B2B,services,Insurance brokerage and credit intermediation,3000.00,HOME_CCY,HOME000000003,YES,LINE,204
+10460,GEN-1011,1,sale,11-NOV-2026,HOME,HOME,,,B2B,services,Construction services – subcontractor drywall works,15000.00,HOME_CCY,HOME000000004,YES,LINE,204
+10461,GEN-1012,1,sale,12-NOV-2026,HOME,HOME,,,B2C,services,Passenger transport – bus tickets,220.00,HOME_CCY,,YES,LINE,204
+10462,GEN-1013,1,sale,12-NOV-2026,HOME,HOME,HOME,HOME,B2C,goods,Pharmaceutical products – medicines,310.00,HOME_CCY,,YES,LINE,204
+10463,GEN-1014,1,sale,13-NOV-2026,HOME,HOME,,,B2C,services,Cinema tickets – evening screening,90.00,HOME_CCY,,YES,LINE,204
+10464,GEN-1015,1,sale,14-NOV-2026,HOME,HOME,HOME,HOME,B2B,goods,Various goods as per attachment,700.00,HOME_CCY,HOME000000005,YES,LINE,204
+10465,GEN-1016,1,sale,16-JUN-2025,HOME,HOME,HOME,HOME,B2B,goods,Laptops – IT hardware (invoice from June 2025),8000.00,HOME_CCY,HOME000000001,YES,LINE,204
+10466,GEN-1017,1,sale,15-DEC-2025,HOME,HOME,HOME,HOME,B2C,goods,Food products – bread and milk (December 2025),300.00,HOME_CCY,,YES,LINE,204
+10467,GEN-2001,1,purchase,03-NOV-2026,HOME,HOME,HOME,HOME,B2B,goods,Office furniture – desks and chairs,4200.00,HOME_CCY,HOME000000006,YES,LINE,204
+10468,GEN-2002,1,purchase,04-NOV-2026,EU_OTHER,HOME,EU_OTHER,HOME,B2B,goods,Electronic components for production,16000.00,HOME_CCY,EU_OTHER111222333,YES,LINE,204
+10469,GEN-2003,1,purchase,05-NOV-2026,EU_OTHER,HOME,,,B2B,services,Software licence subscription (SaaS),1200.00,HOME_CCY,EU_OTHER444555666,YES,LINE,204
+10470,GEN-2004,1,purchase,06-NOV-2026,US,HOME,,,B2B,services,Marketing services – online advertising,2500.00,HOME_CCY,,YES,LINE,204
+10471,GEN-2005,1,purchase,07-NOV-2026,CN,HOME,CN,HOME,B2B,goods,Imported textiles from outside the EU,7000.00,HOME_CCY,,YES,LINE,204
+10472,GEN-2006,1,purchase,08-NOV-2026,HOME,HOME,,,B2B,services,Construction works – subcontractor for building project,11000.00,HOME_CCY,HOME000000007,YES,LINE,204
+10473,GEN-2007,1,purchase,09-NOV-2026,HOME,HOME,,,B2B,services,Accounting services – monthly bookkeeping,900.00,HOME_CCY,HOME000000008,YES,LINE,204

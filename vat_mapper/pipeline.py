@@ -28,6 +28,11 @@ def map_invoices(
     llm_client: LlmClient | None = None,
     write: bool = True,
     country: str | CountryConfig | None = "PL",
+    preset: str = "auto",
+    mapping: dict[str, str] | None = None,
+    descriptions: bool | None = None,
+    system_label: str = "",
+    sheet: str | int | None = None,
 ) -> tuple[list[MappedLine], Path | None, LlmClient]:
     """Run the full pipeline and optionally write the Excel report.
 
@@ -35,12 +40,15 @@ def map_invoices(
     catalog, rates, local rules and sample file. The reporting entity's
     country is *not* a column of the invoice file - it is a setting of the run.
 
+    preset / mapping select the input field names (ERP preset, "other" = auto-mapping, or a
+    confirmed column mapping); the Excel report is written in the same field names.
+
     Returns (results, report_path_or_None, llm_client).
     """
 
     cfg = country if isinstance(country, CountryConfig) else get_country(country)
 
-    invoices = load_invoices(invoices_path or cfg.sample_invoices_path)
+    invoices = load_invoices(invoices_path or cfg.sample_invoices_path, preset=preset, mapping=mapping, sheet=sheet)
     # The generic EU sample uses HOME / EU_OTHER placeholders - fill them for this country.
     invoices = resolve_placeholders(invoices, cfg.code, cfg.currency)
     catalog = load_catalog(catalog_path or cfg.catalog_path)
@@ -71,6 +79,8 @@ def map_invoices(
             target = DEFAULT_OUTPUT
         else:
             target = DEFAULT_OUTPUT.with_name(f"vat_mapping_report_{cfg.code.lower()}.xlsx")
-        report_path = write_report(results, target, llm_mode=client.mode, country=cfg)
+        out_preset = "generic" if preset in ("auto", None) else preset
+        report_path = write_report(results, target, llm_mode=client.mode, country=cfg, preset=out_preset,
+                                   mapping=mapping, descriptions=descriptions, system_label=system_label)
 
     return results, report_path, client

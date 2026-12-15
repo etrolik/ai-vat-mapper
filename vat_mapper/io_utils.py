@@ -1,96 +1,79 @@
-"""Read invoice lines from a CSV or Excel file."""
+"""Read invoice lines from a CSV or Excel file (generic layout, ERP presets or any file via auto-mapping)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-import pandas as pd
-
+from vat_mapper.erp_presets import INVOICE_OPTIONAL, INVOICE_REQUIRED, load_table
 from vat_mapper.models import InvoiceLine
+from vat_mapper.tabular import parse_number
 
-REQUIRED_COLUMNS = [
-    "invoice_id",
-    "line_no",
-    "transaction_type",
-    "document_date",
-    "supplier_country",
-    "customer_country",
-    "b2b_b2c",
-    "goods_or_services",
-    "description",
-    "net_amount",
-]
-
-OPTIONAL_COLUMNS = [
-    "ship_from_country",
-    "ship_to_country",
-    "currency",
-    "counterparty_vat_id",
-    "is_example_data",
-]
+REQUIRED_COLUMNS = list(INVOICE_REQUIRED)
+OPTIONAL_COLUMNS = list(INVOICE_OPTIONAL)
 
 
-def load_invoices(path: str | Path) -> list[InvoiceLine]:
-    """Load invoice lines from .csv, .xlsx or .xls."""
+def load_invoices(
+    path: str | Path | bytes,
+    preset: str = "auto",
+    mapping: dict[str, str] | None = None,
+    *,
+    filename: str | None = None,
+    sheet: str | int | None = None,
+) -> list[InvoiceLine]:
+    """Load invoice lines from .csv / .txt / .xlsx / .xls.
 
-    file_path = Path(path)
-    if not file_path.exists():
-        raise FileNotFoundError(f"Invoice file not found: {file_path}")
+    preset: "auto" (detect from the headers), "generic", "sap_ecc", "sap_s4", "oracle_11i", "oracle_r12" or
+    "other" (smart auto-mapping). mapping: a confirmed internal -> column mapping (overrides the preset).
+    A row of readable descriptions above the header is detected and skipped.
+    """
 
-    suffix = file_path.suffix.lower()
-    if suffix == ".csv":
-        frame = pd.read_csv(file_path, dtype=str)
-    elif suffix in {".xlsx", ".xls"}:
-        frame = pd.read_excel(file_path, dtype=str)
-    else:
+    if not isinstance(path, (bytes, bytearray)):
+        file_path = Path(path)
+        if not file_path.exists():
+            raise FileNotFoundError(f"Invoice file not found: {file_path}")
+    frame, check = load_table(path, "invoice", preset, mapping, filename=filename, sheet=sheet)
+    if not check["ok"]:
         raise ValueError(
-            f"Unsupported file type '{suffix}'. Please use CSV or Excel."
+            "Invoice file is missing required columns: " + ", ".join(check["missing"])
+            + ". Check the field mapping (field check) or pick another source system."
         )
 
-    frame = frame.fillna("")
-    missing = [col for col in REQUIRED_COLUMNS if col not in frame.columns]
-    if missing:
-        raise ValueError(
-            "Invoice file is missing required columns: " + ", ".join(missing)
-        )
+    amounts = parse_number(frame["net_amount"])
+    bad = amounts.isna() & (frame["net_amount"].astype(str).str.strip() != "")
+    if bad.any():
+        first = frame.loc[bad.idxmax()]
+        raise ValueError(f"Invalid net_amount on invoice {first['invoice_id']}: {first['net_amount']}")
+    frame = frame.assign(_amount=amounts.fillna(0.0))
+    line_numbers = parse_number(frame["line_no"]).fillna(1).astype(int)
+    frame = frame.assign(_line=line_numbers)
+    for col in OPTIONAL_COLUMNS:
+        if col not in frame.columns:
+            frame[col] = ""
 
     lines: list[InvoiceLine] = []
     for row in frame.to_dict(orient="records"):
-        amount_raw = str(row.get("net_amount", "")).strip().replace(",", ".")
-        try:
-            amount = float(amount_raw) if amount_raw else 0.0
-        except ValueError as exc:
-            raise ValueError(
-                f"Invalid net_amount on invoice {row.get('invoice_id')}: {amount_raw}"
-            ) from exc
-
-        try:
-            line_no = int(float(str(row.get("line_no", "1")).strip() or "1"))
-        except ValueError:
-            line_no = 1
-
         lines.append(
             InvoiceLine(
-                invoice_id=str(row.get("invoice_id", "")).strip(),
-                line_no=line_no,
-                transaction_type=str(row.get("transaction_type", "")).strip().lower(),
-                document_date=str(row.get("document_date", "")).strip(),
-                supplier_country=str(row.get("supplier_country", "")).strip().upper(),
-                customer_country=str(row.get("customer_country", "")).strip().upper(),
-                ship_from_country=str(row.get("ship_from_country", "")).strip().upper(),
-                ship_to_country=str(row.get("ship_to_country", "")).strip().upper(),
-                b2b_b2c=str(row.get("b2b_b2c", "")).strip().upper(),
-                goods_or_services=str(row.get("goods_or_services", "")).strip().lower(),
-                description=str(row.get("description", "")).strip(),
-                net_amount=amount,
-                currency=str(row.get("currency", "PLN")).strip() or "PLN",
-                counterparty_vat_id=str(row.get("counterparty_vat_id", "")).strip(),
-                is_example_data=str(row.get("is_example_data", "YES")).strip() or "YES",
+                invoice_id=str(row["invoice_id"]).strip(),
+                line_no=int(row["_line"]),
+                transaction_type=str(row["transaction_type"]).strip().lower(),
+                document_date=str(row["document_date"]).strip(),
+                supplier_country=str(row["supplier_country"]).strip().upper(),
+                customer_country=str(row["customer_country"]).strip().upper(),
+                ship_from_country=str(row["ship_from_country"]).strip().upper(),
+                ship_to_country=str(row["ship_to_country"]).strip().upper(),
+                b2b_b2c=str(row["b2b_b2c"]).strip().upper(),
+                goods_or_services=str(row["goods_or_services"]).strip().lower(),
+                description=str(row["description"]).strip(),
+                net_amount=float(row["_amount"]),
+                currency=str(row["currency"]).strip() or "PLN",
+                counterparty_vat_id=str(row["counterparty_vat_id"]).strip(),
+                is_example_data=str(row["is_example_data"]).strip() or "YES",
             )
         )
 
     if not lines:
-        raise ValueError(f"No invoice lines found in {file_path}")
+        raise ValueError(f"No invoice lines found in {filename or path}")
 
     return lines
 

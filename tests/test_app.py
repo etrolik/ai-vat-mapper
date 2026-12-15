@@ -168,3 +168,43 @@ def test_regression_single_country_and_back():
     at = _click(at, "← Back to dashboard")
     assert not at.exception
     assert {m.label: m.value for m in at.metric}["Countries"] == "27"
+
+
+# ---------------------------------------------------------------------------
+# Source / target system presets and smart auto-mapping (v3.5)
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("preset", ["sap_ecc", "sap_s4", "oracle_11i", "oracle_r12", "other"])
+def test_mapper_with_system_preset_sample(preset):
+    at = _open_country(_open_app(), "DE")
+    at.selectbox(key="map_preset").select(preset).run()
+    assert not at.exception
+    # the system's sample loads automatically and passes the field check
+    assert any("loaded automatically" in s.value for s in at.success)
+    assert any("ready for analysis" in s.value for s in at.success)
+    at = _map_codes(at)
+    assert not at.exception and not at.error
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["Lines"] == "24"
+    assert at.session_state["run"]["preset"] == preset
+
+
+def test_regression_with_oracle_preset_sample():
+    at = _open_regression(_open_app())
+    at.selectbox(key="rt_preset").select("oracle_r12").run()
+    assert not at.exception
+    run = [b for b in at.button if b.label == "Run regression test"][0]
+    assert not run.disabled  # Oracle sample results loaded automatically
+    at = _click(at, "Run regression test")
+    assert not at.exception and not at.error
+    metrics = {m.label: m.value for m in at.metric}
+    assert int(metrics["Failed"]) > 0
+    assert at.session_state["rt_result"]["preset"] == "oracle_r12"
+
+
+def test_privacy_note_and_system_selector_in_polish():
+    at = _open_country(_open_app(), "PL")
+    radios = [r for r in at.radio if set(r.options) == {"EN", "PL"}]
+    at = radios[0].set_value("PL").run()
+    assert not at.exception
+    assert any("nie są zapisywane" in c.value for c in at.caption)
+    assert len(at.selectbox(key="map_preset").options) == 6

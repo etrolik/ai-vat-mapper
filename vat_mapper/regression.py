@@ -37,6 +37,10 @@ import pandas as pd
 
 from vat_mapper.catalog import load_catalog
 from vat_mapper.countries import CountryConfig, get_country, list_countries
+from vat_mapper.erp_presets import (
+    GENERIC_ALIASES, OTHER_KEY, PRESET_LABELS, default_descriptions, frame_to_csv, frame_to_sheet, read_table,
+    style_header, to_internal,
+)
 from vat_mapper.models import TaxCode
 from vat_mapper.rules import _matches_any
 
@@ -379,9 +383,9 @@ def _to_bool(value) -> bool | None:
     if isinstance(value, bool):
         return value
     text = str(value).strip().lower()
-    if text in {"y", "yes", "true", "1", "x", "rc", "t"}:
+    if text in {"y", "yes", "true", "1", "1.0", "x", "rc", "t", "tak", "ja", "j"}:
         return True
-    if text in {"n", "no", "false", "0", "-", "f"}:
+    if text in {"n", "no", "false", "0", "0.0", "-", "f", "nie", "nein"}:
         return False
     return None
 
@@ -398,20 +402,20 @@ def _to_rate(value) -> float | None:
         return None
 
 
-def normalize_actual(frame: pd.DataFrame) -> pd.DataFrame:
-    """Rename common tax-engine column names to scenario_id / actual_tax_code / actual_rate / actual_reverse_charge."""
-    lookup = {str(c).strip().lower().replace(" ", "_"): c for c in frame.columns}
-    renamed = {}
-    for target, aliases in ACTUAL_ALIASES.items():
-        for alias in aliases:
-            if alias in lookup:
-                renamed[lookup[alias]] = target
-                break
-    out = frame.rename(columns=renamed)
+def normalize_actual(frame: pd.DataFrame, preset: str = "auto", mapping: dict[str, str] | None = None) -> pd.DataFrame:
+    """Map a tax-engine / ERP export to scenario_id / actual_tax_code / actual_rate / actual_reverse_charge.
+
+    Accepts the generic names and their common aliases (tax_code, rate, rc_flag ...), the field names of the
+    ERP presets (XBLNR + MWSKZ + KBETR, TRX_NUMBER + TAX_RATE_CODE + TAX_RATE + SELF_ASSESSED_FLAG ...),
+    or any file via auto-mapping / a confirmed mapping.
+    """
+    frame = frame.copy()
+    frame.columns = [str(c) for c in frame.columns]
+    out, _check = to_internal(frame, preset, "actual", mapping)
     if "scenario_id" not in out.columns:
         raise ValueError(
             "The actual results file needs a 'scenario_id' column (plus actual_tax_code, actual_rate, "
-            "actual_reverse_charge)."
+            "actual_reverse_charge) - or the matching field of the selected system (e.g. XBLNR / TRX_NUMBER)."
         )
     for col in ACTUAL_COLUMNS:
         if col not in out.columns:
@@ -421,17 +425,15 @@ def normalize_actual(frame: pd.DataFrame) -> pd.DataFrame:
     out["actual_tax_code"] = out["actual_tax_code"].map(lambda v: "" if _is_blank(v) else str(v).strip().upper())
     out["actual_rate"] = out["actual_rate"].map(_to_rate).astype(object)
     out["actual_reverse_charge"] = out["actual_reverse_charge"].map(_to_bool).astype(object)
+    out = out[out["scenario_id"] != ""]
     return out.drop_duplicates("scenario_id", keep="last").reset_index(drop=True)
 
 
-def load_actual(path: str | Path) -> pd.DataFrame:
-    """Read a CSV / Excel export from a tax engine or ERP."""
-    path = Path(path)
-    if path.suffix.lower() in {".xlsx", ".xls"}:
-        frame = pd.read_excel(path, dtype=str)
-    else:
-        frame = pd.read_csv(path, dtype=str, sep=None, engine="python")
-    return normalize_actual(frame)
+def load_actual(path: str | Path | bytes, preset: str = "auto", mapping: dict[str, str] | None = None,
+                *, filename: str | None = None, sheet: str | int | None = None) -> pd.DataFrame:
+    """Read a CSV / Excel export from a tax engine or ERP (description row above the header is skipped)."""
+    frame, _info = read_table(path, filename, sheet)
+    return normalize_actual(frame, preset, mapping)
 
 
 def _historical_rate(country: CountryConfig, scenario: pd.Series) -> float | None:
@@ -642,41 +644,64 @@ def _autofit(ws, max_width: int = 60) -> None:
     ws.freeze_panes = "A2"
 
 
-def scenario_pack_csv(pack: pd.DataFrame) -> bytes:
-    return pack.to_csv(index=False).encode("utf-8-sig")
+def scenario_pack_csv(pack: pd.DataFrame, preset: str = "generic", *, descriptions: bool = False,
+                      mapping: dict[str, str] | None = None) -> bytes:
+    """Scenario pack as CSV (input fields in the selected system's names; technical header only by default)."""
+    return frame_to_csv(pack, preset, descriptions=descriptions, mapping=mapping)
 
 
-def scenario_pack_excel(pack: pd.DataFrame) -> bytes:
-    """Scenario pack as an Excel workbook: Scenarios, an empty actual-results template, About."""
-    snap = rules_snapshot(sorted(set(pack["reporting_country"])) or None)
+def actual_template(pack: pd.DataFrame) -> pd.DataFrame:
     template = pack[["scenario_id"]].copy()
-    template["actual_tax_code"] = ""
-    template["actual_rate"] = ""
-    template["actual_reverse_charge"] = ""
-    about = pd.DataFrame({"item": ["Purpose", "Rules snapshot", "Countries", "Scenarios", "How to use", "Disclaimer"],
+    for col in ACTUAL_COLUMNS[1:]:
+        template[col] = ""
+    return template
+
+
+def scenario_pack_excel(pack: pd.DataFrame, preset: str = "generic", *, descriptions: bool | None = None,
+                        mapping: dict[str, str] | None = None, lang: str = "en") -> bytes:
+    """Scenario pack as an Excel workbook: Scenarios, an empty actual-results template, About.
+
+    With an ERP preset the input and actual-result columns use that system's field names and a row of
+    readable descriptions sits above the field names (descriptions=None: on for presets, off for generic).
+    """
+    with_desc = default_descriptions(preset, descriptions)
+    snap = rules_snapshot(sorted(set(pack["reporting_country"])) or None)
+    layout = ("Row 1 = readable description, row 2 = field name, data from row 3 (the app skips row 1 on upload)."
+              if with_desc else "Row 1 = field name.")
+    about = pd.DataFrame({"item": ["Purpose", "Rules snapshot", "Countries", "Scenarios", "Field names", "Layout",
+                                   "How to use", "Disclaimer"],
                           "value": [
                               "Regression test cases for VAT determination in a tax engine (Vertex, ONESOURCE, Avalara) or ERP.",
                               f"{snap['date']} – {snap['source']}",
                               str(pack["reporting_country"].nunique()),
                               str(len(pack)),
+                              PRESET_LABELS.get(preset, preset),
+                              layout,
                               "Load the Scenarios sheet into your test harness, run the engine, fill the Actual_results "
                               "sheet (Y/N for reverse charge) and upload it back to the app.",
                               DISCLAIMER,
                           ]})
     buffer = io.BytesIO()
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
-        pack.to_excel(writer, sheet_name="Scenarios", index=False)
-        template.to_excel(writer, sheet_name="Actual_results", index=False)
+        frame_to_sheet(writer, pack, "Scenarios", preset, descriptions=with_desc, mapping=mapping, lang=lang)
+        frame_to_sheet(writer, actual_template(pack), "Actual_results", preset, descriptions=with_desc,
+                       mapping=mapping, lang=lang)
         about.to_excel(writer, sheet_name="About", index=False)
-        for ws in writer.book.worksheets:
-            _autofit(ws)
+        _autofit(writer.book["About"])
     return buffer.getvalue()
 
 
-def write_test_report(results: pd.DataFrame, path: str | Path | None = None) -> bytes:
-    """Regression test report (Summary, Results colour-coded, Failures, Causes, About). Returns the bytes."""
-    from openpyxl.styles import Font, PatternFill
+def write_test_report(results: pd.DataFrame, path: str | Path | None = None, preset: str = "generic", *,
+                      descriptions: bool | None = None, mapping: dict[str, str] | None = None,
+                      system_label: str = "", lang: str = "en") -> bytes:
+    """Regression test report (Summary, Results colour-coded, Failures, Causes, About). Returns the bytes.
 
+    With an ERP preset the scenario / actual columns use the system's field names (XBLNR, MWSKZ, KBETR ...)
+    and a row of readable descriptions sits above the field-name row.
+    """
+    from openpyxl.styles import PatternFill
+
+    with_desc = default_descriptions(preset, descriptions)
     green = PatternFill("solid", fgColor="C6EFCE")
     red = PatternFill("solid", fgColor="FFC7CE")
     amber = PatternFill("solid", fgColor="FFEB9C")
@@ -684,32 +709,33 @@ def write_test_report(results: pd.DataFrame, path: str | Path | None = None) -> 
     snap = rules_snapshot(sorted(set(results["reporting_country"])) or None)
     total = len(results)
     passed = int((results["status"] == PASS).sum())
-    about = pd.DataFrame({"item": ["Scenarios", "Passed", "Failed / not run", "Pass rate", "Rules snapshot", "Disclaimer"],
+    system = PRESET_LABELS.get(preset, preset) if preset != OTHER_KEY else (system_label or PRESET_LABELS[OTHER_KEY])
+    if system_label and preset != OTHER_KEY:
+        system = f"{system} – {system_label}"
+    about = pd.DataFrame({"item": ["Scenarios", "Passed", "Failed / not run", "Pass rate", "Rules snapshot",
+                                   "Source system / field names", "Disclaimer"],
                           "value": [str(total), str(passed), str(total - passed),
                                     f"{(passed / total * 100 if total else 0):.1f}%",
-                                    f"{snap['date']} – {snap['source']}", DISCLAIMER]})
+                                    f"{snap['date']} – {snap['source']}", system, DISCLAIMER]})
     buffer = io.BytesIO()
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
-        summary.to_excel(writer, sheet_name="Summary", index=False)
-        results.to_excel(writer, sheet_name="Results", index=False)
-        results[results["status"] != PASS].to_excel(writer, sheet_name="Failures", index=False)
-        cause_counts(results).to_excel(writer, sheet_name="Causes", index=False)
+        rows = {}
+        for name, frame in (("Summary", summary), ("Results", results),
+                            ("Failures", results[results["status"] != PASS]), ("Causes", cause_counts(results))):
+            rows[name] = frame_to_sheet(writer, frame, name, preset, descriptions=with_desc, mapping=mapping, lang=lang)
         about.to_excel(writer, sheet_name="About", index=False)
-        for ws in writer.book.worksheets:
-            for cell in ws[1]:
-                cell.font = Font(bold=True)
-            _autofit(ws)
+        style_header(writer.book["About"], ["item", "value"], False)
+        _autofit(writer.book["About"])
         for name in ("Results", "Failures"):
             ws = writer.book[name]
-            headers = [c.value for c in ws[1]]
-            col = headers.index("status")
-            for row in ws.iter_rows(min_row=2):
+            header = rows[name]
+            col = list(results.columns).index("status")
+            for row in ws.iter_rows(min_row=header + 1):
                 value = row[col].value
                 row[col].fill = green if value == PASS else (amber if value == MISSING else red)
         ws = writer.book["Summary"]
-        headers = [c.value for c in ws[1]]
-        col = headers.index("pass_rate")
-        for row in ws.iter_rows(min_row=2):
+        col = list(summary.columns).index("pass_rate")
+        for row in ws.iter_rows(min_row=rows["Summary"] + 1):
             value = float(row[col].value or 0)
             row[col].fill = green if value >= 100 else (amber if value >= 90 else red)
     data = buffer.getvalue()

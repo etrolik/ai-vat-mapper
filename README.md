@@ -12,6 +12,56 @@ Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who
 
 ![Country view](examples/app_country_screenshot.png)
 
+## New in v3.5: ERP field-mapping presets and universal import
+
+Recruiters and tax-technology teams think in SAP and Oracle field names, so both the Mapper and the regression page now speak them – in both directions.
+
+* **Source / target system selector** (Mapper and regression page, EN/PL): **Generic (current)** · **SAP ECC** · **SAP S/4HANA** · **Oracle EBS 11i** · **Oracle EBS R12 / Oracle Fusion Cloud (E-Business Tax)** · **Other system / any file (smart auto-mapping)**, plus an optional free-text *System and version* (e.g. "Microsoft Dynamics 365 F&O") that is written into the report header.
+* **Import**: a file in the system's standard field names (BELNR, BUZEI, MWSKZ, KBETR … / TRX_NUMBER, TAX_RATE_CODE, SELF_ASSESSED_FLAG …) is mapped to the internal model. System values are translated (SAP `KOART` D/K → sale/purchase, Oracle `APPLICATION_ID` 222/200, `PRODUCT_TYPE` GOODS/SERVICES). The system is auto-detected from the headers; if it differs from the selected one the app offers to switch.
+* **Field check before the analysis**: for every expected field – readable description, system field code, status (found / found via alias / mapped / missing-required / missing-optional), file column and a note; extra columns and known context fields (BUKRS, GJAHR, ORG_ID …) are listed. The analysis button is enabled only when all required fields are present; otherwise the app says which fields are missing and *why they are needed*. Downloadable as Excel.
+* **Export**: scenario pack (Excel/CSV), actual-results template, Mapper Excel report and regression test report can be written in the selected system's field names.
+* **Readable descriptions above the columns**: in Excel exports a light-blue row of plain-English descriptions ("Tax code", "Document number") sits above the dark-blue technical field-name row (MWSKZ, BELNR), for every preset (a checkbox in the UI; the generic layout stays unchanged by default in the Python API). Imports detect and skip that description row in Excel and CSV – files with or without it both work. CSV exports carry the technical header only by default (what test harnesses expect). In the app tables the field code is shown with the description as label/tooltip.
+* **Templates and samples**: an empty input template per system (Template + Field guide sheets). If nothing is uploaded, the page loads that system's bundled sample automatically (clearly labelled as example data).
+* **Universal import – any system, any report** ("Other system / any file"): columns are matched by **header synonyms** (EN / PL / DE plus SAP, Oracle, Dynamics, NetSuite and JDE-style names; camelCase and TABLE-FIELD split into words) and by **data profiling** of the first 2,000 rows (ISO country codes, EU VAT number patterns per country, dates, amounts, VAT-rate percentages, short tax-code strings, Y/N flags, B2B/B2C, sale/purchase, goods/services, free text, IDs). Each proposal has a confidence score and a reason; the user confirms or changes it in an editable table (drop-downs), then the field check runs. The confirmed mapping can be **downloaded as JSON or Excel and uploaded next time**, and an **input template in the user's own column names** (with descriptions above) can be downloaded.
+* **Robust and non-hanging**: CSV delimiter auto-detect (, ; tab |), encodings UTF-8 / UTF-8-BOM / Windows-1250 / Latin-1, Excel files with several sheets (sheet picker), title rows and description rows above the header, empty rows/columns, decimal comma and thousands separators, SAP trailing minus, numbers stored as text, dates such as 02.11.2026, 20261102, 02-NOV-2026 or Excel serials. Vectorised pandas, cached parsing and mapping, upload limit 50 MB / 200,000 rows, 20,000 lines per Mapper run (300 in OpenAI mode); every failure is shown as a friendly message. 50,000 rows are read, auto-mapped and checked in about a second.
+* **Privacy**: uploaded files are processed only in the session's memory and are not stored by the app.
+* **Works fully without an API key** (as on the free Streamlit demo): presets, auto-detection, auto-mapping (rules + profiling), field check, templates, mapping files and all exports. Only if `OPENAI_API_KEY` is configured does an *Ask AI for mapping suggestions* button appear (8-second timeout, silent fallback to the rules).
+
+All mappings live in one readable data structure: [`vat_mapper/erp_presets.py`](vat_mapper/erp_presets.py) (`PRESETS`: field code, source table, accepted aliases, value map and a note). The smart auto-mapping is in [`vat_mapper/automap.py`](vat_mapper/automap.py), robust file reading in [`vat_mapper/tabular.py`](vat_mapper/tabular.py).
+
+### Field mappings of the presets
+
+| Description | Generic | SAP ECC | SAP S/4HANA | Oracle EBS 11i | Oracle EBS R12 / Oracle Fusion Cloud (E-Business Tax) |
+|---|---|---|---|---|---|
+| Document number | `invoice_id` | `BELNR` | `BELNR` | `TRX_NUMBER` | `TRX_NUMBER` |
+| Line item | `line_no` | `BUZEI` | `DOCLN` | `LINE_NUMBER` | `TRX_LINE_NUMBER` |
+| Sale or purchase | `transaction_type` | `KOART` | `KOART` | – | `APPLICATION_ID` |
+| Document date | `document_date` | `BLDAT` | `BLDAT` | `TRX_DATE` | `TRX_DATE` |
+| Supplier country | `supplier_country` | `LFA1-LAND1` | `LFA1-LAND1` | – | – |
+| Customer country | `customer_country` | `KNA1-LAND1` | `KNA1-LAND1` | – | – |
+| Customer type (B2B / B2C) | `b2b_b2c` | – | – | – | – |
+| Goods or services | `goods_or_services` | – | – | – | `PRODUCT_TYPE` |
+| Line description | `description` | `SGTXT` | `SGTXT` | `DESCRIPTION` | `TRX_LINE_DESCRIPTION` |
+| Net amount | `net_amount` | `WRBTR` | `WSL` | `EXTENDED_AMOUNT` | `LINE_AMT` |
+| Ship-from country | `ship_from_country` | `EGLLD` | `EGLLD` | – | – |
+| Ship-to country | `ship_to_country` | `EGBLD` | `EGBLD` | – | – |
+| Currency | `currency` | `WAERS` | `RWCUR` | `INVOICE_CURRENCY_CODE` | `TRX_CURRENCY_CODE` |
+| Counterparty VAT number | `counterparty_vat_id` | `STCEG` | `STCEG` | `TAX_REFERENCE` | `TAX_REGISTRATION_NUMBER` |
+| Scenario ID (test reference) | `scenario_id` | `XBLNR` | `XBLNR` | `CT_REFERENCE` | `TRX_NUMBER` |
+| Tax code returned | `actual_tax_code` | `MWSKZ` | `MWSKZ` | `TAX_CODE` | `TAX_RATE_CODE` |
+| Tax rate returned % | `actual_rate` | `KBETR` | `KBETR` | `TAX_RATE` | `TAX_RATE` |
+| Reverse charge returned (Y/N) | `actual_reverse_charge` | – | – | – | `SELF_ASSESSED_FLAG` |
+| Tax code | `suggested_tax_code` | `MWSKZ` | `MWSKZ` | `TAX_CODE` | `TAX_RATE_CODE` |
+| Tax rate % | `suggested_rate` | `KBETR` | `KBETR` | `TAX_RATE` | `TAX_RATE` |
+
+– = no standard field in that system: the generic column name is kept and the reason is documented in the preset (e.g. B2B/B2C is derived from the partner's VAT registration; in SAP reverse charge is a property of the tax code, not a flag; Oracle keeps countries on the site address, HZ_LOCATIONS.COUNTRY). Tables used: SAP ECC – BKPF, BSEG, BSET, KNA1/LFA1; SAP S/4HANA – ACDOCA, BKPF, BSEG/BSET, PRCD_ELEMENTS, Business Partner; Oracle EBS 11i – RA_CUSTOMER_TRX_ALL, RA_CUSTOMER_TRX_LINES_ALL, AR_VAT_TAX_ALL, HZ_CUST_SITE_USES_ALL; Oracle R12 / Fusion – ZX_LINES, ZX_LINES_DET_FACTORS. Notes: SAP partner countries come from KNA1-LAND1 / LFA1-LAND1 (for your own side use the company-code country T001-LAND1); `KBETR` is exported as a percentage as shown in FTXP (SAP stores percentage conditions internally in per mille); in the regression results the scenario ID travels in the reference field (`XBLNR` / `CT_REFERENCE` / `TRX_NUMBER`). This is a documented subset for a portfolio demo, not a complete data dictionary.
+
+Bundled samples (all fictional, `is_example_data=YES`): `data/sample_invoices_sap_ecc.csv` (semicolon, decimal comma, dd.mm.yyyy), `_sap_s4.csv` (with a description row), `_oracle_11i.csv` (DD-MON-YYYY), `_oracle_fusion.csv` (with a description row), `_dynamics_like.csv` (Dynamics-365-style headers, Windows-1250, for the auto-mapping demo) and the matching `data/sample_tax_engine_results_<system>.csv` files. They are rebuilt with `python tools/build_erp_samples.py`.
+
+![SAP S/4HANA preset: field check](examples/app_erp_presets_screenshot.png)
+
+![Other system: smart auto-mapping of a Dynamics-like file](examples/app_automap_screenshot.png)
+
 ## New in v3.4: Tax Engine Regression Testing (EU-27)
 
 Connecting SAP or Oracle to a tax engine (Vertex, ONESOURCE, Avalara) is a solved problem - standard connectors exist. What is usually still done by hand in Excel is **proving that the engine returns the right VAT after a configuration change, a rate update or an S/4HANA migration**. The new **Tax Engine Regression Testing** page (button on the dashboard) closes that gap for all 27 EU Member States:
@@ -225,6 +275,9 @@ ai-vat-mapper/
 │   ├── validate.py            # catalog + rule checks, human-in-the-loop flags
 │   ├── report.py              # Excel workbook (+ DataFrame helper for the web demo)
 │   ├── regression.py          # v3.4: tax-engine regression scenarios, expected-vs-actual comparison, reports
+│   ├── erp_presets.py         # v3.5: SAP ECC / S/4HANA / Oracle 11i / R12-Fusion field mappings, description rows, field check
+│   ├── automap.py             # v3.5: smart auto-mapping for any system (header synonyms + data profiling), mapping files
+│   ├── tabular.py             # v3.5: robust CSV / Excel reading (encodings, delimiters, header rows, numbers, dates)
 │   └── pipeline.py            # wires the layers together
 ├── countries/                 # one folder per country = the "tax content"
 │   ├── PL/ DE/ IE/            # hand-built, detailed (verified return boxes)
@@ -238,7 +291,8 @@ ai-vat-mapper/
 │   ├── sample_invoices_de.csv     # DE entity – 22 fictional lines
 │   ├── sample_invoices_ie.csv     # IE entity – 25 fictional lines
 │   ├── sample_invoices_generic.csv # 24 fictional lines for ANY country (HOME / EU_OTHER placeholders)
-│   └── sample_tax_engine_results.csv # v3.4: simulated tax-engine export for the EU-27 scenario pack (with deliberate errors)
+│   ├── sample_tax_engine_results.csv # v3.4: simulated tax-engine export for the EU-27 scenario pack (with deliberate errors)
+│   └── sample_*_{sap_ecc,sap_s4,oracle_11i,oracle_fusion,dynamics_like}.csv # v3.5: the same samples in ERP / unusual field names
 ├── examples/                  # pre-generated reports (mock mode) + screenshots of the dashboard and country view
 ├── tests/                     # pytest: core, country modules, EU-27 consistency, Streamlit smoke test
 ├── PRZEWODNIK.md              # step-by-step learning guide (Polish)
@@ -282,13 +336,14 @@ The bespoke PL/DE/IE samples are in the national language. PL/DE keywords theref
 pytest -q
 ```
 
-440 tests. They cover the main VAT treatments, the validation guardrails (unknown code, rate mismatch, rule conflict, low confidence, a code from another country's catalog), data integrity of every country module (catalog rates ⊆ declared rates, documented source), date-dependent rates, local reverse-charge rules, a regression test that Poland's results are unchanged from version 1, and a smoke test of the Streamlit app. For each of the 27 countries, parametrized tests also check:
+504 tests. They cover the main VAT treatments, the validation guardrails (unknown code, rate mismatch, rule conflict, low confidence, a code from another country's catalog), data integrity of every country module (catalog rates ⊆ declared rates, documented source), date-dependent rates, local reverse-charge rules, a regression test that Poland's results are unchanged from version 1, and a smoke test of the Streamlit app. For each of the 27 countries, parametrized tests also check:
 * the config schema and the return-box flag
 * for the 20 generated countries with verified boxes: an official source (form, version, URL, check date) and every catalog code mapped to the recorded box
 * catalog codes, rates and the required treatments
 * that rates match the TEDB snapshot
 * an end-to-end mock run of the generic sample
 * the 2025–2026 date-dependent rates (EE, RO, FI, SE, LT, BE, AT)
+* ERP presets and universal import (v3.5): round trip export → import per preset (Excel and CSV, with and without the description row), value maps, auto-detection of the system, the field check (missing required / optional fields, aliases, extra and context columns), smart auto-mapping (renamed and shuffled headers in EN/PL/DE, data profiling without header hints, confidence), mapping files, messy files (semicolon + decimal comma + Windows-1250, title rows, empty columns, several Excel sheets) and a 50,000-row performance test
 * the regression-testing scenario pack (v3.4): core scenarios present, expected codes / rates / boxes taken from the catalog, rates valid on the snapshot date, reverse-charge flags, and agreement with the place-of-supply rule engine
 
 `tests/test_regression.py` also checks the comparison logic (each likely cause, NOT RUN rows, column aliases, CSV/Excel input, Excel exports) and that the bundled sample engine export is in sync with the generator.
@@ -300,7 +355,7 @@ These describe the project accurately. Do not claim a production VAT engine, cou
 - Built a VAT tax-code mapping tool in Python covering all 27 EU Member States. It has a common EU place-of-supply rule core and per-country configuration modules: rates, date-dependent rate changes and ERP-style tax-code catalogs.
 - Sourced the VAT rates for all 27 countries from the European Commission's TEDB web service (a SOAP client written in Python). I captured the 2025–2026 rate changes with effective dates (e.g. EE, RO, FI, LT, BE, SE, AT) and cross-checked the major ones on national tax-authority sites. Automated tests keep every module consistent with the official snapshot.
 - Mapped every tax code to periodic VAT-return boxes for 26 of the 27 EU countries, verified against the official national forms or guidance current in 2026 (e.g. JPK_V7, UStVA, VAT3, CA3, Modelo 303, U 30, Φ2 050, FR0600, справка-декларация). Each mapping records the form version and source. Malta is labelled as indicative, with the reason, because no current official box-level guidance could be retrieved.
-- Added an LLM suggestion layer (OpenAI, country context in the prompt) with structured JSON output and validation against the country's catalog, including code validity dates. A human-in-the-loop workflow flags low-confidence results, unknown codes, rule conflicts and products split across several rates. Offline mock mode; 440 automated pytest tests.
+- Added an LLM suggestion layer (OpenAI, country context in the prompt) with structured JSON output and validation against the country's catalog, including code validity dates. A human-in-the-loop workflow flags low-confidence results, unknown codes, rule conflicts and products split across several rates. Offline mock mode; 504 automated pytest tests.
 - Delivered a Streamlit web demo: an EU-27 dashboard (clickable map, country cards, rate-change list) and a 3-step country flow (sample or upload, map, review and download), with English/Polish UI labels, as a proof of concept on fictional example data.
 - Added a tax-engine regression testing module for all 27 EU countries: it generates 541 VAT determination test scenarios (domestic, intra-EU, B2B/B2C services, OSS, export/import, domestic reverse charge, triangulation, call-off stock) with expected tax codes, rates, reverse-charge flags and return boxes, compares them with a tax-engine or ERP export and reports pass rates per country with a likely cause for each failure (outdated rate, missing reverse charge, wrong place of supply, wrong code mapping).
 

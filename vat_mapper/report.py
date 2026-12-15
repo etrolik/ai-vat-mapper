@@ -10,6 +10,9 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from vat_mapper.countries import CountryConfig
+from vat_mapper.erp_presets import (
+    OTHER_KEY, PRESET_LABELS, default_descriptions, names_for, style_header, value_maps_for,
+)
 from vat_mapper.models import MappedLine
 
 HEADER_FILL = PatternFill("solid", fgColor="1F4E79")
@@ -62,45 +65,62 @@ def write_report(
     *,
     llm_mode: str,
     country: CountryConfig | None = None,
+    preset: str = "generic",
+    mapping: dict[str, str] | None = None,
+    descriptions: bool | None = None,
+    system_label: str = "",
 ) -> Path:
-    """Create an .xlsx workbook and return the path that was written."""
+    """Create an .xlsx workbook and return the path that was written.
+
+    preset / mapping: write the invoice and tax-code columns in an ERP's field names (BELNR, MWSKZ ...) or in
+    the user's own column names. descriptions: a row of readable descriptions above the field-name row
+    (default: on for ERP presets, off for the generic layout).
+    """
 
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
 
     workbook = Workbook()
-    _write_lines_sheet(workbook.active, results, country)
-    _write_summary_sheet(workbook.create_sheet("Summary"), results, llm_mode, country)
+    with_desc = default_descriptions(preset, descriptions)
+    _write_lines_sheet(workbook.active, results, country, preset, mapping, with_desc)
+    label = PRESET_LABELS.get(preset, preset) if preset != OTHER_KEY or not system_label else system_label
+    if system_label and preset != OTHER_KEY:
+        label = f"{label} – {system_label}"
+    _write_summary_sheet(workbook.create_sheet("Summary"), results, llm_mode, country, label)
     _write_disclaimer_sheet(workbook.create_sheet("Disclaimer"), llm_mode, country)
 
     workbook.save(path)
     return path
 
 
-def _write_lines_sheet(sheet, results: list[MappedLine], country: CountryConfig | None = None) -> None:
+def _write_lines_sheet(sheet, results: list[MappedLine], country: CountryConfig | None = None,
+                       preset: str = "generic", mapping: dict[str, str] | None = None,
+                       with_desc: bool = False) -> None:
     sheet.title = "Mapped lines"
-    sheet.freeze_panes = "A2"
-    sheet.auto_filter.ref = f"A1:{get_column_letter(len(LINE_HEADERS))}1"
-
+    names = names_for(preset, mapping)
+    vmaps = value_maps_for(preset)
+    header_row = 2 if with_desc else 1
     for col, header in enumerate(LINE_HEADERS, start=1):
-        cell = sheet.cell(1, col, header)
-        cell.fill = HEADER_FILL
-        cell.font = HEADER_FONT
-        cell.alignment = Alignment(horizontal="center", vertical="center")
+        sheet.cell(header_row, col, names.get(header, header))
+    style_header(sheet, LINE_HEADERS, with_desc)
+    sheet.auto_filter.ref = f"A{header_row}:{get_column_letter(len(LINE_HEADERS))}{header_row}"
 
-    for row_idx, item in enumerate(results, start=2):
+    def sys_value(field: str, value):
+        return vmaps.get(field, {}).get(value, value)
+
+    for row_idx, item in enumerate(results, start=header_row + 1):
         inv = item.invoice
         values = [
             inv.invoice_id,
             inv.line_no,
             inv.document_date,
-            inv.transaction_type,
+            sys_value("transaction_type", inv.transaction_type),
             inv.supplier_country,
             inv.customer_country,
             inv.ship_from_country,
             inv.ship_to_country,
             inv.b2b_b2c,
-            inv.goods_or_services,
+            sys_value("goods_or_services", inv.goods_or_services),
             inv.description,
             inv.net_amount,
             inv.currency,
@@ -140,12 +160,13 @@ def _write_lines_sheet(sheet, results: list[MappedLine], country: CountryConfig 
     }
     for col, width in widths.items():
         sheet.column_dimensions[col].width = width
-    sheet.row_dimensions[1].height = 22
-    for row in range(2, len(results) + 2):
+    sheet.row_dimensions[header_row].height = 22
+    for row in range(header_row + 1, len(results) + header_row + 1):
         sheet.row_dimensions[row].height = 48
 
 
-def _write_summary_sheet(sheet, results: list[MappedLine], llm_mode: str, country: CountryConfig | None = None) -> None:
+def _write_summary_sheet(sheet, results: list[MappedLine], llm_mode: str, country: CountryConfig | None = None,
+                         system_label: str = "Generic (current)") -> None:
     sheet["A1"] = "VAT mapping summary"
     sheet["A1"].font = Font(bold=True, size=14, color="1F4E79")
     sheet.merge_cells("A1:D1")
@@ -169,6 +190,7 @@ def _write_summary_sheet(sheet, results: list[MappedLine], llm_mode: str, countr
         ("Accepted (OK)", ok_count),
         ("Flagged for manual review (do weryfikacji ręcznej)", review_count),
         ("Total net amount", total_net),
+        ("Field names / source system", system_label),
     ]
     sheet["A3"] = "Overview"
     sheet["A3"].font = Font(bold=True, size=12)

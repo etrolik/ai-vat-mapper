@@ -268,6 +268,16 @@ Otwórz w przeglądarce aktualną oficjalną instrukcję deklaracji VAT Komisarz
 
 ---
 
+## 3E. Wersja 3.5: presety ERP (SAP, Oracle) i import z dowolnego systemu
+
+- **Wybór systemu** (Mapper i testy regresji): Ogólny, SAP ECC, SAP S/4HANA, Oracle EBS 11i, Oracle EBS R12 / Fusion Cloud oraz **Inny system / dowolny plik**. Pole „System i wersja” (np. Dynamics 365 F&O) trafia do nagłówka raportu.
+- **Mapowanie w obie strony**: plik z polami SAP (BELNR, BUZEI, MWSKZ, KBETR…) lub Oracle (TRX_NUMBER, TAX_RATE_CODE, SELF_ASSESSED_FLAG…) jest wczytywany, a szablony i raporty można pobrać w tych samych nazwach. Wszystkie mapowania są w jednym pliku: `vat_mapper/erp_presets.py` (tabela w README).
+- **Opisy nad kolumnami**: w Excelu nad wierszem kodów (MWSKZ, BELNR) jest jasnoniebieski wiersz z czytelnym opisem („Tax code”, „Document number”). Przy wczytywaniu ten wiersz jest wykrywany i pomijany – plik działa z nim i bez niego.
+- **Kontrola pól przed analizą**: dla każdego pola opis, kod, status (znalezione / alias / zmapowane / brak wymaganego / brak opcjonalnego), dodatkowe kolumny i podpowiedź, jeśli nagłówki pasują do innego systemu. Analizę można uruchomić dopiero, gdy są wszystkie wymagane pola. Raport do pobrania w Excelu.
+- **Dowolny plik**: `vat_mapper/automap.py` dopasowuje kolumny po synonimach nagłówków (EN/PL/DE, nazwy w stylu SAP, Oracle, Dynamics, NetSuite, JDE) i po zawartości pierwszych 2000 wierszy (kody krajów, numery VAT, daty, kwoty, stawki, flagi T/N, B2B/B2C). Każda propozycja ma pewność i uzasadnienie; można ją zmienić w tabeli, zapisać mapowanie (JSON/Excel) i wczytać następnym razem. Wszystko działa **bez klucza API**; AI jest tylko opcjonalną podpowiedzią.
+- **Odporność**: separator , ; tab |, kodowania UTF-8 / Windows-1250, wiele arkuszy Excela, przecinek dziesiętny, różne formaty dat, limit 50 MB, czytelne komunikaty zamiast błędów. Pliki nie są zapisywane – przetwarzanie tylko w pamięci sesji.
+- Przykłady dla każdego systemu w `data/` (`sample_invoices_sap_s4.csv`, `sample_tax_engine_results_oracle_fusion.csv` itd.), także plik „w stylu Dynamics” z nietypowymi nagłówkami. Testów: 504.
+
 ## 4. Kluczowe pojęcia AI (warto umieć je powiedzieć swoimi słowami)
 
 **Prompt.** To instrukcja dla modelu: kim ma być, czego nie wolno mu robić i w jakim formacie ma odpowiedzieć. W tym projekcie prompt mówi wprost: używaj tylko kodów z katalogu, obniż pewność gdy nie wiesz, nie zmyślaj przepisów.
@@ -343,7 +353,7 @@ Gdy projekt jest na Twoim GitHubie i potrafisz go omówić:
 - Built a VAT tax-code mapping tool in Python covering all 27 EU Member States. It has a common EU place-of-supply rule core and per-country configuration modules: rates, date-dependent rate changes and ERP-style tax-code catalogs.
 - Sourced the VAT rates for all 27 countries from the European Commission's TEDB web service (a SOAP client written in Python). I captured the 2025–2026 rate changes with effective dates and cross-checked the major ones on national tax-authority sites. Automated tests keep every module consistent with the official snapshot.
 - Mapped every tax code to periodic VAT-return boxes for 26 of the 27 EU countries, verified against the official national forms or guidance current in 2026 (e.g. JPK_V7, UStVA, VAT3, CA3, Modelo 303, U 30, Φ2 050, FR0600, справка-декларация). Each mapping records the form version and source. Malta is labelled as indicative, with the reason, because no current official box-level guidance could be retrieved.
-- Added an LLM suggestion layer (OpenAI, country context in the prompt) with structured JSON output and validation against the country's catalog, including code validity dates. A human-in-the-loop workflow flags low-confidence results, unknown codes, rule conflicts and products split across several rates. Offline mock mode; 440 automated pytest tests.
+- Added an LLM suggestion layer (OpenAI, country context in the prompt) with structured JSON output and validation against the country's catalog, including code validity dates. A human-in-the-loop workflow flags low-confidence results, unknown codes, rule conflicts and products split across several rates. Offline mock mode; 504 automated pytest tests.
 - Delivered a Streamlit web demo: an EU-27 dashboard (clickable map, country cards, rate-change list) and a 3-step country flow (sample or upload, map, review and download), with English/Polish UI labels, as a proof of concept on fictional example data.
 
 Wersja krótka do jednej linijki: *„Python proof of concept: EU-27 VAT tax-code mapping (official TEDB rates, return boxes verified for 26 countries against official forms) with rules + LLM + validation, Streamlit demo.”*
