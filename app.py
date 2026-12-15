@@ -2368,7 +2368,9 @@ def render_intrastat_results(stored: dict, system_label: str) -> None:
 # ---------------------------------------------------------------------------
 # VAT <-> Intrastat sync dashboard and simulation (v3.7.0)
 # ---------------------------------------------------------------------------
+from vat_mapper.sync import diagnose as sy_diag  # noqa: E402
 from vat_mapper.sync import engine as sy_engine  # noqa: E402
+from vat_mapper.sync import resolution as sy_log  # noqa: E402
 from vat_mapper.sync import sample as sy_sample  # noqa: E402
 from vat_mapper.sync import schema as sy_schema  # noqa: E402
 from vat_mapper.sync.report import localize as sy_localize  # noqa: E402
@@ -2441,8 +2443,193 @@ def sy_compute(vat_raw, int_raw, flow_raw, maps_json: str, period: tuple, tax_js
 
 
 @st.cache_data(show_spinner=False, max_entries=4)
-def sy_excel(_res, key: str, lang: str) -> bytes:
-    return write_sync_report(_res, lang)
+def sy_excel(_res, key: str, lang: str, _log=None) -> bytes:
+    return write_sync_report(_res, lang, log=_log)
+
+
+@st.cache_data(show_spinner=False, max_entries=12)
+def sy_diagnose(_res, key: str, months: tuple) -> pd.DataFrame:
+    return sy_diag.diagnose(_res, list(months) or None)
+
+
+def sy_diag_for(res, months=None, flows=None, company=None) -> pd.DataFrame:
+    """Diagnosis of the open items (cached per result and months), filtered by flow / company code."""
+    full = not months or tuple(months) == tuple(res.months)
+    d = sy_diagnose(res, st.session_state.get("sy_res_key", ""), () if full else tuple(months))
+    if flows:
+        d = d[d["flow"].map(lambda f: any(x in f.split(", ") for x in flows))]
+    if company:
+        d = d[d["company_code"].isin(company)]
+    return d
+
+
+def sy_wrap(text: str, width: int = 18) -> str:
+    out, line = [], ""
+    for w in text.split():
+        if line and len(line) + len(w) + 1 > width:
+            out.append(line)
+            line = w
+        else:
+            line = (line + " " + w).strip()
+    out.append(line)
+    return "<br>".join(out)
+
+
+def sy_diag_waterfall_fig(res, d, months, height=440):
+    lang = sy_lang()
+    wf = sy_diag.waterfall(res, d, months)
+    labels = []
+    for s_, k_ in zip(wf["step"], wf["kind"]):
+        if s_ == "VAT":
+            labels.append(t("sy_vat_total"))
+        elif s_ == "INTRASTAT":
+            labels.append(t("sy_int_total"))
+        elif k_ == "diagnosis":
+            labels.append(sy_wrap("🩺 " + sy_diag.diag_label(s_, lang)))
+        else:
+            labels.append(sy_wrap(sy_cat_label(s_, lang)))
+    measure = ["absolute" if k == "total" and s == "VAT" else ("total" if k == "total" else "relative") for s, k in zip(wf["step"], wf["kind"])]
+    hover = [sy_diag.decision_label(x, lang) if x in sy_diag.DECISIONS else "" for x in wf["decision"]]
+    fig = go.Figure(go.Waterfall(x=labels, y=wf["amount"], measure=measure, connector={"line": {"color": "#A0AEC0"}}, hovertext=hover,
+                                 increasing={"marker": {"color": "#5B9BD5"}}, decreasing={"marker": {"color": "#F4B183"}},
+                                 totals={"marker": {"color": SY_INT_COLOUR}}, text=[sy_eur(a) for a in wf["amount"]], textposition="outside"))
+    levels, run = [], 0.0
+    for k, amt in zip(wf["kind"], wf["amount"]):
+        run = amt if k == "total" else run + amt
+        levels.append(run)
+    steps = [abs(a) for k, a in zip(wf["kind"], wf["amount"]) if k != "total"] or [1.0]
+    pad = max(max(steps) * 1.2, 0.02 * max(abs(x) for x in levels) if levels else 1.0)
+    fig.update_layout(height=height, margin=dict(l=10, r=10, t=40, b=10), showlegend=False, yaxis_title="EUR", title=t("sy_ch_diag_wf"),
+                      yaxis=dict(range=[min(levels) - pad, max(levels) + pad]))
+    return fig
+
+
+SY_DEC_BAR = {"CORRECT": "#70AD47", "VAT_CORRECTION": "#5B9BD5", "INTRASTAT_CORRECTION": "#ED7D31", "MASTER_DATA_FIX": "#FFC000", "MANUAL": "#C00000"}
+
+
+def sy_decision_fig(d, height=440):
+    lang = sy_lang()
+    if d.empty:
+        return None
+    g = d.groupby("decision")["abs_amount"].sum().reindex(sy_diag.DECISIONS).dropna()
+    fig = go.Figure(go.Bar(x=g.values, y=[sy_diag.decision_label(x, lang) for x in g.index], orientation="h", marker_color=[SY_DEC_BAR[x] for x in g.index],
+                           text=[sy_eur(v) for v in g.values], textposition="auto"))
+    fig.update_layout(height=height, margin=dict(l=10, r=10, t=40, b=10), title=t("sy_ch_decisions"), xaxis_title=t("sy_abs_eur"),
+                      yaxis=dict(autorange="reversed"))
+    return fig
+
+
+SY_DEC_CSS = {k: f"background-color: #{v}" for k, v in sy_diag.DECISION_COLOUR.items()}
+
+
+def sy_diag_table(d, height: int = 420, compact: bool = False):
+    lang = sy_lang()
+    if d.empty:
+        st.success(t("sy_no_items"))
+        return
+    f = sy_diag.localize(d, lang).reset_index(drop=True)
+    cols = {"month": t("sy_col_month"), "document": t("sy_col_doc"), "category_text": t("sy_col_cat"), "amount": t("sy_col_amount"),
+            "diagnosis_text": t("sy_col_diag"), "decision_text": t("sy_col_decision"), "confidence_text": t("sy_col_conf"), "owner_text": t("sy_col_owner"),
+            "reason": t("sy_col_reason"), "actions": t("sy_col_steps"), "deadline": t("sy_col_deadline"), "evidence": t("sy_col_evidence")}
+    keep = ["document", "category_text", "amount", "diagnosis_text", "decision_text", "confidence_text", "owner_text", "actions"] if compact else list(cols)
+    view = f[keep].rename(columns=cols)
+    dec = list(f["decision"])
+    sty = view.style.apply(lambda col: [SY_DEC_CSS.get(x, "") for x in dec], subset=[cols["decision_text"]]).format(
+        {cols["amount"]: lambda x: f"{x:,.0f}".replace(",", " ")})
+    st.dataframe(sty, hide_index=True, width="stretch", height=height,
+                 column_config={cols["actions"]: st.column_config.TextColumn(width="large"), cols["reason"]: st.column_config.TextColumn(width="large")})
+
+
+def sy_diag_detail(d, key: str):
+    lang = sy_lang()
+    if d.empty:
+        return
+    f = sy_diag.localize(d, lang).reset_index(drop=True)
+    pick = st.selectbox(t("sy_diag_pick"), list(range(len(f))), key=key,
+                        format_func=lambda n: f"{f.loc[n, 'document']} · {f.loc[n, 'diagnosis_text']} · {sy_eur(f.loc[n, 'abs_amount'])}")
+    r = f.loc[pick]
+    box = {"CORRECT": st.success, "MANUAL": st.error}.get(r["decision"], st.warning)
+    box(f"**{r['diagnosis_text']}** · {t('sy_col_decision')}: **{r['decision_text']}** · {t('sy_col_owner')}: {r['owner_text']} · "
+        f"{t('sy_col_conf')}: {r['confidence_text']}  \n{r['reason']}")
+    st.markdown(f"**{t('sy_col_steps')}:** {r['actions']}  \n**{t('sy_col_deadline')}:** {r['deadline']}")
+    st.caption(f"{t('sy_col_evidence')}: {r['evidence']}")
+
+
+def sy_diag_kpis(d) -> None:
+    sm = sy_diag.summary(d)
+    c = st.columns(4)
+    c[0].metric(t("sy_k_unexpl_diag"), sy_eur(sm["unexplained_diagnosed"]))
+    c[1].metric(t("sy_k_unexpl_nodiag"), sy_eur(sm["unexplained_no_diagnosis"]))
+    c[2].metric(t("sy_k_correct"), sy_eur(sm["correct_abs"]))
+    goal = float(d.loc[(d["class"] == "unexplained") & (d["diagnosis"] == "MANUAL"), "abs_amount"].sum()) if len(d) else 0.0
+    log = st.session_state.get("sy_log_current")
+    if log is not None and len(log) and len(d) and str(st.session_state.get("sy_log_sig", "")).startswith(st.session_state.get("sy_res_key", "")):
+        goal = sy_log.kpis(log[log["item_key"].isin(set(d["item_key"]))])["without_action"]
+    c[3].metric(t("sy_k_goal"), sy_eur(goal), help=t("sy_k_goal_help"))
+
+
+def sy_log_ui(res) -> pd.DataFrame:
+    """Resolution log of the whole analysis period: proposals prefilled, decision / comment / status editable, CSV round trip."""
+    lang = sy_lang()
+    ss = st.session_state
+    diag = sy_diag_for(res)
+    st.caption(t("sy_log_note"))
+    c1, c2 = st.columns([3, 1])
+    up = c1.file_uploader(t("sy_log_upload"), type=["csv", "txt"], key="sy_log_up")
+    if up is not None:
+        data = up.getvalue()
+        dig = hashlib.sha1(data).hexdigest()
+        if ss.get("sy_log_prev_dig") != dig and ss.get("sy_log_ignore") != dig:
+            try:
+                ss.sy_log_prev = sy_log.from_csv(data)
+                ss.sy_log_prev_dig = dig
+            except Exception as exc:  # friendly message
+                st.error(f"{t('sy_log_bad')}: {exc}")
+    if c2.button(t("sy_log_reset"), key="sy_log_reset", width="stretch"):
+        ss.sy_log_prev, ss.sy_log_ignore = None, ss.get("sy_log_prev_dig")
+        ss.sy_log_prev_dig = None
+        ss.sy_log_n = ss.get("sy_log_n", 0) + 1
+    sig = f"{ss.get('sy_res_key', '')}|{ss.get('sy_log_prev_dig')}|{ss.get('sy_log_n', 0)}|{lang}"
+    if ss.get("sy_log_sig") != sig:
+        ss.sy_log_base = sy_log.build(diag, ss.get("sy_log_prev"), lang)
+        ss.sy_log_sig = sig
+        ss.sy_log_ver = ss.get("sy_log_ver", 0) + 1
+    base = ss.sy_log_base
+    if ss.get("sy_log_prev") is not None:
+        st.success(t("sy_log_loaded").format(n=len(base), c=int(base["carried"].sum())))
+    dec_lbl = {c: sy_diag.decision_label(c, lang) for c in sy_diag.DECISIONS}
+    st_lbl = sy_log.STATUS_TEXT[lang]
+    disp = pd.DataFrame({
+        t("sy_col_doc"): base["document"], t("sy_col_month"): base["month"], t("sy_col_amount"): base["amount"],
+        t("sy_col_diag"): base["diagnosis"].map(lambda c: sy_diag.diag_label(c, lang)), t("sy_col_proposed"): base["proposed_decision"].map(dec_lbl),
+        t("sy_col_decision"): base["decision"].map(dec_lbl), t("sy_col_status"): base["status"].map(st_lbl), t("sy_col_comment"): base["comment"],
+        t("sy_col_owner"): base["owner"].map(lambda c: sy_diag.owner_label(c, lang)), t("sy_col_cat"): base["category"].map(lambda c: sy_cat_label(c, lang)),
+        t("sy_col_deadline"): base["deadline"], t("sy_k_carried"): base["carried"]})
+    edited = st.data_editor(
+        disp, hide_index=True, width="stretch", height=min(520, 70 + 36 * len(disp)), key=f"sy_log_ed_{ss.get('sy_log_ver', 0)}",
+        disabled=[c for c in disp.columns if c not in (t("sy_col_decision"), t("sy_col_status"), t("sy_col_comment"))],
+        column_config={t("sy_col_decision"): st.column_config.SelectboxColumn(options=list(dec_lbl.values()), required=True, width="medium"),
+                       t("sy_col_status"): st.column_config.SelectboxColumn(options=list(st_lbl.values()), required=True),
+                       t("sy_col_comment"): st.column_config.TextColumn(width="medium"),
+                       t("sy_col_amount"): st.column_config.NumberColumn(format="%.2f")})
+    inv_dec = {v: k for k, v in dec_lbl.items()}
+    inv_st = {v: k for k, v in st_lbl.items()}
+    log = base.copy()
+    log["decision"] = edited[t("sy_col_decision")].map(inv_dec).fillna(log["decision"]).values
+    log["status"] = edited[t("sy_col_status")].map(inv_st).fillna(log["status"]).values
+    log["comment"] = edited[t("sy_col_comment")].fillna("").astype(str).values
+    changed = (log["decision"] != base["decision"]) | (log["status"] != base["status"]) | (log["comment"] != base["comment"])
+    log.loc[changed, "updated"] = pd.Timestamp.today().strftime("%Y-%m-%d")
+    ss.sy_log_current = log
+    k = sy_log.kpis(log)
+    c = st.columns(4)
+    c[0].metric(t("sy_k_goal"), sy_eur(k["without_action"]), help=t("sy_k_goal_help"))
+    c[1].metric(t("sy_k_resolved"), sy_eur(k["resolved_abs"]))
+    c[2].metric(t("sy_k_open"), sy_eur(k["open_abs"]))
+    c[3].metric(t("sy_k_carried"), sy_eur(k["carried_abs"]))
+    st.caption(t("sy_log_counts").format(r=k["resolved_items"], n=k["items"], o=k["open_items"], c=k["carried_items"]))
+    st.download_button(t("sy_log_dl"), data=sy_log.to_csv(log), file_name=f"resolution_log_{res.period[1]}.csv", mime="text/csv", key="sy_log_dl")
+    return log
 
 
 def sy_inputs():
@@ -2697,6 +2884,13 @@ def sy_drilldown(res, key: str):
 
     box = {"explained": st.success, "check": st.warning, "unexplained": st.error}[sy_cat_class(cat)]
     box(f"**{sy_cat_label(cat, lang)}** – {cat_reason(cat, lang)}  \n{t('sy_action')}: {cat_action(cat, lang)}")
+    src = ident if kind == "G" else (f"V{ident}" if kind == "V" else ident)
+    dd = sy_diag_for(res)
+    dd = dd[dd["source"] == src]
+    if len(dd):
+        r = sy_diag.localize(dd, lang).iloc[0]
+        st.info(f"🩺 **{r['diagnosis_text']}** → **{r['decision_text']}** ({r['owner_text']}, {t('sy_col_conf')}: {r['confidence_text']})  \n"
+                f"{r['reason']}  \n{t('sy_col_steps')}: {r['actions']}")
     st.graphviz_chart(dot, width="stretch")
     if len(a):
         st.caption(t("sy_vat_side"))
@@ -2720,6 +2914,8 @@ def sy_dashboard(res) -> None:
     c[1].metric(t("sy_k_int"), sy_eur(k["int_value"]), delta=sy_eur(k["difference"]), delta_color="off")
     c[2].metric(t("sy_k_check"), sy_eur(k["to_check_abs"]), help=t("sy_k_check_help"))
     c[3].metric(t("sy_k_unexpl"), sy_eur(k["unexplained_abs"]), help=t("sy_k_unexpl_help"))
+    dgf = sy_diag_for(res, months, flows, company)
+    sy_diag_kpis(dgf)
     if k.get("master_data"):
         st.caption("⚠️ " + t("sy_k_master").format(n=k["master_data"]))
     for w in res.warnings:
@@ -2737,7 +2933,15 @@ def sy_dashboard(res) -> None:
     fig = sy_heatmap_fig(res, months, flows, company, only_u)
     if fig is not None:
         st.plotly_chart(fig, width="stretch", key="sy_ch_heat")
-    tabs = st.tabs([t("sy_tab_cmf"), t("sy_tab_only_vat"), t("sy_tab_only_int"), t("sy_tab_timing"), t("sy_tab_groups"), t("sy_tab_drill")])
+    tabs = st.tabs([t("sy_tab_diag"), t("sy_tab_log"), t("sy_tab_cmf"), t("sy_tab_only_vat"), t("sy_tab_only_int"), t("sy_tab_timing"),
+                    t("sy_tab_groups"), t("sy_tab_drill")])
+    with tabs[0]:
+        st.caption(t("sy_dg_note"))
+        sy_diag_table(dgf)
+        sy_diag_detail(dgf, "sy_dg_pick")
+    with tabs[1]:
+        sy_log_ui(res)
+    tabs = tabs[2:]
     with tabs[0]:
         s = sy_engine.summary(res, months, flows, company)
         s["flow"] = s["flow"].map(lambda f: SY_FLOW_TEXT[lang].get(f, f))
@@ -2853,30 +3057,21 @@ def sy_simulation(res, frames) -> None:
         c[0].metric(t("sy_k_matched"), f"{k['matched_pct']:.1f} %")
         c[1].metric(t("sy_k_check"), sy_eur(k["to_check_abs"]))
         c[2].metric(t("sy_k_unexpl"), sy_eur(k["unexplained_abs"]))
-        br = res.bridge[(res.bridge["month"] == m) & (res.bridge["class"] != "explained")]
-        items = sorted(set(br["source"]))
-        rows = []
-        for src in items:
-            if src.startswith("V"):
-                r = res.vat[res.vat["row_id"] == int(src[1:])].iloc[0]
-                doc, cat, val = r["reference"] or r["fi_document"], r["category"], -r["net_value"]
-            elif src.startswith("I"):
-                r = res.intrastat[res.intrastat["line_key"] == src].iloc[0]
-                first = r["billing_ref"] if not goods else ""
-                doc, cat, val = first or r["delivery"] or r["material_doc"] or r["billing_ref"], r["category"], r["stat_value"]
-            else:
-                r = res.groups[res.groups["group_id"] == src].iloc[0]
-                doc, cat, val = f"{r['vat_docs']} → {r['deliveries']}", r["category"], br.loc[br["source"] == src, "amount"].sum()
-            rows.append({"source": src, "document": doc, "category": cat, "amount": round(float(val), 2)})
-        if rows:
-            out = sy_localize(pd.DataFrame(rows), lang)
-            st.dataframe(out[["document", "category_text", "amount", "action"]].rename(columns={
-                "document": t("sy_col_doc"), "category_text": t("sy_col_cat"), "amount": t("sy_col_amount"), "action": t("sy_action")}),
-                hide_index=True, width="stretch")
-        else:
-            st.success(t("sy_sim_all_explained"))
+        d = sy_diag_for(res, [m])
+        sy_diag_kpis(d)
+        left, right = st.columns([3, 2])
+        left.plotly_chart(sy_diag_waterfall_fig(res, d, [m]), width="stretch", key="sy_sim_dwf")
+        fig = sy_decision_fig(d)
+        if fig is not None:
+            right.plotly_chart(fig, width="stretch", key="sy_sim_dec")
+        sy_diag_table(d, height=min(420, 40 + 36 * (len(d) + 1)), compact=True)
+        manual = int((d["diagnosis"] == "MANUAL").sum()) if len(d) else 0
+        if len(d) and not manual:
+            st.success(t("sy_sim_diag_done").format(m=m, x=sy_eur(0)))
+        elif manual:
+            st.warning(t("sy_sim_diag_missing").format(n=manual, m=m))
+        sy_diag_detail(d, "sy_sim_pick")
         st.success(t("sy_sim_done"))
-
 
 def render_sync() -> None:
     language_bar()
@@ -2901,14 +3096,15 @@ def render_sync() -> None:
         st.caption(f"{t('footer')} · v{__version__}")
         return
     lang = sy_lang()
+    fp = "".join(str(int(pd.util.hash_pandas_object(f, index=False).sum())) for f in frames if f is not None)
+    key = hashlib.sha1((json.dumps(maps, sort_keys=True) + str(s) + fp).encode()).hexdigest()
+    st.session_state.sy_res_key = key
     mode = st.segmented_control(t("sy_mode"), ["dashboard", "simulation"], format_func=lambda x, lg=lang: T[lg][f"sy_mode_{x}"],
                                 default="dashboard", key="sy_mode", selection_mode="single") or "dashboard"
     if mode == "simulation":
         sy_simulation(res, frames)
     else:
         sy_dashboard(res)
-    fp = "".join(str(int(pd.util.hash_pandas_object(f, index=False).sum())) for f in frames if f is not None)
-    key = hashlib.sha1((json.dumps(maps, sort_keys=True) + str(s) + fp).encode()).hexdigest()
     big = len(res.vat) + len(res.intrastat) > SY_EAGER_EXCEL
     if big and st.session_state.get("sy_xl_ready") != key:
         if st.button(t("sy_prep_xl"), key="sy_prep_xl"):
@@ -2916,7 +3112,10 @@ def render_sync() -> None:
             st.rerun()
     else:
         with st.spinner(t("is_building_report")):
-            data = sy_excel(res, key, sy_lang())
+            log = st.session_state.get("sy_log_current")
+            log = log if log is not None and st.session_state.get("sy_log_sig", "").startswith(key) else None
+            lkey = key + (hashlib.sha1(sy_log.to_csv(log)).hexdigest() if log is not None else "")
+            data = sy_excel(res, lkey, sy_lang(), log)
         st.download_button(t("sy_dl"), data=data, file_name="vat_intrastat_sync.xlsx",
                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="sy_dl", type="primary")
     st.caption(f"{t('footer')} · v{__version__}")

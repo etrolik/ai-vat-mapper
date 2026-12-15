@@ -12,6 +12,19 @@ Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who
 
 ![Country view](examples/app_country_screenshot.png)
 
+## New in v3.8: automatic diagnosis of every VAT ↔ Intrastat difference
+
+No difference ends as a bare "unexplained": every item to check or unexplained gets a **data-driven diagnosis** with a decision and what to do.
+
+* **Root cause from the data**: the Intrastat line of a missing invoice is looked up in the full VAT register – *invoice FV/2026/12/165 posted with tax code A1 (domestic) – should be the intra-EU supply code E1 → VAT correction, JPK_V7 correction for 2026-12*. Missing in Intrastat: plant or billing type never in the report, company without report, delivery not reported. Value differences split into freight / insurance in the statistical value (Incoterms), FX rate, quantity × price and missing billing items. Flow, country, period, repair, master-data and own-transfer items get their own rules.
+* **Decision, steps, owner, deadline hint, confidence** for every item: *Correct – no correction needed*, *VAT correction*, *Intrastat correction*, *Master-data fix*, or *Needs manual investigation* with a checklist when nothing fits. Deadline hints are general and say to check the national rules.
+* **Resolution log**: proposals prefilled, accept / change, comment, status *Open / Resolved / Carried forward*; CSV download / upload so unresolved items come back next month. Goal metric: **Unexplained without action: 0 EUR**.
+* Simulation step 5 ends with every December item having a decision; Excel sheets *Diagnosis & actions* and *Resolution log*.
+
+![Diagnosis & actions](examples/app_sync_diagnosis_screenshot.png)
+
+![Simulation step 5 – result with diagnosis](examples/app_sync_result_screenshot.png)
+
 ## New in v3.7: VAT register ↔ Intrastat sync – dashboard and simulation
 
 In SAP standard the Intrastat report is extracted from **invoiced billing documents** (VBRK / VBRP; MIRO for arrivals), so in a given month VAT and Intrastat cover the same invoices and can be reconciled. The page (dashboard → **Open VAT ↔ Intrastat**) does exactly that:

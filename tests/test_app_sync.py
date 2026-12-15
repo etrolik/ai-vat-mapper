@@ -31,13 +31,13 @@ def test_sync_dashboard_sample():
     assert not at.exception
     assert at.title[0].value.endswith("VAT ↔ Intrastat sync")
     m = {x.label: x.value for x in at.metric}
-    assert m["Invoices / VAT documents analysed"] == "64"
-    assert m["Lines analysed (VAT · Intrastat)"] == "65 · 100"
+    assert m["Invoices / VAT documents analysed"] == "70"
+    assert m["Lines analysed (VAT · Intrastat)"] == "71 · 105"
     assert m["Intra-EU goods lines matched"].endswith("%")
     assert m["Unexplained difference"].endswith("EUR")
     assert len(at.get("plotly_chart")) >= 5
     assert any(b.key == "sy_dl" for b in at.get("download_button"))
-    assert any("v3.7.1" in c.value for c in at.caption)
+    assert any("v3.8.0" in c.value for c in at.caption)
 
 
 def test_sync_filters_dispatch_only():
@@ -46,7 +46,7 @@ def test_sync_filters_dispatch_only():
     at = r.set_value("D").run()
     assert not at.exception
     m = {x.label: x.value for x in at.metric}
-    assert m["Lines analysed (VAT · Intrastat)"] != "65 · 100"
+    assert m["Lines analysed (VAT · Intrastat)"] != "71 · 105"
 
 
 def test_sync_simulation_walkthrough():
@@ -112,3 +112,40 @@ def test_sync_source_polish_labels():
     at = _open("pl")
     src = [x for x in at.radio if x.key == "sy_source"][0]
     assert src.label == "Źródło Intrastat" and "Z faktur (standard SAP" in src.options[0]
+
+
+
+def test_sync_diagnosis_kpis_tabs_and_log():
+    at = _open()
+    assert not at.exception
+    m = {x.label: x.value for x in at.metric}
+    assert m["Unexplained without action"] == "0 EUR"
+    assert m["Unexplained – no diagnosis"] == "0 EUR"
+    assert m["Unexplained – diagnosed with action"].endswith("EUR") and m["Unexplained – diagnosed with action"] != "0 EUR"
+    labels = [tb.label for tb in at.tabs]
+    assert labels[:2] == ["🩺 Diagnosis & actions", "📝 Resolution log"]
+    assert any(b.key == "sy_log_dl" for b in at.get("download_button"))
+    assert any(s.key == "sy_dg_pick" for s in at.selectbox)
+
+
+def test_sync_simulation_result_has_diagnosis():
+    at = _open()
+    at = at.button_group[0].set_value("simulation").run()
+    for _ in range(4):
+        at = [b for b in at.button if b.key == "sy_next"][0].click().run()
+        assert not at.exception
+    assert at.subheader[-1].value == "5. Result"
+    m = {x.label: x.value for x in at.metric}
+    assert m["Unexplained – diagnosed with action"] == "9 900 EUR"
+    assert m["Unexplained without action"] == "0 EUR"
+    assert any("Every item in 2026-12 has a diagnosis and a decision" in s.value for s in at.success)
+    assert any(s.key == "sy_sim_pick" for s in at.selectbox)
+
+
+def test_sync_diagnosis_polish():
+    at = _open("pl")
+    assert not at.exception
+    m = {x.label: x.value for x in at.metric}
+    assert m["Niewyjaśnione bez działania"] == "0 EUR"
+    assert "🩺 Diagnoza i działania" in [tb.label for tb in at.tabs]
+

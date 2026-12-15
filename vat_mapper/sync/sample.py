@@ -66,10 +66,10 @@ class _Book:
             out[-1] = (m, c, round(v + diff, 2), kg)
         return out
 
-    def vat_line(self, bukrs, belnr, date, xblnr, vbeln, ebeln, fkart, blart, tax, country, partner, vatid, value, scen, buzei=1):
+    def vat_line(self, bukrs, belnr, date, xblnr, vbeln, ebeln, fkart, blart, tax, country, partner, vatid, value, scen, buzei=1, **extra):
         self.vat.append(dict(BUKRS=bukrs, BELNR=belnr.zfill(10), GJAHR=date[:4], BUZEI=str(buzei).zfill(3), BLART=blart, BUDAT=date,
                              XBLNR=xblnr, VBELN=vbeln, EBELN=ebeln, FKART=fkart, MWSKZ=tax, LAND1=country, STCEG=vatid,
-                             PARTNER=partner, HWBAS=round(value, 2), SCENARIO=scen))
+                             PARTNER=partner, HWBAS=round(value, 2), SCENARIO=scen, **extra))
 
     def int_lines(self, bukrs, delivery, mblnr, bwart, date, items, flow, country, scen, exart="11", billing_ref="", ebeln="", xblnr=""):
         for i, (mat, cn8, value, kg) in enumerate(items, start=1):
@@ -241,15 +241,30 @@ def build(seed: int = 7) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
 # billing / posting period - the same invoices as in the VAT register.
 # ---------------------------------------------------------------------------------------------------------------
 INV_INT_COLS = ["BUKRS", "VBELN_VF", "POSNR_VF", "FKART", "FKDAT", "VBELN_VL", "BWART", "MATNR", "STAWN", "NTGEW", "STAT_VALUE",
-                "FLOW", "LAND1", "EXART", "EBELN", "XBLNR", "SCENARIO"]
+                "FLOW", "LAND1", "EXART", "EBELN", "XBLNR", "WERKS", "NETWR", "INCO1", "FKIMG", "WAERK", "KURRF", "SCENARIO"]
+# v3.8.0: the invoice-based VAT extract also carries plant, currency, exchange rate and (when the report joins VBRP) quantity
+INV_VAT_COLS = VAT_COLS[:-1] + ["WERKS", "WAERS", "KURSF", "MENGE", "SCENARIO"]
+_MAT = {m[0]: m for m in MATERIALS}
 
 
-def _inv_lines(b, bukrs, vbeln, fkart, date, items, flow, country, scen, exart="11", deliveries=(), bwart="", ebeln="", xblnr=""):
+def _qty(mat: str, value: float, kg: float) -> float:
+    m = _MAT.get(mat)
+    if not m:
+        return 0.0
+    return float(max(1, round(kg / m[3]))) if kg > 0 else float(max(1, round(value / m[2])))
+
+
+def _inv_lines(b, bukrs, vbeln, fkart, date, items, flow, country, scen, exart="11", deliveries=(), bwart="", ebeln="", xblnr="",
+               invoice_values=None, qtys=None, inco=None, cur="EUR", rate=1.0, plant="PL10", posnr=None):
+    """Invoice-based Intrastat lines. NETWR = invoice value of the item in EUR (stat. value unless freight / insurance is added)."""
     dels = list(deliveries) or [""]
     for n, (mat, cn8, value, kg) in enumerate(items, start=1):
-        b.int.append(dict(BUKRS=bukrs, VBELN_VF=vbeln, POSNR_VF=str(n * 10).zfill(6), FKART=fkart, FKDAT=date, VBELN_VL=dels[(n - 1) % len(dels)],
-                          BWART=bwart, MATNR=mat, STAWN=cn8, NTGEW=kg, STAT_VALUE=round(value, 2), FLOW=flow, LAND1=country, EXART=exart,
-                          EBELN=ebeln, XBLNR=xblnr, SCENARIO=scen))
+        inv = round(value if invoice_values is None else invoice_values[n - 1], 2)
+        b.int.append(dict(BUKRS=bukrs, VBELN_VF=vbeln, POSNR_VF=str((posnr[n - 1] if posnr else n) * 10).zfill(6), FKART=fkart, FKDAT=date,
+                          VBELN_VL=dels[(n - 1) % len(dels)], BWART=bwart, MATNR=mat, STAWN=cn8, NTGEW=kg, STAT_VALUE=round(value, 2), FLOW=flow,
+                          LAND1=country, EXART=exart, EBELN=ebeln, XBLNR=xblnr, WERKS=plant, NETWR=inv,
+                          INCO1=inco or ("FCA" if flow == "D" else "DAP"), FKIMG=qtys[n - 1] if qtys else _qty(mat, value, kg), WAERK=cur,
+                          KURRF=f"{rate:.5f}", SCENARIO=scen))
 
 
 def build_invoice(seed: int = 7) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -257,7 +272,7 @@ def build_invoice(seed: int = 7) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFra
     rng = b.rng
 
     def sale(cc, d, items, scen, tax="E1", fkart="F2", cust=0, int_country=None, factor=1.0, offset=0.0, drop=0, in_report=True,
-             bukrs="PL01", post_date=None, deliveries=1, blank_cn8=False):
+             bukrs="PL01", post_date=None, deliveries=1, blank_cn8=False, drop_item=0, invoice_values=None, inco=None):
         partner, vatid = CUSTOMERS[cc][cust]
         vbeln, belnr = b.nxt("vf"), b.nxt("rv")
         xblnr = f"FV/{d[:4]}/{d[5:7]}/{b.nxt('inv')[-4:]}"
@@ -272,10 +287,15 @@ def build_invoice(seed: int = 7) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFra
                 its[-1] = (m, c, round(v + offset, 2), k)
             if drop:
                 its = its[:-drop]
+            pos = None
+            if drop_item:  # billing item left out of the report: item numbering keeps the gap (e.g. 10, 30)
+                pos = [n for n in range(1, len(its) + 1) if n != drop_item]
+                its = [x for n, x in enumerate(its, start=1) if n != drop_item]
             if blank_cn8:
                 m, c, v, k = its[0]
                 its[0] = (m, "", v, 0.0)
-            _inv_lines(b, bukrs, vbeln, fkart, d, its, "D", int_country or cc, scen, deliveries=dels)
+            _inv_lines(b, bukrs, vbeln, fkart, d, its, "D", int_country or cc, scen, deliveries=dels, posnr=pos,
+                       invoice_values=invoice_values, inco=inco)
         return vbeln, belnr
 
     def purchase(cc, d, items, scen, in_report=True, bukrs="PL01", po_on_int=True):
@@ -344,19 +364,63 @@ def build_invoice(seed: int = 7) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFra
     for cc, d in (("DE", "2026-10-12"), ("SK", "2026-11-05"), ("DE", "2026-12-09")):
         purchase(cc, d, b.items(1), "Below threshold - CZ01 arrivals not obliged", in_report=False, bukrs="CZ01")
     # differences to investigate
-    sale("SK", "2026-10-22", b.items(2, target=41000.0), "Value mismatch - statistical value incl. freight vs invoice value", factor=44250.0 / 41000.0)
+    its = b.items(2, target=41000.0)
+    sale("SK", "2026-10-22", its, "Value mismatch - statistical value incl. freight vs invoice value", factor=44250.0 / 41000.0,
+         invoice_values=[v for _m, _c, v, _k in its], inco="EXW")
     sale("DE", "2026-11-10", b.items(2), "Country difference - customer VAT ID DE, goods shipped to AT (ship-to master data)", int_country="AT", cust=1)
-    sale("IT", "2026-11-17", b.items(3, target=21000.0), "Missing line - material without commodity code (MARC-STAWN) left out of the report", drop=1)
+    sale("IT", "2026-11-17", b.items(3, target=21000.0), "Missing line - material without commodity code (MARC-STAWN) left out of the report", drop_item=2)
     sale("FR", "2026-12-02", b.items(2), "Master data - CN8 and net mass empty on the Intrastat line", blank_cn8=True)
-    sale("NL", "2026-11-19", b.items(2, target=7700.0), "Missing in Intrastat - billing type not Intrastat-relevant in customizing", in_report=False)
-    _inv_lines(b, "PL01", b.nxt("vf"), "F2", "2026-12-16", b.items(1, target=9900.0), "D", "DE",
+    sale("NL", "2026-11-19", b.items(2, target=7700.0), "Missing in Intrastat - billing type not Intrastat-relevant in customizing", in_report=False, fkart="ZF2")
+    vb_dom = b.nxt("vf")
+    _inv_lines(b, "PL01", vb_dom, "F2", "2026-12-16", b.items(1, target=9900.0), "D", "DE",
                "Missing in VAT - billing document posted with a domestic tax code", deliveries=[b.nxt("vl")])
     sale("IT", "2026-12-31", b.items(1, target=4800.0), "Period difference - billing date 31 Dec, posted to accounting 4 Jan", post_date="2027-01-04")
     its = b.items(1, target=12340.0)
     purchase("NL", "2026-10-29", its, "No document link - manual Intrastat line, suggested match", in_report=False)
     _inv_lines(b, "PL01", "", "", "2026-10-29", its, "A", "NL", "No document link - manual Intrastat line, suggested match")
 
-    vat = pd.DataFrame(b.vat, columns=VAT_COLS)
+    # ---- v3.8.0: scenarios for the automatic diagnosis (appended so the random items above stay unchanged) ----
+    # the 'Missing in VAT' billing document of December is in the full VAT register with the domestic tax code A1
+    p, vid = CUSTOMERS["DE"][0]
+    b.vat_line("PL01", b.nxt("rv"), "2026-12-16", f"FV/2026/12/{b.nxt('inv')[-4:]}", vb_dom, "", "F2", "RV", "A1", "DE", p, vid, 9900.0,
+               "Domestic tax code A1 on an intra-EU invoice (VAT side of the Missing in VAT line)")
+    pmp, mtr, pnl, gbx, vlv = (_MAT[k] for k in ("PMP-1001", "MTR-3300", "PNL-5200", "GBX-8100", "VLV-2040"))
+    # quantity: 10 motors billed, the Intrastat line was edited to 8
+    vb, _ = sale("DE", "2026-10-20", [(mtr[0], mtr[1], 8900.0, 210.0)], "Value difference - quantity: Intrastat line edited to 8 of 10 billed units",
+                 in_report=False)
+    b.vat[-1]["MENGE"] = 10.0
+    _inv_lines(b, "PL01", vb, "F2", "2026-10-20", [(mtr[0], mtr[1], 7120.0, 168.0)], "D", "DE",
+               "Value difference - quantity: Intrastat line edited to 8 of 10 billed units", qtys=[8.0], deliveries=[b.flow[-1]["VBELV"]])
+    # price: 4 % discount condition on the invoice, Intrastat took the gross price
+    vb, _ = sale("FR", "2026-11-13", [(pnl[0], pnl[1], 11232.0, 275.0)], "Value difference - price: discount condition not in the Intrastat value",
+                 in_report=False)
+    b.vat[-1]["MENGE"] = 5.0
+    _inv_lines(b, "PL01", vb, "F2", "2026-11-13", [(pnl[0], pnl[1], 11700.0, 275.0)], "D", "FR",
+               "Value difference - price: discount condition not in the Intrastat value", qtys=[5.0], deliveries=[b.flow[-1]["VBELV"]])
+    # FX: USD invoice, VAT converted at the posting-date rate, Intrastat at the billing-document rate
+    vb, _ = sale("SK", "2026-11-25", [(gbx[0], gbx[1], 55260.0, 1792.0)], "Value difference - FX rate: USD invoice, different rates in VAT and Intrastat",
+                 in_report=False)
+    b.vat[-1].update(WAERS="USD", KURSF="0.92100")
+    _inv_lines(b, "PL01", vb, "F2", "2026-11-25", [(gbx[0], gbx[1], 55590.0, 1792.0)], "D", "SK",
+               "Value difference - FX rate: USD invoice, different rates in VAT and Intrastat", cur="USD", rate=0.9265, deliveries=[b.flow[-1]["VBELV"]])
+    # flow: sales invoice posted with the acquisition tax code V1
+    sale("CZ", "2026-10-27", [(pmp[0], pmp[1], 5800.0, 154.0)], "Flow difference - sales invoice F2 posted with the acquisition tax code V1", tax="V1")
+    # plant not Intrastat-relevant: new warehouse PL30
+    sale("DE", "2026-11-26", [(vlv[0], vlv[1], 6360.0, 126.0)], "Missing in Intrastat - plant PL30 (new warehouse) not flagged Intrastat-relevant",
+         in_report=False, cust=1)
+    b.vat[-1]["WERKS"] = "PL30"
+    # billing document never released to accounting: in the Intrastat report, no accounting document
+    vb, dl = b.nxt("vf"), b.nxt("vl")
+    b.link(dl, "J", vb, "M")
+    _inv_lines(b, "PL01", vb, "F2", "2026-11-27", [(pmp[0], pmp[1], 4350.0, 115.5)], "D", "AT",
+               "Missing in VAT - billing document not released to accounting (posting block)", deliveries=[dl])
+
+    vat = pd.DataFrame(b.vat, columns=INV_VAT_COLS)
+    sales = vat["BLART"] == "RV"
+    vat["WERKS"] = vat["WERKS"].fillna(sales.map({True: "PL10", False: ""}))
+    vat["WAERS"] = vat["WAERS"].fillna("EUR")
+    vat["KURSF"] = vat["KURSF"].fillna("1.00000")
+    vat["MENGE"] = vat["MENGE"].astype(object).where(vat["MENGE"].notna(), "")
     intr = pd.DataFrame(b.int, columns=INV_INT_COLS)
     flow = pd.DataFrame(b.flow, columns=FLOW_COLS)
     return vat, intr, flow

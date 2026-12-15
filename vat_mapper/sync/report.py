@@ -1,4 +1,4 @@
-"""Excel export for the VAT <-> Intrastat sync (v3.7.0): description row above the technical column names."""
+"""Excel export for the VAT <-> Intrastat sync (v3.7.0; diagnosis & resolution log sheets since v3.8.0): description row above the technical column names."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ import pandas as pd
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from vat_mapper.sync import diagnose as dg
 from vat_mapper.sync import engine
+from vat_mapper.sync import resolution as rl
 from vat_mapper.sync.schema import INT_FIELDS, TAX_CODE_TEXT, VAT_FIELDS
 from vat_mapper.sync.texts import CLASS_TEXT, FLOW_TEXT, LINK_TEXT, STATUS_TEXT, cat_action, cat_label, cat_reason
 
@@ -35,6 +37,12 @@ DESC = {
         "has_timing": "Months differ", "source": "Source line (V = VAT row, I = Intrastat line) or match group", "company_code": "Company code",
         "metric": "Metric", "value": "Value", "tax_code": "Tax code", "description": "Description", "line_key": "Intrastat line id",
         "row_id": "VAT row in the file", "level": "Key level",
+        "item_key": "Item key (stable between months - used by the resolution log)", "document": "Document", "diagnosis": "Diagnosis code",
+        "diagnosis_text": "Diagnosis", "confidence": "Confidence", "confidence_text": "Confidence", "decision": "Decision code", "decision_text": "Decision",
+        "proposed_decision": "Proposed decision code", "proposed_text": "Proposed decision", "owner": "Owner code", "owner_text": "Responsible",
+        "evidence": "Evidence (documents and compared fields)", "actions": "Action steps", "deadline": "Deadline hint (general - check the national rules)",
+        "final_class": "Class after the diagnosis", "comment": "Comment", "status_text": "Status", "first_seen": "First seen (month)",
+        "updated": "Last updated", "carried": "Carried forward from a previous log",
     },
     "pl": {
         "status": "Status", "category": "Kod kategorii", "category_text": "Kategoria", "class": "Wyjaśnione / do sprawdzenia / niewyjaśnione",
@@ -52,6 +60,12 @@ DESC = {
         "has_timing": "Różne miesiące", "source": "Linia źródłowa (V = wiersz VAT, I = linia Intrastat) lub grupa", "company_code": "Spółka",
         "metric": "Miara", "value": "Wartość", "tax_code": "Kod VAT", "description": "Opis", "line_key": "Id linii Intrastat",
         "row_id": "Wiersz VAT w pliku", "level": "Poziom klucza",
+        "item_key": "Klucz pozycji (stały między miesiącami - używany przez log)", "document": "Dokument", "diagnosis": "Kod diagnozy",
+        "diagnosis_text": "Diagnoza", "confidence": "Pewność", "confidence_text": "Pewność", "decision": "Kod decyzji", "decision_text": "Decyzja",
+        "proposed_decision": "Kod proponowanej decyzji", "proposed_text": "Proponowana decyzja", "owner": "Kod odpowiedzialnego", "owner_text": "Odpowiedzialny",
+        "evidence": "Dowody (dokumenty i porównane pola)", "actions": "Kroki do wykonania", "deadline": "Wskazówka terminu (ogólna - sprawdź krajowe przepisy)",
+        "final_class": "Klasa po diagnozie", "comment": "Komentarz", "status_text": "Status", "first_seen": "Pierwszy raz (miesiąc)",
+        "updated": "Ostatnia zmiana", "carried": "Przeniesione z poprzedniego logu",
     },
 }
 SHEET_NOTE = {
@@ -88,12 +102,20 @@ def _sheet(writer, frame: pd.DataFrame, name: str, lang: str) -> None:
     ws.freeze_panes = "A3"
     if len(frame.columns):
         ws.auto_filter.ref = f"A2:{get_column_letter(len(frame.columns))}{2 + len(frame)}"
-    if "class" in frame.columns:
-        ci = list(frame.columns).index("class") + 1
+    fills = {"class": CLASS_FILL, "final_class": CLASS_FILL, "decision": dg.DECISION_COLOUR, "proposed_decision": dg.DECISION_COLOUR,
+             "status": rl.STATUS_COLOUR if name == "Resolution log" else {}}
+    for col, palette in fills.items():
+        if col not in frame.columns or not palette:
+            continue
+        ci = list(frame.columns).index(col) + 1
+        text_col = {"decision": "decision_text", "proposed_decision": "proposed_text", "status": "status_text"}.get(col)
+        ti = list(frame.columns).index(text_col) + 1 if text_col in frame.columns else None
         for r in range(3, 3 + len(frame)):
-            colour = CLASS_FILL.get(str(ws.cell(r, ci).value))
+            colour = palette.get(str(ws.cell(r, ci).value))
             if colour:
                 ws.cell(r, ci).fill = PatternFill("solid", fgColor=colour)
+                if ti:
+                    ws.cell(r, ti).fill = PatternFill("solid", fgColor=colour)
 
 
 def localize(frame: pd.DataFrame, lang: str) -> pd.DataFrame:
@@ -114,25 +136,71 @@ def localize(frame: pd.DataFrame, lang: str) -> pd.DataFrame:
     return f
 
 
-def write_sync_report(res: engine.SyncResult, lang: str = "en") -> bytes:
+DIAG_SHEET_COLS = ["month", "company_code", "country", "flow", "document", "category", "category_text", "class", "amount", "diagnosis", "diagnosis_text",
+                   "confidence_text", "decision", "decision_text", "owner_text", "reason", "actions", "deadline", "evidence", "final_class", "item_key"]
+LOG_SHEET_COLS = ["month", "company_code", "country", "flow", "document", "category_text", "class", "amount", "diagnosis_text", "confidence_text",
+                  "proposed_decision", "proposed_text", "decision", "decision_text", "owner_text", "deadline", "comment", "status", "status_text",
+                  "first_seen", "updated", "carried", "item_key"]
+
+
+def diagnosis_sheet(diag: pd.DataFrame, lang: str) -> pd.DataFrame:
+    if diag is None or diag.empty:
+        return pd.DataFrame(columns=DIAG_SHEET_COLS)
+    return dg.localize(diag, lang)[DIAG_SHEET_COLS]
+
+
+def log_sheet(log: pd.DataFrame, lang: str) -> pd.DataFrame:
+    lg = "pl" if lang == "pl" else "en"
+    if log is None or log.empty:
+        return pd.DataFrame(columns=LOG_SHEET_COLS)
+    f = rl.normalise(log)
+    f["category_text"] = f["category"].map(lambda c: cat_label(c, lg))
+    f["diagnosis_text"] = f["diagnosis"].map(lambda c: dg.diag_label(c, lg))
+    f["confidence_text"] = f["confidence"].map(lambda c: dg.CONF_TEXT[lg].get(c, c))
+    f["proposed_text"] = f["proposed_decision"].map(lambda c: dg.decision_label(c, lg))
+    f["decision_text"] = f["decision"].map(lambda c: dg.decision_label(c, lg))
+    f["owner_text"] = f["owner"].map(lambda c: dg.owner_label(c, lg))
+    f["status_text"] = f["status"].map(lambda c: rl.STATUS_TEXT[lg].get(c, c))
+    order = {rl.OPEN: 0, rl.CARRIED: 1, rl.RESOLVED: 2}
+    f = f.assign(_o=f["status"].map(order)).sort_values(["_o", "month"]).drop(columns="_o")
+    return f[LOG_SHEET_COLS]
+
+
+def write_sync_report(res: engine.SyncResult, lang: str = "en", log: pd.DataFrame | None = None) -> bytes:
+    """log = the resolution log edited in the app (optional); without it the log is the diagnosis proposals, all open."""
     lg = "pl" if lang == "pl" else "en"
     k = engine.kpis(res)
+    diag = dg.diagnose(res)
+    ds = dg.summary(diag)
+    log = rl.build(diag, lang=lg) if log is None else log
+    lk = rl.kpis(log)
+    k = dict(k, unexplained_diagnosed=ds["unexplained_diagnosed"], unexplained_no_diagnosis=ds["unexplained_no_diagnosis"],
+             check_diagnosed=ds["check_diagnosed"], diagnosed_correct=ds["correct_abs"], log_resolved=lk["resolved_abs"], log_open=lk["open_abs"],
+             without_action=lk["without_action"])
     labels = {"en": {"vat_docs": "VAT documents analysed", "vat_lines": "VAT lines analysed", "int_lines": "Intrastat lines analysed",
                      "matched_pct": "Intra-EU goods VAT lines linked to Intrastat (%)", "matched_value_pct": "Linked value (%)",
                      "int_linked_pct": "Intrastat lines linked to VAT (%)", "vat_value": "VAT register value (EUR)", "int_value": "Intrastat value (EUR)",
                      "difference": "Difference Intrastat - VAT (EUR)", "explained": "Explained difference (EUR, net)",
                      "to_check_abs": "Difference to check (EUR, absolute)", "unexplained_abs": "Unexplained difference (EUR, absolute)",
-                     "unexplained": "Unexplained difference (EUR, net)", "master_data": "Master-data issues (CN8 / net mass), groups or lines"},
+                     "unexplained": "Unexplained difference (EUR, net)", "master_data": "Master-data issues (CN8 / net mass), groups or lines",
+                     "unexplained_diagnosed": "Unexplained - diagnosed with action (EUR, absolute)", "unexplained_no_diagnosis": "Unexplained - no diagnosis (EUR, absolute)",
+                     "check_diagnosed": "To check - diagnosed (EUR, absolute)", "diagnosed_correct": "Diagnosed as correct - no correction (EUR, absolute)",
+                     "log_resolved": "Resolution log - resolved (EUR, absolute)", "log_open": "Resolution log - open (EUR, absolute)",
+                     "without_action": "Unexplained without action (EUR, goal 0)"},
               "pl": {"vat_docs": "Przeanalizowane dokumenty VAT", "vat_lines": "Przeanalizowane linie VAT", "int_lines": "Przeanalizowane linie Intrastat",
                      "matched_pct": "Linie towarowe WDT/WNT powiązane z Intrastat (%)", "matched_value_pct": "Powiązana wartość (%)",
                      "int_linked_pct": "Linie Intrastat powiązane z VAT (%)", "vat_value": "Wartość w rejestrze VAT (EUR)", "int_value": "Wartość w Intrastat (EUR)",
                      "difference": "Różnica Intrastat - VAT (EUR)", "explained": "Różnica wyjaśniona (EUR, netto)",
                      "to_check_abs": "Różnica do sprawdzenia (EUR, bezwzględnie)", "unexplained_abs": "Różnica niewyjaśniona (EUR, bezwzględnie)",
-                     "unexplained": "Różnica niewyjaśniona (EUR, netto)", "master_data": "Błędy danych podstawowych (CN8 / masa netto), grupy lub linie"}}[lg]
+                     "unexplained": "Różnica niewyjaśniona (EUR, netto)", "master_data": "Błędy danych podstawowych (CN8 / masa netto), grupy lub linie",
+                     "unexplained_diagnosed": "Niewyjaśnione - z diagnozą i działaniem (EUR, bezwzględnie)", "unexplained_no_diagnosis": "Niewyjaśnione - bez diagnozy (EUR, bezwzględnie)",
+                     "check_diagnosed": "Do sprawdzenia - z diagnozą (EUR, bezwzględnie)", "diagnosed_correct": "Zdiagnozowane jako poprawne - bez korekty (EUR, bezwzględnie)",
+                     "log_resolved": "Log wyjaśnień - rozwiązane (EUR, bezwzględnie)", "log_open": "Log wyjaśnień - otwarte (EUR, bezwzględnie)",
+                     "without_action": "Niewyjaśnione bez działania (EUR, cel 0)"}}[lg]
     kp = pd.DataFrame([(labels.get(key, key), val) for key, val in k.items()], columns=["metric", "value"])
     period = f"{res.period[0]} - {res.period[1]}"
     about = pd.DataFrame({"description": [
-        {"en": "VAT register <-> Intrastat sync (ai-vat-mapper v3.7.1)", "pl": "Synchronizacja rejestr VAT <-> Intrastat (ai-vat-mapper v3.7.1)"}[lg],
+        {"en": "VAT register <-> Intrastat sync (ai-vat-mapper v3.8.0)", "pl": "Synchronizacja rejestr VAT <-> Intrastat (ai-vat-mapper v3.8.0)"}[lg],
         {"en": f"Analysis period: {period}", "pl": f"Okres analizy: {period}"}[lg],
         ({"en": "Intrastat source: invoice-based (SAP standard - invoiced billing documents VBRK / VBRP, MIRO for arrivals). VAT and Intrastat cover the same invoices in the same month; the difference per country x month x flow is split into explained causes, items to check and unexplained items.",
           "pl": "Źródło Intrastat: z faktur (standard SAP - zafakturowane dokumenty VBRK / VBRP, MIRO dla przywozów). VAT i Intrastat obejmują te same faktury w tym samym miesiącu; różnica w podziale kraj x miesiąc x kierunek jest rozbita na przyczyny wyjaśnione, pozycje do sprawdzenia i niewyjaśnione."}
@@ -158,7 +226,8 @@ def write_sync_report(res: engine.SyncResult, lang: str = "en") -> bytes:
                       columns=["tax_code", "kind", "description"])
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as w:
-        for frame, name in ((about, "About"), (kp, "KPIs"), (summ, "Country_month_flow"), (cs, "Causes"), (wf, "Bridge_VAT_to_Intrastat"),
+        for frame, name in ((about, "About"), (kp, "KPIs"), (summ, "Country_month_flow"), (cs, "Causes"), (diagnosis_sheet(diag, lg), "Diagnosis & actions"),
+                            (log_sheet(log, lg), "Resolution log"), (wf, "Bridge_VAT_to_Intrastat"),
                             (ov, "Only_in_VAT"), (oi, "Only_in_Intrastat"), (tm, "Timing_differences"), (groups, "Match_groups"),
                             (vat, "VAT_register"), (intr, "Intrastat_report"), (br, "Bridge_rows"), (tc, "Tax_code_map")):
             _sheet(w, frame, name, lg)

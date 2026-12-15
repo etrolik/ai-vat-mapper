@@ -278,6 +278,26 @@ Otwórz w przeglądarce aktualną oficjalną instrukcję deklaracji VAT Komisarz
 - **Odporność**: separator , ; tab |, kodowania UTF-8 / Windows-1250, wiele arkuszy Excela, przecinek dziesiętny, różne formaty dat, limit 50 MB, czytelne komunikaty zamiast błędów. Pliki nie są zapisywane – przetwarzanie tylko w pamięci sesji.
 - Przykłady dla każdego systemu w `data/` (`sample_invoices_sap_s4.csv`, `sample_tax_engine_results_oracle_fusion.csv` itd.), także plik „w stylu Dynamics” z nietypowymi nagłówkami. Testów: 504.
 
+## 3F. Wersja 3.7–3.8: synchronizacja VAT ↔ Intrastat i automatyczna diagnoza różnic
+
+W standardzie SAP raport Intrastat powstaje z **zafakturowanych dokumentów** (VBRK / VBRP, przywozy z MIRO), więc w danym miesiącu VAT i Intrastat obejmują te same faktury. Strona *VAT ↔ Intrastat* (dashboard → **Open VAT ↔ Intrastat**) łączy rejestr VAT (WDT / WNT) z raportem Intrastat (faktura ↔ dokument VAT, XBLNR, zamówienie, VBFA) i rozbija różnicę kraj × miesiąc × kierunek na **wyjaśnione**, **do sprawdzenia** i **niewyjaśnione**.
+
+**Nowość w v3.8: żadna różnica nie zostaje "goła".** Moduł vat_mapper/sync/diagnose.py dla każdej pozycji do sprawdzenia lub niewyjaśnionej szuka przyczyny w danych:
+
+* **Brak w VAT** – numer faktury z linii Intrastat jest szukany w **pełnym rejestrze VAT** (także kody krajowe, inne okresy i spółki). Przykład z grudnia: *faktura FV/2026/12/165 zaksięgowana z kodem A1 (krajowy) – powinna mieć kod WDT E1* → **Korekta VAT** (kod, JPK_V7 za 2026-12, VAT-UE). Gdy faktury nie ma wcale: nieprzekazana do księgowości (VFX3) albo brak faktury zakupu (MIRO).
+* **Brak w Intrastat** – zakład (WERKS) albo rodzaj faktury (FKART), których w ogóle nie ma w raporcie, spółka bez raportu (próg?), dostawa z VBFA niewykazana.
+* **Różnica wartości** – rozbicie na wartość statystyczną (fracht / ubezpieczenie, Incoterms – jeśli wyjaśnia całość, pozycja jest **poprawna**), kurs (KURSF vs KURRF), ilość × cena (MENGE vs FKIMG) i brakującą pozycję faktury (luka w POSNR).
+* **Różnica kierunku** – kod VAT niezgodny z rodzajem dokumentu (faktura sprzedaży F2 z kodem WNT), zwrot bez kodu 21, zły kierunek w Intrastat.
+* Do tego: różnica kraju (NIP UE vs adres dostawy), okresu (data faktury vs data księgowania), naprawa (brak rodzaju transakcji), dane podstawowe (CN8 / masa netto), przemieszczenie bez dokumentu VAT, kod spoza mapy.
+
+Każda pozycja dostaje: diagnozę, uzasadnienie (EN / PL), dowody (numery dokumentów i porównane pola), **decyzję** (*Poprawne – bez korekty*, *Korekta VAT*, *Korekta Intrastat*, *Poprawa danych podstawowych*, *Wymaga ręcznej analizy*), kroki, odpowiedzialnego (dział podatkowy, logistyka, dane podstawowe, księgowość AP / AR), **wskazówkę terminu** (ogólną – zawsze "sprawdź krajowe przepisy") i poziom pewności. *Wymaga ręcznej analizy* pojawia się tylko, gdy żadna reguła nie pasuje – wtedy z listą kontrolną.
+
+**Log wyjaśnień** (zakładka *📝 Log wyjaśnień*): propozycje są wypełnione, akceptujesz albo zmieniasz decyzję, dopisujesz komentarz i status *Otwarte / Rozwiązane / Przeniesione*. Log pobierasz jako CSV na koniec miesiąca i wgrywasz w kolejnym – nierozwiązane pozycje wracają jako przeniesione. Cel: **Niewyjaśnione bez działania: 0 EUR**.
+
+Grudzień w danych przykładowych: VAT 1 186 622 → Intrastat 1 179 447 EUR, do sprawdzenia 11 600, niewyjaśnione 9 900 – po diagnozie **wszystko ma decyzję**: 9 900 korekta VAT (kod A1 zamiast E1), 4 800 korekta VAT (okres), 6 800 korekta Intrastat (naprawa bez rodzaju transakcji), poprawa CN8 dla jednej linii. Excel ma arkusze *Diagnosis & actions* i *Resolution log*.
+
+**Jak to powiedzieć na rozmowie:** "Uzgodnienie VAT ↔ Intrastat nie kończy się na liście różnic: każda różnica dostaje przyczynę z danych (np. faktura z krajowym kodem VAT, zakład nieustawiony dla Intrastat, fracht w wartości statystycznej), decyzję, odpowiedzialnego i ślad w logu, który przechodzi na kolejny miesiąc – tak jak robiliśmy to w zespole Tax Technology przed zamknięciem miesiąca."
+
 ## 4. Kluczowe pojęcia AI (warto umieć je powiedzieć swoimi słowami)
 
 **Prompt.** To instrukcja dla modelu: kim ma być, czego nie wolno mu robić i w jakim formacie ma odpowiedzieć. W tym projekcie prompt mówi wprost: używaj tylko kodów z katalogu, obniż pewność gdy nie wiesz, nie zmyślaj przepisów.

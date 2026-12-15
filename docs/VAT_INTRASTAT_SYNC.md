@@ -1,4 +1,4 @@
-# VAT register ↔ Intrastat sync (v3.7.1)
+# VAT register ↔ Intrastat sync (v3.8.0)
 
 > Portfolio demo – not legal or tax advice. Example data only.
 
@@ -78,7 +78,7 @@ CZ, NL, IT, SK, AT, analysis period **October – December 2026**. Each row is l
 by the engine).
 
 **Invoice-based (default)** – `sample_vat_register.csv`, `sample_intrastat_report.csv`, `sample_doc_flow.csv`:
-66 VAT lines (64 documents), 100 Intrastat lines, 42 document-flow links. Every dispatch line carries its billing
+72 VAT lines (71 documents), 105 Intrastat lines, 48 document-flow links. Every dispatch line carries its billing
 document (VBELN_VF, POSNR_VF, FKART, FKDAT = billing date); arrivals carry the purchase order and / or XBLNR of the
 MIRO invoice.
 
@@ -94,12 +94,18 @@ MIRO invoice.
 | Pro-forma F8 – transfer to call-off stock (631) and the later call-off invoice (E2) | Call-off stock |
 | Pro-forma F8 – own-goods transfer to SK + internal VAT document (BLART SA, XBLNR = pro-forma) | Matched |
 | CZ01 acquisitions (V1) | Below threshold |
-| Statistical value incl. freight 44,250 vs invoice 41,000 | Value difference (unexplained) |
+| Statistical value incl. freight 44,250 vs invoice 41,000 (NETWR 41,000, Incoterms EXW) | Value difference → diagnosed *statistical value*, correct |
 | Customer VAT ID DE, goods shipped to AT | Country difference (to check) |
-| One of three invoice items left out of the report (material without CN8) | Value difference (unexplained) |
+| Item 000020 of three left out of the report (material without CN8) | Value difference → *billing item missing*, master-data fix |
 | CN8 empty and net mass 0 on a line of a matching invoice | Master data (to check) |
-| Billing type not Intrastat-relevant in customizing | Missing in Intrastat (unexplained) |
-| Billing document posted with a domestic tax code | Missing in VAT (unexplained, hint) |
+| Billing type ZF2 not Intrastat-relevant in customizing | Missing in Intrastat → *billing type*, Intrastat correction |
+| Billing document posted with the domestic tax code A1 (the VAT line is in the register, excluded) | Missing in VAT → *domestic code*, VAT correction |
+| Quantity: 10 billed, Intrastat line edited to 8 (Oct) | Value difference → *quantity*, Intrastat correction |
+| Price: 4 % discount condition not in the Intrastat value (Nov) | Value difference → *price*, Intrastat correction |
+| USD invoice, VAT rate 0.9210 vs Intrastat rate 0.9265 (Nov) | Value difference → *FX rate*, Intrastat correction |
+| Sales invoice F2 posted with the acquisition code V1 (Oct) | Flow difference → *tax code*, VAT correction |
+| Plant PL30 (new warehouse) not Intrastat-relevant (Nov) | Missing in Intrastat → *plant*, master-data fix |
+| Billing document in the report, never released to accounting (Nov) | Missing in VAT → *not posted*, VAT correction |
 | Billing date 31 Dec, posted to accounting 4 Jan | Period difference (to check) |
 | Manual Intrastat line without document reference | Missing on both sides, suggested match |
 
@@ -110,7 +116,7 @@ invoice relations.
 
 ## Worked example – December 2026, invoice-based sample (default)
 
-KPIs (December): 23 VAT documents (24 lines), 34 Intrastat lines, 85.0 % of the intra-EU goods lines linked (98.9 % of
+KPIs (December): 24 VAT documents (25 lines, incl. the domestic A1 line), 34 Intrastat lines, 85.0 % of the intra-EU goods lines linked (98.9 % of
 the value), 94.1 % of the Intrastat lines linked to VAT.
 
 | Step | EUR | Class |
@@ -130,18 +136,63 @@ Of the −7,175 EUR gap, 28,675 EUR (net) is explained; 11,600 EUR is to check (
 **9,900 EUR is unexplained** (one Intrastat line without an intra-EU invoice). There are no timing differences: both
 sides come from the same invoices.
 
-Whole quarter (Oct–Dec): 64 documents, 65 VAT lines, 100 Intrastat lines, 86.0 % linked (99.2 % of the value);
-explained −54,315 EUR net, to check 73,520 EUR absolute (country difference: 30,960 EUR reported for AT instead of DE, i.e. 61,920 EUR
-absolute; repair; period difference), unexplained 58,193 EUR absolute (value differences 15,913, missing in Intrastat 20,040, missing in
-VAT 22,240); 1 invoice with a master-data issue.
+**Diagnosis of December (v3.8.0)** – every item has a decision, unexplained without action: 0 EUR:
 
-Drill-down for the value difference (October): *Invoice FV/2026/10/158 (BELNR 0090000145, VBELN 90010148, 41,000 EUR)
-→ billing document on the Intrastat lines → two lines, statistical value 44,250 EUR* – 3,250 EUR unexplained, action:
-compare price, quantity and delivery terms (statistical value incl. freight?).
+| Item | EUR | Diagnosis | Decision | Owner | Confidence |
+|---|---:|---|---|---|---|
+| Intrastat line of billing document 90010153 | 9,900 | invoice FV/2026/12/165 is in the VAT register with tax code A1 (domestic) – should be E1 | VAT correction (tax code, JPK_V7 of 2026-12, EC Sales List) | Tax | high |
+| Pro-forma F8 90010143, movement type Y41 | 6,800 | repair without nature-of-transaction code; repair service invoiced separately (950 EUR) | Intrastat correction (check the national repair rule) | Logistics | medium |
+| FV/2026/12/163 | 4,800 | billed 31 Dec, posted 4 Jan – VAT probably belongs to December | VAT correction (hint: check the tax point) | Tax | medium |
+| FV/2026/12/161 – one Intrastat line with CN8 / net mass empty | 0 | material FLT-6600 without CN8 / net mass | Master-data fix | Master data | high |
+
+So 9,900 of 9,900 EUR unexplained and 11,600 of 11,600 EUR to check are diagnosed: 14,700 EUR VAT correction,
+6,800 EUR Intrastat correction, one master-data fix.
+
+Whole quarter (Oct–Dec): 70 documents, 71 VAT lines, 105 Intrastat lines, 85.5 % linked (99.1 % of the value);
+explained −54,315 EUR net, to check 73,520 EUR absolute (country difference 61,920 absolute – diagnosed as correct,
+VAT ID DE / ship-to AT; repair; period difference), unexplained 73,654 EUR absolute (value differences 9,064, flow
+difference 11,600, missing in Intrastat 26,400, missing in VAT 26,590) – **all 16 items diagnosed**: 89,850 EUR correct
+(statistical value, pair without key, ship-to country), 30,650 VAT correction, 17,078 Intrastat correction, 9,596
+master-data fix.
+
+Drill-down for the value difference (October): *Invoice FV/2026/10/158 (41,000 EUR) → billing document on the
+Intrastat lines → two lines, statistical value 44,250 EUR, invoice value (NETWR) 41,000, Incoterms EXW* – diagnosis:
+3,250 EUR freight / insurance up to the border, *Correct – no correction needed* (high), counted as explained after the
+diagnosis.
 
 **Goods-movement mode, same month** (sample `_goods`): VAT 1,455,177 → Intrastat 1,348,119 EUR; 123,758 EUR (net)
 explained, mostly timing (−124,468 EUR net, e.g. invoice posted 30 Dec with goods issue 4 Jan) and goods issued but
 not invoiced yet (+30,960); 6,800 to check, 9,900 unexplained.
+
+## Automatic diagnosis and resolution log (v3.8.0)
+
+vat_mapper/sync/diagnose.py runs after the reconciliation. One item = one bridge source (match group, unlinked VAT
+line or unlinked Intrastat line) that is *to check* or *unexplained*; master-data groups with zero difference are
+included. Each item gets diagnosis, reason (EN / PL), evidence, decision, steps, owner, deadline hint and confidence.
+The engine categories are not changed (the bridge stays exact); *Correct* items count as explained in the diagnosed
+view (final_class) and in the diagnosed bridge.
+
+| Category | Rule (data used) | Decision |
+|---|---|---|
+| Missing in VAT | billing document / XBLNR / delivery / PO looked up in the full VAT register: domestic or excluded code (MV_DOMESTIC_CODE), service code, unmapped code, other company code | VAT correction / master-data fix (tax-code map) |
+| | not in the register, billing document in VBFA → not released to accounting (MV_NOT_POSTED); arrival with PO → vendor invoice not posted | VAT correction (AP / AR) |
+| | suggested pair (same country, flow, value ±1 %) – same month: key missing; other month: period mismatch | Correct / VAT or Intrastat correction |
+| Missing in Intrastat | plant never in the report (WERKS); billing type never in the report (FKART); company × flow without report; delivery in VBFA not reported; suggested pair | Master-data fix / Intrastat correction |
+| Value difference | statistical value − invoice value (NETWR, INCO1) explains all → *Correct*; FX (KURSF vs KURRF); quantity × price (MENGE vs FKIMG); gap in POSNR / Intrastat lines cover less than the invoice; otherwise components + largest driver | Correct / Intrastat correction / master-data fix |
+| Flow difference | tax code vs document type (RV / FKART F2 with an acquisition code, RE with a supply code); credit / return; Intrastat flow vs document type | VAT correction / Intrastat correction |
+| Country difference | VAT ID country = VAT country, Intrastat = ship-to | Correct (verify CMR) / master-data fix |
+| Period difference | billing date vs posting date | VAT correction (hint: tax point) |
+| Repair | nature of transaction empty; related service invoice as evidence | Intrastat correction / Correct |
+| Master data | CN8 / net mass missing | Master-data fix |
+| Own transfer / unmapped code | no internal VAT document / code not in the map | VAT correction / master-data fix |
+| anything else | – | Needs manual investigation + checklist |
+
+**Resolution log** (vat_mapper/sync/resolution.py): build(diag, previous) prefills the proposals; to_csv /
+from_csv (comma or semicolon) keep the log between months; items of the previous log that are not *Resolved* and not
+in the new data reappear as *Carried forward*, items still in the data keep their decision and comment. kpis() gives
+resolved / open / carried amounts and **unexplained without action** (no diagnosis and no decision taken) – the goal is
+0 EUR. Deadline hints are general (e.g. "correct the VAT return / JPK_V7 of the period the transaction belongs to",
+"submit a correcting Intrastat declaration for the reference month") and always say to check the national rules.
 
 ## Dashboard and simulation
 
@@ -156,14 +207,20 @@ not invoiced yet (+30,960); 6,800 to check, 9,900 unexplained.
 * **Simulation (step by step)** for one month: 1. SAP extracts (raw columns; in invoice mode the Intrastat report is
   extracted from invoiced billing documents), 2. document matching (Sankey VAT lines
   → key → result, cascade counts, example document flow), 3. differences by country, 4. explanation (waterfall and
-  causes with the reason), 5. result (what is left for the tax team, with the next action).
-* **Excel export**: About, KPIs, Country_month_flow, Causes, Bridge_VAT_to_Intrastat, Only_in_VAT, Only_in_Intrastat,
+  causes with the reason), 5. result with the diagnosis (bridge with the diagnosed reasons, amount by decision,
+  action table, details per item; "every item has a decision").
+* **Diagnosis & actions** and **Resolution log** tabs (first two tabs of the dashboard) and a KPI row: unexplained
+  diagnosed with action / no diagnosis, diagnosed as correct, unexplained without action.
+* **Excel export**: About, KPIs, Country_month_flow, Causes, Diagnosis & actions, Resolution log, Bridge_VAT_to_Intrastat, Only_in_VAT, Only_in_Intrastat,
   Timing_differences, Match_groups, VAT_register, Intrastat_report, Bridge_rows, Tax_code_map – each with a description
   row above the column names, in the selected language.
 
 ## Limits and notes
 
-* One reporting currency (EUR in the sample); no FX conversion in this module.
+* One reporting currency (EUR in the sample); no FX conversion in this module – the FX diagnosis only compares the
+  optional exchange-rate fields (KURSF / KURRF) and says which rate to check.
+* The diagnosis states causes and proposes decisions from the data; legal treatment (tax point, statistical value,
+  repair, correction deadlines) must be checked against the national rules – the deadline column is a hint only.
 * Value rules (statistical value, invoice value, value corrections) and the treatment of repair and returns differ by
   Member State; the categories say *explained* / *to check*, not *correct*.
 * Billing-type and movement-type conventions (F8 pro-forma, G2 / L2 value-only memos, RE returns; 641 / 643 own

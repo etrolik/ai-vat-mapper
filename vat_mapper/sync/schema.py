@@ -49,6 +49,13 @@ VAT_FIELDS: dict[str, tuple[str, str, list[str], bool]] = {
     "partner": ("Customer / vendor number (SAP KUNNR / LIFNR)", "Numer klienta / dostawcy (SAP KUNNR / LIFNR)", ["PARTNER", "KUNNR", "LIFNR", "customer", "vendor", "kontrahent"], False),
     "net_value": ("Taxable base in EUR / reporting currency (SAP BSET-HWBAS)", "Podstawa opodatkowania w EUR / walucie raportowania (SAP BSET-HWBAS)",
                   ["HWBAS", "net value", "net amount", "taxable amount", "base", "TAXABLE_AMT", "wartosc netto", "podstawa"], True),
+    "plant": ("Plant (SAP BSEG-WERKS / VBRP-WERKS) - optional, used by the diagnosis", "Zakład (SAP BSEG-WERKS / VBRP-WERKS) - opcjonalnie, dla diagnozy",
+              ["WERKS", "plant", "site", "ORGANIZATION_ID", "zaklad"], False),
+    "currency": ("Document currency (SAP BKPF-WAERS) - optional", "Waluta dokumentu (SAP BKPF-WAERS) - opcjonalnie", ["WAERS", "currency", "doc currency", "CURRENCY_CODE", "waluta"], False),
+    "fx_rate": ("Exchange rate used for VAT (SAP BKPF-KURSF) - optional", "Kurs waluty użyty dla VAT (SAP BKPF-KURSF) - opcjonalnie",
+                ["KURSF", "exchange rate", "fx rate", "EXCHANGE_RATE", "kurs"], False),
+    "quantity": ("Billed quantity (SAP VBRP-FKIMG / BSEG-MENGE, when the extract has it) - optional", "Ilość zafakturowana (SAP VBRP-FKIMG / BSEG-MENGE, jeśli jest w wyciągu) - opcjonalnie",
+                 ["MENGE", "FKIMG", "quantity", "qty", "QUANTITY_INVOICED", "ilosc"], False),
 }
 
 INT_FIELDS: dict[str, tuple[str, str, list[str], bool]] = {
@@ -82,6 +89,17 @@ INT_FIELDS: dict[str, tuple[str, str, list[str], bool]] = {
     "purchase_order": ("Purchase order (SAP MSEG-EBELN)", "Zamówienie zakupu (SAP MSEG-EBELN)", ["EBELN", "purchase order", "PO", "PO_NUMBER", "zamowienie"], False),
     "reference": ("External reference (SAP LIKP-XABLN / MKPF-XBLNR: delivery note or supplier invoice)", "Referencja zewnętrzna (SAP LIKP-XABLN / MKPF-XBLNR: WZ dostawcy lub numer faktury)",
                   ["XBLNR", "XABLN", "reference", "delivery note", "referencja"], False),
+    "plant": ("Plant (SAP VBRP-WERKS / LIPS-WERKS) - optional, used by the diagnosis", "Zakład (SAP VBRP-WERKS / LIPS-WERKS) - opcjonalnie, dla diagnozy",
+              ["WERKS", "plant", "site", "ORGANIZATION_ID", "zaklad"], False),
+    "invoice_value": ("Invoice value of the item in EUR before statistical-value adjustments (SAP VBRP-NETWR converted) - optional", "Wartość fakturowa pozycji w EUR przed korektą do wartości statystycznej (SAP VBRP-NETWR po przeliczeniu) - opcjonalnie",
+                      ["NETWR", "invoice net value", "net invoice value", "NETWR_VF", "wartosc fakturowa"], False),
+    "incoterms": ("Delivery terms / Incoterms (SAP VBKD-INCO1) - optional", "Warunki dostawy / Incoterms (SAP VBKD-INCO1) - opcjonalnie",
+                  ["INCO1", "incoterms", "delivery terms", "FOB_POINT", "warunki dostawy"], False),
+    "quantity": ("Quantity on the Intrastat line (SAP VBRP-FKIMG / LIPS-LFIMG) - optional", "Ilość na linii Intrastat (SAP VBRP-FKIMG / LIPS-LFIMG) - opcjonalnie",
+                 ["FKIMG", "LFIMG", "quantity", "qty", "MENGE", "ilosc"], False),
+    "currency": ("Billing document currency (SAP VBRK-WAERK) - optional", "Waluta faktury (SAP VBRK-WAERK) - opcjonalnie", ["WAERK", "currency", "doc currency", "waluta"], False),
+    "fx_rate": ("Exchange rate used for Intrastat (SAP VBRK-KURRF) - optional", "Kurs waluty użyty dla Intrastat (SAP VBRK-KURRF) - opcjonalnie",
+                ["KURRF", "exchange rate", "fx rate", "kurs"], False),
 }
 
 FLOW_FIELDS: dict[str, tuple[str, str, list[str], bool]] = {
@@ -93,6 +111,7 @@ FLOW_FIELDS: dict[str, tuple[str, str, list[str], bool]] = {
                         ["VBTYP_N", "subsequent type", "to type"], False),
 }
 
+NUM_FIELDS = ("net_value", "stat_value", "net_kg", "quantity", "invoice_value", "fx_rate")
 SCHEMAS = {"vat": VAT_FIELDS, "intrastat": INT_FIELDS, "docflow": FLOW_FIELDS}
 KINDS = ["goods_supply", "goods_acquisition", "call_off_supply", "service_supply", "service_acquisition", "triangulation", "exclude"]
 # Sample-company tax codes (customising differs per company - editable in the app).
@@ -103,6 +122,7 @@ DEFAULT_TAX_CODES = {
     "T1": "triangulation",       # simplified triangulation, intermediary (art. 141)
     "V1": "goods_acquisition",   # intra-EU acquisition of goods (WNT)
     "V2": "service_acquisition", # services received, reverse charge (import of services)
+    "A1": "exclude",             # domestic supply 23 % - out of the intra-EU scope, kept in the register for the diagnosis
 }
 TAX_CODE_TEXT = {
     "E1": ("Intra-EU supply of goods 0 % (WDT)", "Wewnątrzwspólnotowa dostawa towarów 0 % (WDT)"),
@@ -111,6 +131,7 @@ TAX_CODE_TEXT = {
     "T1": ("Triangulation - intermediary", "Transakcja trójstronna - pośrednik"),
     "V1": ("Intra-EU acquisition of goods (WNT)", "Wewnątrzwspólnotowe nabycie towarów (WNT)"),
     "V2": ("Services received from EU (reverse charge)", "Import usług z UE (odwrotne obciążenie)"),
+    "A1": ("Domestic supply 23 % – out of the intra-EU scope", "Dostawa krajowa 23 % – poza zakresem wewnątrzwspólnotowym"),
 }
 KIND_FLOW = {"goods_supply": "D", "call_off_supply": "D", "service_supply": "D", "triangulation": "D",
              "goods_acquisition": "A", "service_acquisition": "A"}
@@ -199,7 +220,7 @@ def apply(raw: pd.DataFrame, mapping: dict[str, str], kind: str) -> pd.DataFrame
         out[f] = raw[col] if col and col in raw.columns else ""
     out = out.reset_index(drop=True)
     for f in fields:
-        if f in ("net_value", "stat_value", "net_kg"):
+        if f in NUM_FIELDS:
             out[f] = to_num(out[f]) if mapping.get(f) else 0.0
         elif f in ("posting_date", "movement_date"):
             out[f] = to_date(out[f])

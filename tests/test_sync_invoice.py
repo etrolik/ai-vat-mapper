@@ -92,6 +92,10 @@ EXPECTED = {
     "Missing in VAT": {"MISSING_IN_VAT"},
     "Period difference": {"PERIOD_DIFF"},
     "No document link": {"MISSING_IN_VAT", "MISSING_IN_INTRASTAT"},
+    # v3.8.0 diagnosis scenarios
+    "Domestic tax code": {"EXCLUDED"},
+    "Value difference": {"VALUE_DIFF"},
+    "Flow difference": {"FLOW_DIFF"},
 }
 
 
@@ -155,4 +159,4 @@ def test_excel_report_mentions_source(res, lang):
     wb = load_workbook(io.BytesIO(report.write_sync_report(res, lang)))
     about = " ".join(str(c.value) for c in wb["About"]["A"] if c.value)
     assert ("invoice-based" in about) if lang == "en" else ("z faktur" in about)
-    assert "v3.7.1" in about
+    assert "v3.8.0" in about

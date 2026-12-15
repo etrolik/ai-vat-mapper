@@ -352,7 +352,7 @@ def test_scales_to_large_files():
 @pytest.mark.parametrize("lang", ["en", "pl"])
 def test_excel_report(res, lang):
     wb = load_workbook(io.BytesIO(report.write_sync_report(res, lang)))
-    assert wb.sheetnames == ["About", "KPIs", "Country_month_flow", "Causes", "Bridge_VAT_to_Intrastat", "Only_in_VAT", "Only_in_Intrastat",
+    assert wb.sheetnames == ["About", "KPIs", "Country_month_flow", "Causes", "Diagnosis & actions", "Resolution log", "Bridge_VAT_to_Intrastat", "Only_in_VAT", "Only_in_Intrastat",
                              "Timing_differences", "Match_groups", "VAT_register", "Intrastat_report", "Bridge_rows", "Tax_code_map"]
     ws = wb["Causes"]
     assert ws.cell(2, 1).value == "category" and ws.cell(1, 1).value == ("Kod kategorii" if lang == "pl" else "Category code")
