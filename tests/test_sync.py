@@ -1,4 +1,4 @@
-"""VAT register <-> Intrastat sync (v3.7.0): schema, matching cascade, categories, bridge, views, report, templates."""
+"""VAT register <-> Intrastat sync, goods-movement based Intrastat source (v3.7.0 behaviour): schema, matching cascade, categories, bridge, views, report, templates."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from vat_mapper.sync.texts import BRIDGE_ORDER, CATS, CLASS_TEXT, LINK_TEXT, STA
 
 
 def _frames(vat=None, intr=None, flow=None):
-    v, i, f = sample.load()
+    v, i, f = sample.load("goods")
     v, i, f = (vat if vat is not None else v), (intr if intr is not None else i), (flow if flow is not None else f)
     V = schema.apply(v, schema.propose(list(v.columns), "vat"), "vat")
     I = schema.apply(i, schema.propose(list(i.columns), "intrastat"), "intrastat")
@@ -23,7 +23,7 @@ def _frames(vat=None, intr=None, flow=None):
 
 def _run(**kw):
     V, I, F = _frames()
-    args = dict(period=sample.PERIOD, exempt={("CZ01", "A")})
+    args = dict(period=sample.PERIOD, exempt={("CZ01", "A")}, source="goods")
     args.update(kw)
     if "no_flow" in args:
         args.pop("no_flow")
@@ -38,7 +38,7 @@ def res():
 
 @pytest.fixture(scope="module")
 def raw():
-    return sample.load()
+    return sample.load("goods")
 
 
 def _cats_by_scenario(res, raw):
@@ -53,7 +53,7 @@ def _cats_by_scenario(res, raw):
 
 # --- sample data ---------------------------------------------------------------------------------------------
 def test_sample_files_match_the_generator(raw):
-    v, i, f = sample.build()
+    v, i, f = sample.build_mode("goods")
     assert len(v) == len(raw[0]) and len(i) == len(raw[1]) and len(f) == len(raw[2])
     assert list(raw[0].columns) == sample.VAT_COLS and list(raw[1].columns) == sample.INT_COLS and list(raw[2].columns) == sample.FLOW_COLS
 
@@ -141,7 +141,7 @@ def test_cascade_keeps_the_most_precise_key():
     # put the billing document on every Intrastat line that docflow can link: billing_ref (level 1) must win
     dl = F[F["subsequent_type"] == "M"].drop_duplicates("preceding_doc").set_index("preceding_doc")["subsequent_doc"]
     I = I.assign(billing_ref=I["billing_ref"].where(I["billing_ref"] != "", I["delivery"].map(dl).fillna("")))
-    r = engine.reconcile(V, I, F, period=sample.PERIOD, exempt={("CZ01", "A")})
+    r = engine.reconcile(V, I, F, period=sample.PERIOD, exempt={("CZ01", "A")}, source="goods")
     assert (r.vat["match_key"] == "docflow").sum() == 2  # 2nd invoice of the delivery billed twice + returns credit memo (VBTYP O)
     assert (r.vat["match_key"] == "billing_ref").sum() > 20
 
@@ -247,7 +247,7 @@ def test_unknown_tax_code_is_reported():
 def test_vat_kind_column_overrides_the_tax_code_map():
     V, I, F = _frames()
     V.loc[V["tax_code"] == "T1", "vat_kind"] = "exclude"
-    r = engine.reconcile(V, I, F, period=sample.PERIOD, exempt={("CZ01", "A")})
+    r = engine.reconcile(V, I, F, period=sample.PERIOD, exempt={("CZ01", "A")}, source="goods")
     t1 = r.vat[r.vat["tax_code"] == "T1"]
     assert set(t1["category"]) == {"EXCLUDED"} and set(t1["status"]) == {"OUT_OF_SCOPE"}
     assert not r.bridge["source"].isin("V" + t1["row_id"].astype(str)).any()
@@ -326,7 +326,7 @@ def test_doc_flow_dot(res):
 def test_scales_to_large_files():
     import time
 
-    v, i, f = sample.load()
+    v, i, f = sample.load("goods")
     parts_v, parts_i, parts_f = [], [], []
     for k in range(150):
         p = f"{k:03d}"
@@ -342,7 +342,7 @@ def test_scales_to_large_files():
         parts_f.append(c)
     V, I, F = _frames(pd.concat(parts_v), pd.concat(parts_i), pd.concat(parts_f))
     t = time.time()
-    r = engine.reconcile(V, I, F, period=sample.PERIOD, exempt={("CZ01", "A")})
+    r = engine.reconcile(V, I, F, period=sample.PERIOD, exempt={("CZ01", "A")}, source="goods")
     assert time.time() - t < 30
     assert len(r.vat) == 150 * 70 and (r.vat["category"] == "MATCHED").sum() == 150 * (res_matched := (_run().vat["category"] == "MATCHED").sum())
     assert res_matched > 0

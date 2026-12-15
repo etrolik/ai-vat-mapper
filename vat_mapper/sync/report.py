@@ -122,20 +122,23 @@ def write_sync_report(res: engine.SyncResult, lang: str = "en") -> bytes:
                      "int_linked_pct": "Intrastat lines linked to VAT (%)", "vat_value": "VAT register value (EUR)", "int_value": "Intrastat value (EUR)",
                      "difference": "Difference Intrastat - VAT (EUR)", "explained": "Explained difference (EUR, net)",
                      "to_check_abs": "Difference to check (EUR, absolute)", "unexplained_abs": "Unexplained difference (EUR, absolute)",
-                     "unexplained": "Unexplained difference (EUR, net)"},
+                     "unexplained": "Unexplained difference (EUR, net)", "master_data": "Master-data issues (CN8 / net mass), groups or lines"},
               "pl": {"vat_docs": "Przeanalizowane dokumenty VAT", "vat_lines": "Przeanalizowane linie VAT", "int_lines": "Przeanalizowane linie Intrastat",
                      "matched_pct": "Linie towarowe WDT/WNT powiązane z Intrastat (%)", "matched_value_pct": "Powiązana wartość (%)",
                      "int_linked_pct": "Linie Intrastat powiązane z VAT (%)", "vat_value": "Wartość w rejestrze VAT (EUR)", "int_value": "Wartość w Intrastat (EUR)",
                      "difference": "Różnica Intrastat - VAT (EUR)", "explained": "Różnica wyjaśniona (EUR, netto)",
                      "to_check_abs": "Różnica do sprawdzenia (EUR, bezwzględnie)", "unexplained_abs": "Różnica niewyjaśniona (EUR, bezwzględnie)",
-                     "unexplained": "Różnica niewyjaśniona (EUR, netto)"}}[lg]
-    kp = pd.DataFrame([(labels[key], val) for key, val in k.items()], columns=["metric", "value"])
+                     "unexplained": "Różnica niewyjaśniona (EUR, netto)", "master_data": "Błędy danych podstawowych (CN8 / masa netto), grupy lub linie"}}[lg]
+    kp = pd.DataFrame([(labels.get(key, key), val) for key, val in k.items()], columns=["metric", "value"])
     period = f"{res.period[0]} - {res.period[1]}"
     about = pd.DataFrame({"description": [
-        {"en": "VAT register <-> Intrastat sync (ai-vat-mapper v3.7.0)", "pl": "Synchronizacja rejestr VAT <-> Intrastat (ai-vat-mapper v3.7.0)"}[lg],
+        {"en": "VAT register <-> Intrastat sync (ai-vat-mapper v3.7.1)", "pl": "Synchronizacja rejestr VAT <-> Intrastat (ai-vat-mapper v3.7.1)"}[lg],
         {"en": f"Analysis period: {period}", "pl": f"Okres analizy: {period}"}[lg],
-        {"en": "Intrastat comes from deliveries / goods movements, VAT from invoices: the difference per country x month x flow is split into explained causes, items to check and unexplained items.",
-         "pl": "Intrastat pochodzi z dostaw / ruchów towaru, VAT z faktur: różnica w podziale kraj x miesiąc x kierunek jest rozbita na przyczyny wyjaśnione, pozycje do sprawdzenia i niewyjaśnione."}[lg],
+        ({"en": "Intrastat source: invoice-based (SAP standard - invoiced billing documents VBRK / VBRP, MIRO for arrivals). VAT and Intrastat cover the same invoices in the same month; the difference per country x month x flow is split into explained causes, items to check and unexplained items.",
+          "pl": "Źródło Intrastat: z faktur (standard SAP - zafakturowane dokumenty VBRK / VBRP, MIRO dla przywozów). VAT i Intrastat obejmują te same faktury w tym samym miesiącu; różnica w podziale kraj x miesiąc x kierunek jest rozbita na przyczyny wyjaśnione, pozycje do sprawdzenia i niewyjaśnione."}
+         if res.settings.get("source", "invoice") == "invoice" else
+         {"en": "Intrastat source: goods-movement based (deliveries / goods movements), VAT from invoices: the difference per country x month x flow is split into explained causes (incl. timing), items to check and unexplained items.",
+          "pl": "Źródło Intrastat: z ruchów towaru (dostawy / ruchy magazynowe), VAT z faktur: różnica w podziale kraj x miesiąc x kierunek jest rozbita na przyczyny wyjaśnione (w tym różnice czasowe), pozycje do sprawdzenia i niewyjaśnione."})[lg],
         {"en": f"Tolerance: {res.settings.get('abs_tol')} EUR or {res.settings.get('pct_tol')} %; exempt company x flow: {res.settings.get('exempt')}",
          "pl": f"Tolerancja: {res.settings.get('abs_tol')} EUR lub {res.settings.get('pct_tol')} %; zwolnione spółka x kierunek: {res.settings.get('exempt')}"}[lg],
         SHEET_NOTE[lg]]})

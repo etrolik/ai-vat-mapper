@@ -14,11 +14,12 @@ Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who
 
 ## New in v3.7: VAT register ↔ Intrastat sync – dashboard and simulation
 
-Intrastat is not reported from invoices but from delivery / goods-movement reports, while the VAT return comes from the VAT register. The new page (dashboard → **Open VAT ↔ Intrastat**) reconciles the two:
+In SAP standard the Intrastat report is extracted from **invoiced billing documents** (VBRK / VBRP; MIRO for arrivals), so in a given month VAT and Intrastat cover the same invoices and can be reconciled. The page (dashboard → **Open VAT ↔ Intrastat**) does exactly that:
 
-* **SAP-like example data** – VAT register (BKPF / BSEG / BSET), Intrastat report (LIKP / LIPS / MKPF / MSEG) and document flow (VBFA), Oct–Dec 2026, 31 realistic scenarios – or your own files with column mapping and templates.
-* **Document linking** invoice → delivery → Intrastat line through a key cascade (billing document, VBFA, purchase order, XBLNR), including one invoice with several deliveries and the opposite.
-* **Every difference explained** by country × month × flow: timing, services, triangulation, price corrections, returns, repair, call-off stock, own-goods transfers, below threshold – separated from what needs a look and the real errors.
+* **Intrastat source** setting (v3.7.1): **Invoice-based (SAP standard – billing documents)** by default, or **Goods-movement based** for companies that report from deliveries / goods movements (then timing and not-invoiced differences are expected).
+* **SAP-like example data** for both modes – VAT register (BKPF / BSEG / BSET), Intrastat report from billing documents (VBRK / VBRP) or from deliveries / goods movements (LIKP / LIPS / MKPF / MSEG), document flow (VBFA), Oct–Dec 2026 – or your own files with column mapping and templates.
+* **Document linking** billing document ↔ VAT document, then XBLNR, purchase order and VBFA document flow; all lines of one invoice compared together.
+* **Every difference explained** by country × month × flow: services, triangulation, value-only credit / debit memos, returns, pro-forma repair and call-off stock, own-goods transfers, below threshold, period differences – separated from what needs a look and the real errors (value and country differences, master data, missing lines).
 * **Dashboard** (KPIs, bars, waterfall, heatmap, drill-down with the document flow graph) and a **step-by-step simulation** of one month. Excel export. Details and a worked example: [docs/VAT_INTRASTAT_SYNC.md](docs/VAT_INTRASTAT_SYNC.md).
 
 ![VAT ↔ Intrastat sync dashboard](examples/app_sync_dashboard_screenshot.png)

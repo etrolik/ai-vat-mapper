@@ -2405,13 +2405,13 @@ def sy_eur(x: float) -> str:
 
 
 @st.cache_data(show_spinner=False)
-def sy_sample_raw():
-    return sy_sample.load()
+def sy_sample_raw(source: str = "invoice"):
+    return sy_sample.load(source)
 
 
 @st.cache_data(show_spinner=False)
-def sy_template(kind: str, lang: str) -> bytes:
-    ex = dict(zip(("vat", "intrastat", "docflow"), sy_sample.load()))[kind]
+def sy_template(kind: str, lang: str, source: str = "invoice") -> bytes:
+    ex = dict(zip(("vat", "intrastat", "docflow"), sy_sample.load(source)))[kind]
     return sy_schema.template_excel(kind, lang, ex)
 
 
@@ -2430,13 +2430,14 @@ def sy_read(digest: str, name: str, _data: bytes) -> pd.DataFrame:
 
 
 @st.cache_data(show_spinner=False, max_entries=6)
-def sy_compute(vat_raw, int_raw, flow_raw, maps_json: str, period: tuple, tax_json: str, exempt: tuple, abs_tol: float, pct_tol: float):
+def sy_compute(vat_raw, int_raw, flow_raw, maps_json: str, period: tuple, tax_json: str, exempt: tuple, abs_tol: float, pct_tol: float,
+               source: str = "invoice"):
     maps = json.loads(maps_json)
     vat = sy_schema.apply(vat_raw, maps["vat"], "vat")
     intr = sy_schema.apply(int_raw, maps["intrastat"], "intrastat")
     flow = sy_schema.apply(flow_raw, maps["docflow"], "docflow") if flow_raw is not None and maps.get("docflow") else None
     return sy_engine.reconcile(vat, intr, flow, period=period, tax_codes=json.loads(tax_json), exempt=set(exempt),
-                               abs_tol=abs_tol, pct_tol=pct_tol)
+                               abs_tol=abs_tol, pct_tol=pct_tol, source=source)
 
 
 @st.cache_data(show_spinner=False, max_entries=4)
@@ -2447,10 +2448,13 @@ def sy_excel(_res, key: str, lang: str) -> bytes:
 def sy_inputs():
     """Data source, column mapping and settings -> (raw frames, maps, settings) or None."""
     lang = sy_lang()
-    src = st.radio(t("sy_src"), ["sample", "upload"], format_func=lambda s, lg=lang: T[lg][f"sy_src_{s}"], horizontal=True, key="sy_src")
-    vs, is_, fs = sy_sample_raw()
+    c_src, c_mode = st.columns([2, 3])
+    src = c_src.radio(t("sy_src"), ["sample", "upload"], format_func=lambda s, lg=lang: T[lg][f"sy_src_{s}"], horizontal=True, key="sy_src")
+    source = c_mode.radio(t("sy_source"), list(sy_engine.SOURCES), format_func=lambda s, lg=lang: T[lg][f"sy_source_{s}"],
+                          horizontal=True, key="sy_source", help=t("sy_source_help"))
+    vs, is_, fs = sy_sample_raw(source)
     if src == "sample":
-        st.info(t("sy_sample_info"))
+        st.info(t(f"sy_sample_info_{source}"))
         frames = [vs, is_, fs]
     else:
         st.caption(t("sy_upload_help"))
@@ -2459,7 +2463,7 @@ def sy_inputs():
         for col, kind in zip(cols, ("vat", "intrastat", "docflow")):
             with col:
                 up = st.file_uploader(t(f"sy_up_{kind}"), type=["csv", "txt", "xlsx", "xls"], key=f"sy_up_{kind}")
-                st.download_button(t("sy_tpl"), data=sy_template(kind, lang), file_name=f"template_{kind}.xlsx", key=f"sy_tpl_{kind}",
+                st.download_button(t("sy_tpl"), data=sy_template(kind, lang, source), file_name=f"template_{kind}.xlsx", key=f"sy_tpl_{kind}",
                                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width="stretch")
                 frame = None
                 if up is not None:
@@ -2543,7 +2547,7 @@ def sy_inputs():
                                 column_config={"kind": st.column_config.SelectboxColumn(t("sy_kind_col"), options=sy_schema.KINDS + ["unknown"], required=True),
                                                "tax_code": st.column_config.TextColumn(t("sy_code_col"))})
         tax_codes = {r["tax_code"]: r["kind"] for r in edited.to_dict("records") if r["kind"] != "unknown"}
-    settings = dict(period=(start, end), tax=tax_codes, exempt=tuple(sorted(tuple(e.split("|")) for e in exempt)), abs_tol=abs_tol, pct_tol=pct_tol)
+    settings = dict(period=(start, end), tax=tax_codes, exempt=tuple(sorted(tuple(e.split("|")) for e in exempt)), abs_tol=abs_tol, pct_tol=pct_tol, source=source)
     return frames, maps, settings
 
 
@@ -2671,7 +2675,7 @@ def sy_drilldown(res, key: str):
     for r in res.intrastat[(res.intrastat["group_id"] == "") & res.intrastat["in_period"]].head(SY_MAX_PICK).to_dict("records"):
         k = f"I:{r['line_key']}"
         opts.append(k)
-        labels[k] = f"Intrastat {r['delivery'] or r['material_doc']} · {r['partner_country']} · CN8 {r['cn8']} · {sy_cat_label(r['category'], lang)}"
+        labels[k] = f"Intrastat {r['billing_ref'] or r['delivery'] or r['material_doc'] if res.settings.get('source') != 'goods' else r['delivery'] or r['material_doc']} · {r['partner_country']} · CN8 {r['cn8']} · {sy_cat_label(r['category'], lang)}"
     if not opts:
         st.info(t("sy_no_docs"))
         return
@@ -2716,6 +2720,8 @@ def sy_dashboard(res) -> None:
     c[1].metric(t("sy_k_int"), sy_eur(k["int_value"]), delta=sy_eur(k["difference"]), delta_color="off")
     c[2].metric(t("sy_k_check"), sy_eur(k["to_check_abs"]), help=t("sy_k_check_help"))
     c[3].metric(t("sy_k_unexpl"), sy_eur(k["unexplained_abs"]), help=t("sy_k_unexpl_help"))
+    if k.get("master_data"):
+        st.caption("⚠️ " + t("sy_k_master").format(n=k["master_data"]))
     for w in res.warnings:
         if w.startswith("unknown_tax_codes:"):
             st.warning(t("sy_unknown_codes").format(codes=w.split(":", 1)[1]))
@@ -2788,7 +2794,8 @@ def sy_simulation(res, frames) -> None:
     b3.button("↺ " + t("sy_restart"), key="sy_restart", on_click=_sy_set_step, args=(0,), width="stretch")
     name = SY_STEPS[step]
     st.subheader(f"{step + 1}. {t('sy_step_' + name)}")
-    st.write(t(f"sy_sim_{name}_text"))
+    goods = res.settings.get("source") == "goods"
+    st.write(t(f"sy_sim_{name}_text" + ("_goods" if goods and name in ("extract", "match") else "")))
     v = res.vat[res.vat["month"] == m]
     i = res.intrastat[res.intrastat["month"] == m]
     k = sy_engine.kpis(res, [m])
@@ -2804,7 +2811,7 @@ def sy_simulation(res, frames) -> None:
             raw = frames[0].iloc[(v["row_id"] - 1).tolist()]
             st.dataframe(raw.drop(columns=[c for c in ("SCENARIO",) if c in raw.columns]), hide_index=True, width="stretch", height=360)
         with right:
-            st.markdown(f"**{t('sy_sim_int_src')}**")
+            st.markdown(f"**{t('sy_sim_int_src' + ('_goods' if goods else ''))}**")
             raw = frames[1].iloc[(i["row_id"] - 1).tolist()]
             st.dataframe(raw.drop(columns=[c for c in ("SCENARIO",) if c in raw.columns]), hide_index=True, width="stretch", height=360)
     elif name == "match":
@@ -2855,7 +2862,8 @@ def sy_simulation(res, frames) -> None:
                 doc, cat, val = r["reference"] or r["fi_document"], r["category"], -r["net_value"]
             elif src.startswith("I"):
                 r = res.intrastat[res.intrastat["line_key"] == src].iloc[0]
-                doc, cat, val = r["delivery"] or r["material_doc"], r["category"], r["stat_value"]
+                first = r["billing_ref"] if not goods else ""
+                doc, cat, val = first or r["delivery"] or r["material_doc"] or r["billing_ref"], r["category"], r["stat_value"]
             else:
                 r = res.groups[res.groups["group_id"] == src].iloc[0]
                 doc, cat, val = f"{r['vat_docs']} → {r['deliveries']}", r["category"], br.loc[br["source"] == src, "amount"].sum()
@@ -2887,7 +2895,7 @@ def render_sync() -> None:
     frames, maps, s = got
     try:
         res = sy_compute(frames[0], frames[1], frames[2] if maps.get("docflow") else None, json.dumps(maps, sort_keys=True),
-                         tuple(s["period"]), json.dumps(s["tax"], sort_keys=True), s["exempt"], float(s["abs_tol"]), float(s["pct_tol"]))
+                         tuple(s["period"]), json.dumps(s["tax"], sort_keys=True), s["exempt"], float(s["abs_tol"]), float(s["pct_tol"]), s["source"])
     except Exception as exc:  # friendly message instead of a stack trace
         st.error(f"{t('sy_error')}: {exc}")
         st.caption(f"{t('footer')} · v{__version__}")

@@ -31,6 +31,7 @@ DELIVERY_TYPES = {"J", "T", "7"}
 LEVELS = ["billing_ref", "docflow", "purchase_order", "reference"]
 DEFAULT_ABS = 5.0
 DEFAULT_PCT = 0.5
+SOURCES = ("invoice", "goods")  # invoice-based Intrastat report (SAP standard, billing documents) / goods-movement based
 LAST_DAYS = 7  # goods moved in the last days of the period without invoice -> "not invoiced yet"
 
 
@@ -83,6 +84,10 @@ def _prepare_int(intr: pd.DataFrame, months: set[str]) -> pd.DataFrame:
     i["is_repair"] = mt.isin(REPAIR_MT)
     i["is_own"] = mt.isin(OWN_MT)
     i["is_calloff"] = mt.isin(CALLOFF_MT)
+    cn8_bad = ~i["cn8"].str.fullmatch(r"\d{8}") & (i["cn8"] != "").any()  # only when the file has CN8 / mass at all
+    kg_bad = (i["net_kg"] <= 0) & (i["net_kg"] > 0).any()
+    i["dq"] = (cn8_bad.map({True: "CN8 missing / invalid (material master MARC-STAWN); ", False: ""})
+               + kg_bad.map({True: "net mass 0 (material master / delivery weight)", False: ""})).str.rstrip("; ")
     return i
 
 
@@ -112,7 +117,7 @@ def _links(v: pd.DataFrame, i: pd.DataFrame, nb: pd.DataFrame) -> pd.DataFrame:
         add(hop.merge(ii[ii["delivery"] != ""], left_on="other", right_on="delivery"), "docflow")
     add(ev[ev["purchase_order"] != ""].merge(ii[ii["purchase_order"] != ""], on="purchase_order"), "purchase_order")
     ref = ev[ev["reference"] != ""]
-    for col in ("reference", "delivery", "material_doc"):
+    for col in ("reference", "billing_ref", "delivery", "material_doc"):
         add(ref.merge(ii[ii[col] != ""], left_on="reference", right_on=col), "reference")
     if not parts:
         return pd.DataFrame(columns=["row_id", "line_key", "level"])
@@ -149,8 +154,15 @@ def _components(v: pd.DataFrame, links: pd.DataFrame) -> dict[str, str]:
 
 def reconcile(vat: pd.DataFrame, intr: pd.DataFrame, docflow: pd.DataFrame | None = None, period: tuple[str, str] | None = None,
               tax_codes: dict[str, str] | None = None, exempt: set[tuple[str, str]] | None = None,
-              abs_tol: float = DEFAULT_ABS, pct_tol: float = DEFAULT_PCT, suggest_days: int = 10) -> SyncResult:
-    """vat / intr / docflow are internal frames (schema.apply). period = (YYYY-MM, YYYY-MM)."""
+              abs_tol: float = DEFAULT_ABS, pct_tol: float = DEFAULT_PCT, suggest_days: int = 10, source: str = "invoice") -> SyncResult:
+    """vat / intr / docflow are internal frames (schema.apply). period = (YYYY-MM, YYYY-MM).
+
+    source = "invoice" (default, SAP standard): the Intrastat report is built from invoiced billing documents, so VAT and
+    Intrastat cover the same invoices in the same period; a month difference is a *period difference* to check and there is
+    no "not invoiced yet". source = "goods": the report is built from deliveries / goods movements; month differences are
+    timing differences and goods moved without an invoice are expected."""
+    if source not in SOURCES:
+        raise ValueError(f"source must be one of {SOURCES}")
     tax_codes = dict(schema.DEFAULT_TAX_CODES if tax_codes is None else tax_codes)
     exempt = set(exempt or ())
     warnings: list[str] = []
@@ -176,11 +188,12 @@ def reconcile(vat: pd.DataFrame, intr: pd.DataFrame, docflow: pd.DataFrame | Non
     # a goods line on a linked document without its own link keeps the document's group (key "same document")
     v.loc[(v["group_id"] != "") & (v["match_key"] == ""), "match_key"] = "same_document"
 
-    groups, bridge_g, cat_g = _groups(v, i, links, abs_tol, pct_tol, mset)
+    groups, bridge_g, cat_g = _groups(v, i, links, abs_tol, pct_tol, mset, source)
     v["category"] = v["group_id"].map(cat_g).fillna("")
     i["category"] = i["group_id"].map(cat_g).fillna("")
     v["hint"], i["hint"] = "", ""
-    _classify_unlinked(v, i, nb, exempt, months)
+    _classify_unlinked(v, i, nb, exempt, months, source)
+    i["hint"] = (i["hint"] + "; " + i["dq"]).str.strip("; ")
     v["class"] = v["category"].map(cat_class)
     i["class"] = i["category"].map(cat_class)
     v.loc[v["category"] == "EXCLUDED", "class"] = ""
@@ -208,12 +221,12 @@ def reconcile(vat: pd.DataFrame, intr: pd.DataFrame, docflow: pd.DataFrame | Non
                       "vat_value": vv["net_value"], "int_value": 0.0}),
         pd.DataFrame({"company_code": ip["company_code"], "country": ip["partner_country"], "month": ip["month"], "flow": ip["flow"],
                       "vat_value": 0.0, "int_value": ip["stat_value"]})], ignore_index=True)
-    settings = dict(abs_tol=abs_tol, pct_tol=pct_tol, exempt=sorted(exempt), tax_codes=tax_codes, suggest_days=suggest_days)
+    settings = dict(abs_tol=abs_tol, pct_tol=pct_tol, exempt=sorted(exempt), tax_codes=tax_codes, suggest_days=suggest_days, source=source)
     return SyncResult(vat=v, intrastat=i, groups=groups, links=links, bridge=bridge, values=values, period=period, months=months,
                       settings=settings, warnings=warnings, docflow=docflow)
 
 
-def _groups(v, i, links, abs_tol, pct_tol, mset):
+def _groups(v, i, links, abs_tol, pct_tol, mset, source="invoice"):
     """Per match group: category, values and bridge rows. Pure-Python over column lists (fast for 100k+ lines)."""
     gv = v[v["group_id"] != ""]
     gi = i[i["group_id"] != ""]
@@ -232,8 +245,9 @@ def _groups(v, i, links, abs_tol, pct_tol, mset):
         A.setdefault(rec[0], []).append(rec)
     B: dict[str, list] = {}
     for rec in zip(gi["group_id"], gi["company_code"], gi["partner_country"], gi["month"], gi["flow"], gi["stat_value"].astype(float),
-                   gi["in_period"], gi["is_return"], gi["delivery"], gi["material_doc"]):
+                   gi["in_period"], gi["is_return"], gi["delivery"].where(gi["delivery"] != "", gi["billing_ref"]), gi["material_doc"], gi["dq"]):
         B.setdefault(rec[0], []).append(rec)
+    tcat = "TIMING" if source == "goods" else "PERIOD_DIFF"
     recs, bridge, cats = [], [], {}
     for gid in sorted(A):
         a, b = A[gid], B.get(gid, [])
@@ -256,7 +270,9 @@ def _groups(v, i, links, abs_tol, pct_tol, mset):
         elif abs(vd) > tol:
             cat = "VALUE_DIFF"
         elif timing:
-            cat = "TIMING"
+            cat = tcat
+        elif any(r[10] for r in b):
+            cat = "MASTER_DATA"
         elif abs(vd) > 0.004:
             cat = "ROUNDING"
         else:
@@ -292,12 +308,12 @@ def _groups(v, i, links, abs_tol, pct_tol, mset):
                 bridge.append((gid, *k, vcat, vd))
                 d = d - vd
             if abs(d) > 0.004:
-                bridge.append((gid, *k, "TIMING", d))
+                bridge.append((gid, *k, tcat, d))
     return pd.DataFrame(recs), pd.DataFrame(bridge, columns=br_cols), cats
 
 
 
-def _classify_unlinked(v, i, nb, exempt, months):
+def _classify_unlinked(v, i, nb, exempt, months, source="invoice"):
     m = v["group_id"] == ""
     kind = v["kind"]
     exempt_v = pd.Series([(c, f) in exempt for c, f in zip(v["company_code"], v["flow"])], index=v.index, dtype=bool)
@@ -325,7 +341,8 @@ def _classify_unlinked(v, i, nb, exempt, months):
     late = (last - i["movement_date"]).dt.days.between(0, LAST_DAYS - 1)
     no_bill_flow = i["delivery"].isin(in_flow) & ~i["delivery"].isin(billed)
     cat = pd.Series("MISSING_IN_VAT", index=i.index)
-    cat = cat.mask((i["billing_ref"] == "") & (no_bill_flow | (late & ~i["delivery"].isin(in_flow))), "NOT_YET_INVOICED")
+    if source == "goods":  # invoice-based reports contain invoiced documents only
+        cat = cat.mask((i["billing_ref"] == "") & (no_bill_flow | (late & ~i["delivery"].isin(in_flow))), "NOT_YET_INVOICED")
     cat = cat.mask(i["is_calloff"], "CALL_OFF_STOCK")
     cat = cat.mask(i["is_own"], "OWN_TRANSFER")
     cat = cat.mask(i["is_return"], "RETURN")
@@ -353,7 +370,8 @@ def _suggest(v, i, abs_tol, days):
     b = i[(i["category"] == "MISSING_IN_VAT") & i["movement_date"].notna()]
     if a.empty or b.empty:
         return
-    b = b.assign(doc=b["delivery"].where(b["delivery"] != "", b["material_doc"].where(b["material_doc"] != "", b["line_key"])))
+    alt = b["billing_ref"].where(b["billing_ref"] != "", b["material_doc"].where(b["material_doc"] != "", "Intrastat line " + b["row_id"].astype(str)))
+    b = b.assign(doc=b["delivery"].where(b["delivery"] != "", alt))
     bg = b.groupby(["partner_country", "flow", "doc"]).agg(stat_value=("stat_value", "sum"), movement_date=("movement_date", "min")).reset_index()
     a = a.assign(val=a["net_value"].astype(float)).sort_values("val")
     bg = bg.assign(val=bg["stat_value"].astype(float)).sort_values("val")
@@ -446,15 +464,16 @@ def kpis(res: SyncResult, months=None, flows=None, company=None) -> dict:
                 explained=round(float(br.loc[br["class"] == EXPLAINED, "amount"].sum()), 2),
                 to_check_abs=round(float(br.loc[br["class"] == CHECK, "amount"].abs().sum()), 2),
                 unexplained_abs=round(float(br.loc[br["class"] == UNEXPLAINED, "amount"].abs().sum()), 2),
-                unexplained=round(float(br.loc[br["class"] == UNEXPLAINED, "amount"].sum()), 2))
+                unexplained=round(float(br.loc[br["class"] == UNEXPLAINED, "amount"].sum()), 2),
+                master_data=int(i.loc[i["dq"] != "", "group_id"].replace("", None).dropna().nunique() + ((i["dq"] != "") & (i["group_id"] == "")).sum()))
 
 
 VAT_VIEW = ["status", "category", "group_id", "match_key", "company_code", "fi_document", "fiscal_year", "line_item", "doc_type", "posting_date",
             "month", "reference", "billing_doc", "purchase_order", "billing_type", "tax_code", "kind", "flow", "partner_country", "vat_id",
             "net_value", "hint", "possible_match"]
-INT_VIEW = ["status", "category", "group_id", "match_key", "company_code", "delivery", "delivery_item", "material_doc", "movement_type",
+INT_VIEW = ["status", "category", "group_id", "match_key", "company_code", "billing_ref", "billing_item", "billing_type", "delivery", "delivery_item", "material_doc", "movement_type",
             "movement_date", "month", "material", "cn8", "net_kg", "stat_value", "flow", "partner_country", "transaction_nature",
-            "billing_ref", "purchase_order", "reference", "hint", "possible_match"]
+            "purchase_order", "reference", "hint", "possible_match"]
 
 
 def only_in_vat(res: SyncResult, months=None) -> pd.DataFrame:
@@ -471,7 +490,7 @@ def timing(res: SyncResult) -> pd.DataFrame:
     g = res.groups
     if g.empty:
         return g
-    t = g[g["has_timing"] | (g["category"] == "TIMING")]
+    t = g[g["has_timing"] | g["category"].isin(["TIMING", "PERIOD_DIFF"])]
     return t.reset_index(drop=True)
 
 

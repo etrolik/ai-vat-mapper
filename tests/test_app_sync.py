@@ -1,4 +1,4 @@
-"""AppTest smoke tests for the VAT <-> Intrastat sync page (v3.7.0)."""
+"""AppTest smoke tests for the VAT <-> Intrastat sync page (v3.7.0, invoice-based default since v3.7.1)."""
 
 from __future__ import annotations
 
@@ -31,13 +31,13 @@ def test_sync_dashboard_sample():
     assert not at.exception
     assert at.title[0].value.endswith("VAT ↔ Intrastat sync")
     m = {x.label: x.value for x in at.metric}
-    assert m["Invoices / VAT documents analysed"] == "68"
-    assert m["Lines analysed (VAT · Intrastat)"] == "69 · 107"
+    assert m["Invoices / VAT documents analysed"] == "64"
+    assert m["Lines analysed (VAT · Intrastat)"] == "65 · 100"
     assert m["Intra-EU goods lines matched"].endswith("%")
     assert m["Unexplained difference"].endswith("EUR")
     assert len(at.get("plotly_chart")) >= 5
     assert any(b.key == "sy_dl" for b in at.get("download_button"))
-    assert any("v3.7.0" in c.value for c in at.caption)
+    assert any("v3.7.1" in c.value for c in at.caption)
 
 
 def test_sync_filters_dispatch_only():
@@ -46,7 +46,7 @@ def test_sync_filters_dispatch_only():
     at = r.set_value("D").run()
     assert not at.exception
     m = {x.label: x.value for x in at.metric}
-    assert m["Lines analysed (VAT · Intrastat)"] != "69 · 107"
+    assert m["Lines analysed (VAT · Intrastat)"] != "65 · 100"
 
 
 def test_sync_simulation_walkthrough():
@@ -61,6 +61,7 @@ def test_sync_simulation_walkthrough():
             break
         at = nxt.click().run()
         assert not at.exception
+    assert seen[0] == "1. SAP extracts"
     assert seen == ["1. SAP extracts", "2. Document matching", "3. Differences", "4. Explanation", "5. Result"]
     m = {x.label: x.value for x in at.metric}
     assert m["Unexplained difference"] == "9 900 EUR"
@@ -90,3 +91,24 @@ def test_intrastat_page_links_to_sync():
     at = [b for b in at.button if b.key == "open_intrastat"][0].click().run()
     at = [b for b in at.button if b.key == "open_sync_is"][0].click().run()
     assert not at.exception and at.title[0].value.endswith("VAT ↔ Intrastat sync")
+
+
+def test_sync_source_default_invoice_and_switch_to_goods():
+    at = _open()
+    src = [x for x in at.radio if x.key == "sy_source"][0]
+    assert src.value == "invoice"
+    assert any("invoiced billing documents" in i.value for i in at.info)
+    at = at.button_group[0].set_value("simulation").run()
+    assert any("invoiced billing documents" in md.value for md in at.markdown)
+    at = [x for x in at.radio if x.key == "sy_source"][0].set_value("goods").run()
+    assert not at.exception
+    assert any("goods movements" in md.value for md in at.markdown)
+    at = at.button_group[0].set_value("dashboard").run()
+    m = {x.label: x.value for x in at.metric}
+    assert m["Invoices / VAT documents analysed"] == "68" and m["Lines analysed (VAT · Intrastat)"] == "69 · 107"
+
+
+def test_sync_source_polish_labels():
+    at = _open("pl")
+    src = [x for x in at.radio if x.key == "sy_source"][0]
+    assert src.label == "Źródło Intrastat" and "Z faktur (standard SAP" in src.options[0]

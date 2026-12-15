@@ -3,8 +3,8 @@
 Three inputs, each with SAP-style technical names in the sample files:
 
 * VAT register extract  - BKPF / BSEG / BSET-like: one row per tax line of an accounting document.
-* Intrastat report      - LIKP / LIPS / MKPF / MSEG-like: one row per goods-movement / delivery item, built from
-                          deliveries and goods movements (not from invoices).
+* Intrastat report      - one row per Intrastat line, built from invoiced billing documents VBRK / VBRP (SAP standard,
+                          default) or from deliveries / goods movements LIKP / LIPS / MKPF / MSEG.
 * Document flow         - VBFA / EKBE-like: preceding -> subsequent document links (optional).
 
 Uploaded files may use other column names: columns are matched by alias (SAP, Oracle, generic English / Polish)
@@ -61,8 +61,9 @@ INT_FIELDS: dict[str, tuple[str, str, list[str], bool]] = {
     "movement_type": ("Movement type (SAP MSEG-BWART: 601 GI delivery, 101 GR, 641 stock transfer, 631 consignment / call-off fill-up, 651 return, Y41 repair - customer-specific)",
                       "Rodzaj ruchu (SAP MSEG-BWART: 601 WZ do dostawy, 101 PZ, 641 przesunięcie, 631 konsygnacja / call-off, 651 zwrot, Y41 naprawa - własny)",
                       ["BWART", "movement type", "TRANSACTION_TYPE", "rodzaj ruchu"], False),
-    "movement_date": ("Goods issue / receipt date (SAP LIKP-WADAT_IST / MKPF-BUDAT) - decides the Intrastat month", "Data wydania / przyjęcia towaru (SAP LIKP-WADAT_IST / MKPF-BUDAT) - decyduje o miesiącu Intrastat",
-                      ["WADAT_IST", "BUDAT_MKPF", "goods issue date", "movement date", "receipt date", "TRANSACTION_DATE", "data wydania", "date"], True),
+    "movement_date": ("Date that decides the Intrastat month: billing date (SAP VBRK-FKDAT, invoice-based report) or goods issue / receipt date (LIKP-WADAT_IST / MKPF-BUDAT, goods-movement based)",
+                      "Data decydująca o miesiącu Intrastat: data faktury (SAP VBRK-FKDAT, raport z faktur) albo data wydania / przyjęcia (LIKP-WADAT_IST / MKPF-BUDAT, raport z ruchów towaru)",
+                      ["FKDAT", "WADAT_IST", "BUDAT_MKPF", "billing date", "goods issue date", "movement date", "receipt date", "TRANSACTION_DATE", "data wydania", "date"], True),
     "material": ("Material (SAP MATNR)", "Materiał (SAP MATNR)", ["MATNR", "material", "item number", "INVENTORY_ITEM_ID", "material_id", "indeks"], False),
     "cn8": ("CN8 commodity code (SAP MARC-STAWN)", "Kod CN8 (SAP MARC-STAWN)", ["STAWN", "cn8", "commodity code", "hs code", "kod cn"], False),
     "net_kg": ("Net mass kg (SAP LIPS-NTGEW in KG)", "Masa netto kg (SAP LIPS-NTGEW w KG)", ["NTGEW", "net mass", "net weight", "net_mass_kg", "masa netto"], False),
@@ -73,7 +74,10 @@ INT_FIELDS: dict[str, tuple[str, str, list[str], bool]] = {
                         ["LAND1", "partner country", "country", "member state", "kraj"], True),
     "transaction_nature": ("Nature of transaction (SAP EXART), e.g. 11 sale, 21 return", "Rodzaj transakcji (SAP EXART), np. 11 sprzedaż, 21 zwrot",
                            ["EXART", "nature of transaction", "transaction nature", "rodzaj transakcji"], False),
-    "billing_ref": ("Reference to the billing document if known (SAP VBRK-VBELN via VBFA)", "Referencja do faktury, jeśli znana (SAP VBRK-VBELN przez VBFA)",
+    "billing_type": ("Billing type of the billing document (SAP VBRK-FKART: F2 invoice, RE returns credit, F8 pro-forma)", "Rodzaj dokumentu fakturowania (SAP VBRK-FKART: F2 faktura, RE korekta ze zwrotu, F8 pro-forma)",
+                     ["FKART", "billing type", "invoice type", "rodzaj faktury"], False),
+    "billing_item": ("Billing item (SAP VBRP-POSNR)", "Pozycja faktury (SAP VBRP-POSNR)", ["POSNR_VF", "billing item", "invoice item", "pozycja faktury"], False),
+    "billing_ref": ("Billing document (SAP VBRK-VBELN) - on every line of an invoice-based report", "Dokument fakturowania (SAP VBRK-VBELN) - na każdej linii raportu z faktur",
                     ["VBELN_VF", "billing ref", "billing document", "invoice ref", "CUSTOMER_TRX_ID", "referencja faktury"], False),
     "purchase_order": ("Purchase order (SAP MSEG-EBELN)", "Zamówienie zakupu (SAP MSEG-EBELN)", ["EBELN", "purchase order", "PO", "PO_NUMBER", "zamowienie"], False),
     "reference": ("External reference (SAP LIKP-XABLN / MKPF-XBLNR: delivery note or supplier invoice)", "Referencja zewnętrzna (SAP LIKP-XABLN / MKPF-XBLNR: WZ dostawcy lub numer faktury)",

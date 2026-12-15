@@ -14,7 +14,7 @@ import pandas as pd
 
 DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "sync"
 VAT_FILE = DATA_DIR / "sample_vat_register.csv"
-INT_FILE = DATA_DIR / "sample_intrastat_report.csv"
+INT_FILE = DATA_DIR / "sample_intrastat_report.csv"  # invoice-based (default); goods-movement files end in _goods
 FLOW_FILE = DATA_DIR / "sample_doc_flow.csv"
 PERIOD = ("2026-10", "2026-12")
 SIM_MONTH = "2026-12"
@@ -235,17 +235,159 @@ def build(seed: int = 7) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     return vat, intr, flow
 
 
-def write(directory: Path = DATA_DIR) -> tuple[int, int, int]:
+# ---------------------------------------------------------------------------------------------------------------
+# Invoice-based Intrastat (SAP standard, v3.7.1): the Intrastat report is built from invoiced billing documents
+# (VBRK / VBRP; arrivals from MIRO vendor invoices), so every line carries its billing document and the period is the
+# billing / posting period - the same invoices as in the VAT register.
+# ---------------------------------------------------------------------------------------------------------------
+INV_INT_COLS = ["BUKRS", "VBELN_VF", "POSNR_VF", "FKART", "FKDAT", "VBELN_VL", "BWART", "MATNR", "STAWN", "NTGEW", "STAT_VALUE",
+                "FLOW", "LAND1", "EXART", "EBELN", "XBLNR", "SCENARIO"]
+
+
+def _inv_lines(b, bukrs, vbeln, fkart, date, items, flow, country, scen, exart="11", deliveries=(), bwart="", ebeln="", xblnr=""):
+    dels = list(deliveries) or [""]
+    for n, (mat, cn8, value, kg) in enumerate(items, start=1):
+        b.int.append(dict(BUKRS=bukrs, VBELN_VF=vbeln, POSNR_VF=str(n * 10).zfill(6), FKART=fkart, FKDAT=date, VBELN_VL=dels[(n - 1) % len(dels)],
+                          BWART=bwart, MATNR=mat, STAWN=cn8, NTGEW=kg, STAT_VALUE=round(value, 2), FLOW=flow, LAND1=country, EXART=exart,
+                          EBELN=ebeln, XBLNR=xblnr, SCENARIO=scen))
+
+
+def build_invoice(seed: int = 7) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    b = _Book(seed)
+    rng = b.rng
+
+    def sale(cc, d, items, scen, tax="E1", fkart="F2", cust=0, int_country=None, factor=1.0, offset=0.0, drop=0, in_report=True,
+             bukrs="PL01", post_date=None, deliveries=1, blank_cn8=False):
+        partner, vatid = CUSTOMERS[cc][cust]
+        vbeln, belnr = b.nxt("vf"), b.nxt("rv")
+        xblnr = f"FV/{d[:4]}/{d[5:7]}/{b.nxt('inv')[-4:]}"
+        b.vat_line(bukrs, belnr, post_date or d, xblnr, vbeln, "", fkart, "RV", tax, cc, partner, vatid, sum(v for _m, _c, v, _k in items), scen)
+        dels = [b.nxt("vl") for _ in range(deliveries)]
+        for vl in dels:
+            b.link(vl, "J", vbeln, "M")
+        if in_report:
+            its = [(m, c, round(v * factor, 2), k) for m, c, v, k in items]
+            if offset:
+                m, c, v, k = its[-1]
+                its[-1] = (m, c, round(v + offset, 2), k)
+            if drop:
+                its = its[:-drop]
+            if blank_cn8:
+                m, c, v, k = its[0]
+                its[0] = (m, "", v, 0.0)
+            _inv_lines(b, bukrs, vbeln, fkart, d, its, "D", int_country or cc, scen, deliveries=dels)
+        return vbeln, belnr
+
+    def purchase(cc, d, items, scen, in_report=True, bukrs="PL01", po_on_int=True):
+        partner, vatid = VENDORS[cc]
+        po, belnr = b.nxt("po"), b.nxt("re")
+        xblnr = f"{cc}-INV-{b.nxt('inv')}"
+        b.vat_line(bukrs, belnr, d, xblnr, "", po, "", "RE", "V1", cc, partner, vatid, sum(v for _m, _c, v, _k in items), scen)
+        if in_report:  # arrival from the MIRO vendor invoice: purchase order + supplier invoice number
+            _inv_lines(b, bukrs, "", "", d, items, "A", cc, scen, ebeln=po if po_on_int else "", xblnr=xblnr)
+        return po
+
+    def doc(cc, d, tax, value, scen, fkart="F2", blart="RV", prefix="FV", ref=None):
+        p, vid = CUSTOMERS[cc][0]
+        vb = b.nxt("vf")
+        b.vat_line("PL01", b.nxt("rv"), d, ref or f"{prefix}/{d[:4]}/{d[5:7]}/{b.nxt('inv')[-4:]}", vb, "", fkart, blart, tax, cc, p, vid, value, scen)
+        return vb
+
+    plan = {"2026-10": ["DE", "DE", "FR", "CZ", "NL", "IT", "SK", "AT", "DE", "FR"],
+            "2026-11": ["DE", "DE", "FR", "CZ", "NL", "IT", "SK", "DE", "CZ", "AT"],
+            "2026-12": ["DE", "DE", "FR", "CZ", "NL", "IT", "SK", "AT", "DE", "NL"]}
+    for month, countries in plan.items():
+        for k, cc in enumerate(countries):
+            d = f"{month}-{3 + 2 * k:02d}"
+            sale(cc, d, b.items(rng.choice([1, 2, 3])), "Matched", cust=k % len(CUSTOMERS[cc]))
+        for cc, day in (("DE", 8), ("NL", 16), ("IT", 23)):
+            purchase(cc, f"{month}-{day:02d}", b.items(rng.choice([1, 2])), "Matched", po_on_int=(cc != "NL"))
+    sale("DE", "2026-11-24", b.items(2), "Matched - rounding 0.40 EUR", offset=0.40)
+    sale("FR", "2026-12-07", b.items(2, target=30000.0), "Matched - one invoice covering two deliveries", deliveries=2)
+
+    # only in VAT - services, triangulation, value-only corrections
+    for cc, d, v in (("FR", "2026-10-15", 12000.0), ("DE", "2026-11-12", 4850.0), ("NL", "2026-12-10", 7300.0)):
+        doc(cc, d, "S1", v, "Only in VAT - services (engineering / commissioning)")
+    vbeln, belnr = sale("DE", "2026-12-08", b.items(2), "Matched - goods line of a mixed goods + service invoice")
+    p, vid = CUSTOMERS["DE"][0]
+    b.vat_line("PL01", belnr, "2026-12-08", b.vat[-1]["XBLNR"], vbeln, "", "F2", "RV", "S1", "DE", p, vid, 2600.0,
+               "Only in VAT - service line on a mixed invoice (installation)", buzei=2)
+    pv, vv = VENDORS["DE"]
+    b.vat_line("PL01", b.nxt("re"), "2026-11-20", f"DE-INV-{b.nxt('inv')}", "", b.nxt("po"), "", "RE", "V2", "DE", pv, vv, 3900.0,
+               "Only in VAT - services received (software support)")
+    for cc, d, v in (("IT", "2026-11-18", 18500.0), ("SK", "2026-12-15", 9650.0)):
+        doc(cc, d, "T1", v, "Only in VAT - triangulation (PL01 intermediary, goods go directly from DE)")
+    orig, _ = sale("DE", "2026-10-09", b.items(2), "Matched")
+    cm = doc("DE", "2026-12-11", "E1", -2400.0, "Only in VAT - price correction (credit memo G2, value only, not Intrastat-relevant)", fkart="G2", prefix="FK")
+    b.link(orig, "M", cm, "O")
+    doc("FR", "2026-11-26", "E1", 860.0, "Only in VAT - price correction (debit memo L2, value only)", fkart="L2", prefix="FD")
+
+    # return: returns credit memo RE -> Intrastat arrival from the same billing document (nature 21)
+    rcm = doc("CZ", "2026-11-16", "E1", -3150.0, "Return - returns credit memo RE with Intrastat arrival (nature 21)", fkart="RE", prefix="FK")
+    _inv_lines(b, "PL01", rcm, "RE", "2026-11-16", b.items(1, target=3150.0), "A", "CZ",
+               "Return - returns credit memo RE with Intrastat arrival (nature 21)", exart="21", bwart="651")
+    # repair: goods sent for repair on a pro-forma invoice (F8), repair service invoiced later
+    _inv_lines(b, "PL01", b.nxt("vf"), "F8", "2026-12-04", b.items(1, target=6800.0), "D", "AT",
+               "Pro-forma F8 - goods sent for repair (no sale)", exart="", bwart="Y41", deliveries=[b.nxt("vl")])
+    doc("AT", "2026-12-21", "S1", 950.0, "Only in VAT - repair service invoice")
+    # call-off stock: transfer on a pro-forma (F8), VAT supply at call-off
+    _inv_lines(b, "PL01", b.nxt("vf"), "F8", "2026-11-09", b.items(2, target=22000.0), "D", "NL",
+               "Pro-forma F8 - transfer to call-off stock (VAT at call-off)", bwart="631", deliveries=[b.nxt("vl")])
+    doc("NL", "2026-12-17", "E2", 9000.0, "Only in VAT - call-off from call-off stock (goods reported at transfer)")
+    # own-goods transfer: pro-forma F8 in Intrastat + internal VAT document (deemed intra-EU supply) referring to it
+    pf = b.nxt("vf")
+    _inv_lines(b, "PL01", pf, "F8", "2026-12-14", b.items(1, target=8200.0), "D", "SK",
+               "Matched - own-goods transfer: pro-forma F8 + internal VAT document", bwart="641", deliveries=[b.nxt("vl")])
+    b.vat_line("PL01", b.nxt("sa"), "2026-12-14", pf, "", "", "", "SA", "E1", "SK", "PL01-SK", "SK4120098765", 8200.0,
+               "Matched - own-goods transfer: pro-forma F8 + internal VAT document")
+    # below threshold
+    for cc, d in (("DE", "2026-10-12"), ("SK", "2026-11-05"), ("DE", "2026-12-09")):
+        purchase(cc, d, b.items(1), "Below threshold - CZ01 arrivals not obliged", in_report=False, bukrs="CZ01")
+    # differences to investigate
+    sale("SK", "2026-10-22", b.items(2, target=41000.0), "Value mismatch - statistical value incl. freight vs invoice value", factor=44250.0 / 41000.0)
+    sale("DE", "2026-11-10", b.items(2), "Country difference - customer VAT ID DE, goods shipped to AT (ship-to master data)", int_country="AT", cust=1)
+    sale("IT", "2026-11-17", b.items(3, target=21000.0), "Missing line - material without commodity code (MARC-STAWN) left out of the report", drop=1)
+    sale("FR", "2026-12-02", b.items(2), "Master data - CN8 and net mass empty on the Intrastat line", blank_cn8=True)
+    sale("NL", "2026-11-19", b.items(2, target=7700.0), "Missing in Intrastat - billing type not Intrastat-relevant in customizing", in_report=False)
+    _inv_lines(b, "PL01", b.nxt("vf"), "F2", "2026-12-16", b.items(1, target=9900.0), "D", "DE",
+               "Missing in VAT - billing document posted with a domestic tax code", deliveries=[b.nxt("vl")])
+    sale("IT", "2026-12-31", b.items(1, target=4800.0), "Period difference - billing date 31 Dec, posted to accounting 4 Jan", post_date="2027-01-04")
+    its = b.items(1, target=12340.0)
+    purchase("NL", "2026-10-29", its, "No document link - manual Intrastat line, suggested match", in_report=False)
+    _inv_lines(b, "PL01", "", "", "2026-10-29", its, "A", "NL", "No document link - manual Intrastat line, suggested match")
+
+    vat = pd.DataFrame(b.vat, columns=VAT_COLS)
+    intr = pd.DataFrame(b.int, columns=INV_INT_COLS)
+    flow = pd.DataFrame(b.flow, columns=FLOW_COLS)
+    return vat, intr, flow
+
+
+MODES = ("invoice", "goods")
+
+
+def _files(mode: str, directory: Path = DATA_DIR) -> tuple[Path, Path, Path]:
+    sfx = "" if mode == "invoice" else "_goods"
+    return (directory / f"sample_vat_register{sfx}.csv", directory / f"sample_intrastat_report{sfx}.csv", directory / f"sample_doc_flow{sfx}.csv")
+
+
+def build_mode(mode: str = "invoice", seed: int = 7):
+    return build_invoice(seed) if mode == "invoice" else build(seed)
+
+
+def write(directory: Path = DATA_DIR) -> dict:
     directory.mkdir(parents=True, exist_ok=True)
-    vat, intr, flow = build()
-    vat.to_csv(directory / VAT_FILE.name, index=False)
-    intr.to_csv(directory / INT_FILE.name, index=False)
-    flow.to_csv(directory / FLOW_FILE.name, index=False)
-    return len(vat), len(intr), len(flow)
+    out = {}
+    for mode in MODES:
+        frames = build_mode(mode)
+        for frame, path in zip(frames, _files(mode, directory)):
+            frame.to_csv(path, index=False)
+        out[mode] = tuple(len(f) for f in frames)
+    return out
 
 
-def load() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    if not VAT_FILE.exists():
-        return build()
+def load(mode: str = "invoice") -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    paths = _files(mode)
+    if not all(p.exists() for p in paths):
+        return build_mode(mode)
     kw = dict(dtype=str, keep_default_na=False)
-    return pd.read_csv(VAT_FILE, **kw), pd.read_csv(INT_FILE, **kw), pd.read_csv(FLOW_FILE, **kw)
+    return tuple(pd.read_csv(p, **kw) for p in paths)
