@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.8.1 – i18n audit: no Polish under English (2026-12-15)
+
+Owner report: with English selected, explanations and descriptions sometimes appeared in Polish.
+
+### Fixed – places that leaked the wrong language (and why)
+- Tax-code mapper MOCK justifications (e.g. "[MOCK] Sprzedaż/zakup krajowy: … Proponuję kod AT-S20."): hard-coded Polish f-strings in llm.py plus Polish catalog descriptions / rate reasons. Now bilingual.
+- Real LLM (OpenAI) prompt always asked for an explanation "in Polish"; it now uses the UI language. A justification generated in the other language is flagged with a caption (re-run to regenerate).
+- Mapper review flags and statuses (rules.py, validate.py, "do weryfikacji ręcznej", PL exempt message) were Polish-only; now translated at render time.
+- Mapper Excel report: catalog description taken from description_pl, Polish status in Summary/Disclaimer, untranslated flags/justification, and the workbook was built once in the run language. Now built per language on download (Lines, Summary, Disclaimer).
+- Rule notes, sync evidence, engine hints, auto-mapping reasons and field-check statuses were English-only in Polish mode; now localized.
+- Hard-coded English in Polish mode: Lines metric, inspect labels, rates source, catalog columns, field-note captions, regression inspect labels, error message, ERP mapping table descriptions.
+- Resolution log: the deadline was stored as text in the build language (CSV imported from the other language kept it) and did not follow a changed decision; switching language rebuilt the log and lost edits. Deadline is now derived from codes, the log is localized at render/export time (CSV, Excel) and edits survive a language switch.
+- Language switch: the language radio label lagged one run; preset/scope selectboxes matched the translated label and could reset. Fixed (on_change, language-captured labels, sticky selection).
+
+### Added
+- vat_mapper/i18n.py – bilingual template catalog (tr, tr_reasons, tr_list) used at render time; Polish source strings kept for data compatibility.
+- tests/test_i18n.py (15 tests): scan of all English outputs for Polish characters/words (diagnosis for every rule, dictionaries, mapper for all 27 countries, Excel sheets, resolution log CSV, AppTest pages), Polish-mode checks, and switching language after computing.
+
+### Known limitations
+- Country-module texts (check-before-use notes, local review rules), regression scenario titles, Intrastat findings and ERP field technical notes remain English in Polish mode (established terminology).
+- Tests: 818 → 833.
+
 ## 3.8.0 – VAT ↔ Intrastat sync: automatic diagnosis of every difference and a resolution log (2026-12-15)
 - **Automatic root-cause diagnosis** (vat_mapper/sync/diagnose.py): every item left *to check* or *unexplained* gets a diagnosis built from the data – diagnosis code, plain-language reason (EN / PL), evidence (document numbers and the compared fields), proposed decision (*Correct – no correction needed*, *VAT correction*, *Intrastat correction*, *Master-data fix*, *Needs manual investigation*), numbered action steps, responsible role (tax / logistics / master data / AP-AR), a deadline **hint** (general, "check the national rules") and a confidence level (high / medium / low). *Needs manual investigation* only when no rule fits – then with a checklist.
 - **Rules**: *Missing in VAT* – the billing document / reference / PO is looked up in the **full VAT register** (all tax codes, all periods, all company codes): domestic / out-of-scope code (e.g. A1 → should be E1, JPK_V7 correction of that month), service code, unmapped code, other company code; not found → billing document not released to accounting (VBFA evidence) or vendor invoice not posted. *Missing in Intrastat* – plant never in the Intrastat report (plant not Intrastat-relevant), billing type never in the report (customizing), no report for the company × flow (threshold?), delivery in VBFA but not reported. *Value difference* – decomposed into statistical-value adjustment (freight / insurance, Incoterms; reclassified as correct when it explains the whole difference), FX rate (VAT vs Intrastat rate), quantity × price and missing billing items (gap in POSNR); otherwise the components with the largest driver. *Flow difference* – tax code against the document type (sales invoice with an acquisition code), return not flagged, wrong flow on the Intrastat line. Plus country difference (VAT ID country vs ship-to), period difference (billing vs posting date), repair (nature of transaction), master data (CN8 / net mass), own-goods transfer, unmapped tax code, and suggested pairs (same transaction without a document key, or in another month).

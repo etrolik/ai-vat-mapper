@@ -13,6 +13,7 @@ import re
 from abc import ABC, abstractmethod
 
 from vat_mapper.countries import CountryConfig, get_country
+from vat_mapper.i18n import norm_lang, tr
 from vat_mapper.models import InvoiceLine, LlmSuggestion, RuleResult, TaxCode
 from vat_mapper.rules import normalize_text
 
@@ -25,6 +26,9 @@ class LlmClient(ABC):
     """Interface that both the mock and the OpenAI client implement."""
 
     mode: str
+    # Language of the justification (v3.8.1): the UI passes the selected language. The mock keeps its
+    # Polish source texts by default; any text is shown in the UI language through vat_mapper.i18n.tr.
+    language: str = "pl"
 
     @abstractmethod
     def suggest(
@@ -40,7 +44,14 @@ class LlmClient(ABC):
         """
 
 
-def build_llm_client(mode: str | None = None) -> LlmClient:
+def build_llm_client(mode: str | None = None, language: str | None = None) -> LlmClient:
+    client = _build_llm_client(mode)
+    if language:
+        client.language = norm_lang(language)
+    return client
+
+
+def _build_llm_client(mode: str | None = None) -> LlmClient:
     """Create a client.
 
     mode:
@@ -88,6 +99,8 @@ class MockLlmClient(LlmClient):
     ) -> LlmSuggestion:
         country = country or get_country("PL")
         code, rate, confidence, justification = _mock_decide(invoice, rule, catalog, country)
+        if self.language != "pl":
+            justification = tr(justification, self.language)
         payload = {
             "tax_code": code,
             "rate": rate,
@@ -142,7 +155,7 @@ def _mock_decide(
         justification = (
             f"[MOCK] Reguły wskazały jedno traktowanie ({rule.treatment}). "
             f"Proponuję kod {item.code} ({item.description_pl}). {rule.notes}"
-        )
+        ).rstrip()
         return item.code, item.rate, confidence, justification
 
     # Several allowed codes (one per rate): pick the rate from the description.
@@ -212,13 +225,16 @@ Rules you must follow:
     "tax_code": "{example_code}",
     "rate": {example_rate},
     "confidence": 0.86,
-    "justification": "short explanation in Polish, 1-3 sentences"
+    "justification": "short explanation in {language}, 1-3 sentences"
   }}
-- justification must be short and factual. If the case is unusual, say so.
+- justification must be short and factual and written in {language}. If the case is unusual, say so.
 """.strip()
 
 
-def build_system_prompt(country: CountryConfig, catalog: dict[str, TaxCode]) -> str:
+LANGUAGE_NAMES = {"en": "English", "pl": "Polish"}
+
+
+def build_system_prompt(country: CountryConfig, catalog: dict[str, TaxCode], language: str = "pl") -> str:
     """The system prompt carries the country context (name, rules of the game)."""
 
     example = next(iter(catalog.values()))
@@ -227,6 +243,7 @@ def build_system_prompt(country: CountryConfig, catalog: dict[str, TaxCode]) -> 
         country_code=country.code,
         example_code=example.code,
         example_rate=f"{example.rate:g}",
+        language=LANGUAGE_NAMES[norm_lang(language)],
     )
 
 
@@ -261,7 +278,7 @@ class OpenAiLlmClient(LlmClient):
             response_format={"type": "json_object"},
             temperature=0,
             messages=[
-                {"role": "system", "content": build_system_prompt(country, catalog)},
+                {"role": "system", "content": build_system_prompt(country, catalog, self.language)},
                 {"role": "user", "content": user_prompt},
             ],
         )

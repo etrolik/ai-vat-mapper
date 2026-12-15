@@ -12,7 +12,7 @@ from datetime import date
 
 import pandas as pd
 
-from vat_mapper.sync.diagnose import DECISIONS, MANUAL
+from vat_mapper.sync.diagnose import DECISIONS, MANUAL, deadline_text
 from vat_mapper.sync.texts import CHECK, UNEXPLAINED
 
 OPEN, RESOLVED, CARRIED = "OPEN", "RESOLVED", "CARRIED_FORWARD"
@@ -52,7 +52,17 @@ def build(diag: pd.DataFrame, previous: pd.DataFrame | None = None, lang: str = 
         row.update(status=CARRIED, carried=True)
         rows.append(row)
     out = pd.DataFrame(rows, columns=LOG_COLS)
-    return normalise(out)
+    return localize(normalise(out), lg)
+
+
+def localize(log: pd.DataFrame, lang: str = "en") -> pd.DataFrame:
+    """The only free text the log derives (the deadline hint) in the selected language, from the codes of each row (v3.8.1).
+    Rows read from a CSV written in another language, and rows whose decision was changed, get the right hint."""
+    f = log.copy()
+    if len(f):
+        f["deadline"] = [deadline_text(d, dec, p, lang) or old for d, dec, p, old in
+                         zip(f["diagnosis"], f["decision"], f["proposed_decision"], f["deadline"])]
+    return f
 
 
 def normalise(log: pd.DataFrame) -> pd.DataFrame:
@@ -71,8 +81,9 @@ def normalise(log: pd.DataFrame) -> pd.DataFrame:
     return f[LOG_COLS].reset_index(drop=True)
 
 
-def to_csv(log: pd.DataFrame) -> bytes:
-    return normalise(log).to_csv(index=False).encode("utf-8-sig")
+def to_csv(log: pd.DataFrame, lang: str = "en") -> bytes:
+    """Technical column names and codes (language-neutral); the deadline hint in the selected language."""
+    return localize(normalise(log), "pl" if lang == "pl" else "en").to_csv(index=False).encode("utf-8-sig")
 
 
 def from_csv(data: bytes | str) -> pd.DataFrame:

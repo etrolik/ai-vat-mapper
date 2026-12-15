@@ -264,7 +264,7 @@ def test_log_csv_round_trip(diag):
     log = R.build(diag, today="2026-12-31")
     log.loc[0, ["status", "comment", "decision"]] = [R.RESOLVED, "Korekta JPK_V7, ok; \"quoted\"", D.VAT_CORR]
     back = R.from_csv(R.to_csv(log))
-    pd.testing.assert_frame_equal(back, R.normalise(log))
+    pd.testing.assert_frame_equal(back, R.localize(R.normalise(log)))  # v3.8.1: deadline follows the decision
     semi = R.normalise(log).to_csv(index=False, sep=";").encode("utf-8")
     assert R.from_csv(semi)["comment"].iloc[0] == log.loc[0, "comment"]
     with pytest.raises(ValueError):

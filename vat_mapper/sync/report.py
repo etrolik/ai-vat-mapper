@@ -5,6 +5,8 @@ from __future__ import annotations
 import io
 
 import pandas as pd
+
+from vat_mapper.i18n import tr_reasons
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -133,6 +135,8 @@ def localize(frame: pd.DataFrame, lang: str) -> pd.DataFrame:
         f.insert(list(f.columns).index("class") + 1, "class_text", f["class"].map(lambda c: CLASS_TEXT[lg].get(c, c)))
     if "match_key" in f:
         f.insert(list(f.columns).index("match_key") + 1, "match_key_text", f["match_key"].map(lambda k: LINK_TEXT[lg].get(k, k)))
+    if "hint" in f:  # engine hints are written in English - shown in the selected language (v3.8.1)
+        f["hint"] = f["hint"].map(lambda h: tr_reasons(h, lg))
     return f
 
 
@@ -153,7 +157,7 @@ def log_sheet(log: pd.DataFrame, lang: str) -> pd.DataFrame:
     lg = "pl" if lang == "pl" else "en"
     if log is None or log.empty:
         return pd.DataFrame(columns=LOG_SHEET_COLS)
-    f = rl.normalise(log)
+    f = rl.localize(rl.normalise(log), "pl" if lang == "pl" else "en")
     f["category_text"] = f["category"].map(lambda c: cat_label(c, lg))
     f["diagnosis_text"] = f["diagnosis"].map(lambda c: dg.diag_label(c, lg))
     f["confidence_text"] = f["confidence"].map(lambda c: dg.CONF_TEXT[lg].get(c, c))
@@ -200,7 +204,7 @@ def write_sync_report(res: engine.SyncResult, lang: str = "en", log: pd.DataFram
     kp = pd.DataFrame([(labels.get(key, key), val) for key, val in k.items()], columns=["metric", "value"])
     period = f"{res.period[0]} - {res.period[1]}"
     about = pd.DataFrame({"description": [
-        {"en": "VAT register <-> Intrastat sync (ai-vat-mapper v3.8.0)", "pl": "Synchronizacja rejestr VAT <-> Intrastat (ai-vat-mapper v3.8.0)"}[lg],
+        {"en": "VAT register <-> Intrastat sync (ai-vat-mapper v3.8.1)", "pl": "Synchronizacja rejestr VAT <-> Intrastat (ai-vat-mapper v3.8.1)"}[lg],
         {"en": f"Analysis period: {period}", "pl": f"Okres analizy: {period}"}[lg],
         ({"en": "Intrastat source: invoice-based (SAP standard - invoiced billing documents VBRK / VBRP, MIRO for arrivals). VAT and Intrastat cover the same invoices in the same month; the difference per country x month x flow is split into explained causes, items to check and unexplained items.",
           "pl": "Źródło Intrastat: z faktur (standard SAP - zafakturowane dokumenty VBRK / VBRP, MIRO dla przywozów). VAT i Intrastat obejmują te same faktury w tym samym miesiącu; różnica w podziale kraj x miesiąc x kierunek jest rozbita na przyczyny wyjaśnione, pozycje do sprawdzenia i niewyjaśnione."}

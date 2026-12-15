@@ -75,6 +75,7 @@ from vat_mapper.regression import (
     summarize,
     write_test_report,
 )
+from vat_mapper.i18n import tr, tr_reasons
 from vat_mapper.report import results_to_dataframe, write_report
 from vat_mapper.tabular import MAX_UPLOAD_MB, PROFILE_ROWS
 from vat_mapper.validate import MIN_ACCEPT_CONFIDENCE, STATUS_OK
@@ -464,6 +465,39 @@ T["pl"].update(
 )
 
 
+# v3.8.1: labels that used to be hard-coded in English (i18n audit)
+T["en"].update({
+    "kpi_lines": "Lines", "run_error": "Could not run the mapping",
+    "lbl_desc": "Description", "lbl_treat": "Rule engine treatment", "lbl_code": "Suggested code", "lbl_boxes": "boxes",
+    "lbl_just": "Justification", "lbl_flags": "Flags", "lbl_rule_notes": "Rule notes",
+    "rates_src": "Rates source", "checked_on": "Checked on", "catalog_title": "Tax-code catalog ({n} codes)",
+    "col_code": "code", "col_rate": "rate %", "col_label": "label", "col_side": "side", "col_treatment": "treatment",
+    "col_boxes": "return boxes", "col_valid": "valid", "col_description": "description",
+    "field_note": "(field) = no standard field in that system - the generic column name is kept.",
+    "field_note_is": "(field) = no standard field in that system - the generic column name is kept. Simplified, documented subset.",
+    "ai_lang_note": "The AI justifications were written while {lang} was selected – run the mapping again to get them in the selected language.",
+    "lang_en": "English", "lang_pl": "Polish",
+    "rt_scenario": "Scenario", "rt_inputs": "Inputs", "rt_supplier": "supplier", "rt_customer": "customer", "rt_ship": "ship",
+    "rt_product": "product", "rt_expected": "Expected", "rt_actual": "Actual", "rt_code": "code", "rt_rc": "reverse charge",
+    "rt_boxes": "boxes", "rt_likely": "Likely cause", "rt_wording": "Invoice wording",
+})
+T["pl"].update({
+    "kpi_lines": "Linie", "run_error": "Nie udało się uruchomić mapowania",
+    "lbl_desc": "Opis", "lbl_treat": "Traktowanie wg reguł", "lbl_code": "Proponowany kod", "lbl_boxes": "pola",
+    "lbl_just": "Uzasadnienie", "lbl_flags": "Flagi", "lbl_rule_notes": "Uwagi reguł",
+    "rates_src": "Źródło stawek", "checked_on": "Sprawdzono", "catalog_title": "Katalog kodów VAT ({n} kodów)",
+    "col_code": "kod", "col_rate": "stawka %", "col_label": "opis stawki", "col_side": "strona", "col_treatment": "traktowanie",
+    "col_boxes": "pola deklaracji", "col_valid": "okres ważności", "col_description": "opis",
+    "field_note": "(pole) = brak standardowego pola w tym systemie – zostaje ogólna nazwa kolumny.",
+    "field_note_is": "(pole) = brak standardowego pola w tym systemie – zostaje ogólna nazwa kolumny. Uproszczony, udokumentowany zakres.",
+    "ai_lang_note": "Uzasadnienia AI powstały przy wybranym języku: {lang} – uruchom mapowanie ponownie, aby dostać je w wybranym języku.",
+    "lang_en": "angielski", "lang_pl": "polski",
+    "rt_scenario": "Scenariusz", "rt_inputs": "Dane wejściowe", "rt_supplier": "dostawca", "rt_customer": "nabywca", "rt_ship": "wysyłka",
+    "rt_product": "produkt", "rt_expected": "Oczekiwane", "rt_actual": "Rzeczywiste", "rt_code": "kod", "rt_rc": "odwrotne obciążenie",
+    "rt_boxes": "pola", "rt_likely": "Prawdopodobna przyczyna", "rt_wording": "Adnotacja na fakturze",
+})
+
+
 def t(key: str) -> str:
     lang = st.session_state.get("lang", "en")
     return T.get(lang, T["en"]).get(key, T["en"][key])
@@ -525,6 +559,27 @@ def collect_rate_changes(configs: dict) -> list[tuple[str, str, str]]:
     return rows
 
 
+def localize_mapper_frame(df: pd.DataFrame, lang: str) -> pd.DataFrame:
+    """v3.8.1: flags, justification, status and notes in the selected language, resolved at render time."""
+    out = df.copy()
+    for col in ("flags", "justification", "status", "return_boxes_status", "rule_notes"):
+        if col in out.columns:
+            out[col] = [tr(v, lang) for v in out[col]]
+    return out
+
+
+def mapper_excel(run: dict, lang: str) -> bytes:
+    """Excel report of a mapping run in the selected language (built once per language)."""
+    key = "excel_" + lang
+    if key not in run:
+        if "results" not in run:
+            return run.get("excel", b"")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_report(run["results"], Path(tmp) / "vat_mapping_report.xlsx", lang=lang, **run["excel_args"])
+            run[key] = path.read_bytes()
+    return run[key]
+
+
 def status_style(value: str) -> str:
     if value == STATUS_OK:
         return "background-color: #C6EFCE"
@@ -567,6 +622,10 @@ def go_dashboard() -> None:
     st.session_state.pop("_auto_open", None)
 
 
+def _lang_changed() -> None:
+    st.session_state.lang = "en" if st.session_state.get("lang_radio") == "EN" else "pl"
+
+
 def language_bar() -> None:
     left, right = st.columns([5, 1])
     with right:
@@ -578,6 +637,7 @@ def language_bar() -> None:
             horizontal=True,
             label_visibility="collapsed",
             key="lang_radio",
+            on_change=_lang_changed,
         )
         st.session_state.lang = "en" if choice == "EN" else "pl"
 
@@ -782,9 +842,25 @@ MAPPER_MAX_LINES_AI = 300  # OpenAI mode: one API call per line
 STATUS_ICON = {FOUND: "✅", FOUND_ALIAS: "✅", MAPPED: "🔗", MISSING_REQUIRED: "❌", MISSING_OPTIONAL: "⚪"}
 
 
-def preset_label(key: str) -> str:
-    labels = PRESET_LABELS_PL if st.session_state.get("lang") == "pl" else PRESET_LABELS
+def preset_label(key: str, lang: str | None = None) -> str:
+    lang = lang or st.session_state.get("lang")
+    labels = PRESET_LABELS_PL if lang == "pl" else PRESET_LABELS
     return labels.get(key, key)
+
+
+def lang_sticky(key: str) -> None:
+    """v3.8.1: a selectbox keeps its selection by the displayed label - re-apply the selection after a language switch."""
+    ss = st.session_state
+    lang = ss.get("lang", "en")
+    shadow, mark = f"_keep_{key}", f"_keep_lang_{key}"
+    if ss.get(mark) not in (None, lang) and shadow in ss:
+        ss[key] = ss[shadow]
+    ss[mark] = lang
+
+
+def lang_keep(key: str) -> None:
+    if key in st.session_state:
+        st.session_state[f"_keep_{key}"] = st.session_state[key]
 
 
 def erp_sample_path(kind: str, preset: str) -> Path | None:
@@ -810,16 +886,19 @@ def system_selector(prefix: str, on_change) -> tuple[str, str]:
     """Source / target system select box + optional free-text system name."""
     c1, c2 = st.columns([3, 3])
     with c1:
-        st.selectbox(t("sys_select"), PRESET_KEYS, format_func=preset_label, key=f"{prefix}_preset",
+        lang_sticky(f"{prefix}_preset")
+        st.selectbox(t("sys_select"), PRESET_KEYS, format_func=lambda k, lg=st.session_state.get("lang", "en"): preset_label(k, lg), key=f"{prefix}_preset",
                      on_change=on_change, help=t("sys_help"))
     with c2:
         st.text_input(t("sys_name"), key=f"{prefix}_sysname", placeholder=t("sys_name_ph"))
     with st.expander(t("map_table_title")):
-        table = mapping_table()
-        table.columns = ["description", "generic"] + [PRESET_LABELS[k] for k in PRESETS if k != "generic"]
+        lg = st.session_state.get("lang", "en")
+        table = mapping_table(lang=lg)
+        table.columns = [t("col_description"), preset_label("generic", lg)] + [PRESET_LABELS[k] for k in PRESETS if k != "generic"]
         st.dataframe(table, hide_index=True, width="stretch")
-        st.caption("(field) = no standard field in that system - the generic column name is kept. "
+        st.caption(t("field_note") + " "
                    + " · ".join(f"{p.label}: {p.tables}" for k, p in PRESETS.items() if k != "generic"))
+    lang_keep(f"{prefix}_preset")
     return st.session_state[f"{prefix}_preset"], st.session_state.get(f"{prefix}_sysname", "") or ""
 
 
@@ -895,7 +974,7 @@ def field_check_panel(prefix: str, kind: str, data: bytes, name: str, system_nam
                     "required": p["required"],
                     "file_column": p["file_column"],
                     "confidence": f"{p['confidence']:.2f} ({confidence_label(p['confidence'])})" if p["file_column"] else "–",
-                    "reason": p["reason"],
+                    "reason": tr_reasons(p["reason"], st.session_state.get("lang", "en")),
                 }
                 for p in proposals
             ])
@@ -930,7 +1009,7 @@ def field_check_panel(prefix: str, kind: str, data: bytes, name: str, system_nam
         st.button(t("fc_switch").format(detected=preset_label(detected)), key=f"{prefix}_switch",
                   on_click=_switch_preset, args=(prefix, detected))
     rows = check["rows"].copy()
-    rows["status"] = rows["status"].map(lambda s: f"{STATUS_ICON.get(s, '')} {s}")
+    rows["status"] = rows["status"].map(lambda s: f"{STATUS_ICON.get(s, '')} {tr(s, st.session_state.get('lang', 'en'))}")
     column_config = {
         "description": st.column_config.TextColumn(t("col_desc")),
         "field_code": st.column_config.TextColumn(t("col_code")),
@@ -1044,28 +1123,28 @@ def render_country() -> None:
     with st.expander(t("module_details")):
         st.markdown(f"**{form_short(country)}** — {country.return_name}")
         st.dataframe(
-            pd.DataFrame(country.rates).rename(columns={"rate": "rate %", "label": "label"}),
+            pd.DataFrame(country.rates).rename(columns={"rate": t("col_rate"), "label": t("col_label")}),
             hide_index=True,
             width="stretch",
         )
         source = country.rates_source
-        st.markdown(f"**Rates source:** {source.get('url', 'n/a')}  \n**Checked on:** {source.get('checked_on', 'n/a')}")
+        st.markdown(f"**{t('rates_src')}:** {source.get('url', 'n/a')}  \n**{t('checked_on')}:** {source.get('checked_on', 'n/a')}")
         if country.unverified:
             st.markdown("**" + t("not_verified") + ":**  \n" + "  \n".join(f"- {u}" for u in country.unverified))
         st.warning(f"{t('check_before')}: {country.check_before_use}")
         catalog = load_catalog(country.catalog_path)
-        st.markdown(f"**Tax-code catalog ({len(catalog)} codes):**")
+        st.markdown(f"**{t('catalog_title').format(n=len(catalog))}:**")
         st.dataframe(
             pd.DataFrame(
                 [
                     {
-                        "code": c.code,
-                        "rate %": c.rate,
-                        "side": c.side,
-                        "treatment": c.treatment,
-                        "return boxes": c.return_boxes,
-                        "valid": f"{c.valid_from or ''} – {c.valid_to or ''}" if (c.valid_from or c.valid_to) else "",
-                        "description": c.description_pl if st.session_state.lang == "pl" else c.description_en,
+                        t("col_code"): c.code,
+                        t("col_rate"): c.rate,
+                        t("col_side"): c.side,
+                        t("col_treatment"): c.treatment,
+                        t("col_boxes"): c.return_boxes,
+                        t("col_valid"): f"{c.valid_from or ''} – {c.valid_to or ''}" if (c.valid_from or c.valid_to) else "",
+                        t("col_description"): c.description_pl if st.session_state.lang == "pl" else c.description_en,
                     }
                     for c in catalog.values()
                 ]
@@ -1194,7 +1273,7 @@ def render_country() -> None:
 
     if run_clicked and ready:
         try:
-            client = build_llm_client(mode)
+            client = build_llm_client(mode, language=st.session_state.get("lang", "en"))
             with st.spinner("…"):
                 results, _, client = map_invoices(
                     invoices_path=input_path,
@@ -1206,39 +1285,39 @@ def render_country() -> None:
                     mapping=fc["mapping"],
                     sheet=fc["sheet"],
                 )
-                with tempfile.TemporaryDirectory() as tmp:
-                    report_file = write_report(
-                        results, Path(tmp) / "vat_mapping_report.xlsx", llm_mode=client.mode, country=country,
-                        preset=preset, mapping=fc["mapping"] if preset == OTHER_KEY else None,
-                        descriptions=bool(st.session_state.get("map_desc_row", True)), system_label=system_name,
-                    )
-                    report_bytes = report_file.read_bytes()
             st.session_state["run"] = {
                 "country": country.code,
                 "mode": client.mode,
                 "frame": results_to_dataframe(results, country),
                 "boxes_verified": country.return_boxes_verified,
-                "excel": report_bytes,
+                "results": results,
+                "excel_args": dict(llm_mode=client.mode, country=country, preset=preset,
+                                   mapping=fc["mapping"] if preset == OTHER_KEY else None,
+                                   descriptions=bool(st.session_state.get("map_desc_row", True)), system_label=system_name),
+                "lang": st.session_state.get("lang", "en"),
                 "preset": preset,
                 "mapping": fc["mapping"],
             }
         except Exception as exc:  # show a friendly message instead of a stack trace
             st.session_state.pop("run", None)
-            st.error(f"Could not run the mapping: {exc}")
+            st.error(f"{t('run_error')}: {exc}")
 
     # Step 3
     run = st.session_state.get("run")
     if run and run.get("country") == country.code:
         frame: pd.DataFrame = run["frame"]
         st.subheader(t("step3"))
+        lang = st.session_state.get("lang", "en")
         if run["mode"] == "MOCK":
             st.info(t("mock_info"))
+        elif run.get("lang", lang) != lang:
+            st.caption(t("ai_lang_note").format(lang=t("lang_" + run.get("lang", "en"))))
         ok_count = int((frame["status"] == STATUS_OK).sum())
         review_count = len(frame) - ok_count
         total_net = float(frame["net_amount"].sum())
         currency = frame["currency"].iloc[0] if "currency" in frame.columns and len(frame) else ""
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Lines", len(frame))
+        c1.metric(t("kpi_lines"), len(frame))
         c2.metric(t("kpi_ok"), ok_count)
         c3.metric(t("kpi_review"), review_count)
         c4.metric(t("kpi_net"), f"{total_net:,.2f} {currency}".strip())
@@ -1283,7 +1362,8 @@ def render_country() -> None:
             "invoice_id", "description", "net_amount", "rule_treatment", "suggested_tax_code",
             "suggested_rate", "return_boxes", "return_boxes_status", "confidence", "status", "flags",
         ]
-        shown, config, names = labelled_table(view[columns].head(2000), run.get("preset", "generic"), run.get("mapping"))
+        shown, config, names = labelled_table(localize_mapper_frame(view[columns].head(2000), lang),
+                                              run.get("preset", "generic"), run.get("mapping"))
         fmt = {"net_amount": "{:,.2f}", "suggested_rate": "{:g}", "confidence": "{:.2f}"}
         st.dataframe(
             shown.style.map(status_style, subset=[names.get("status", "status")])
@@ -1295,7 +1375,7 @@ def render_country() -> None:
 
         st.download_button(
             t("download"),
-            data=run["excel"],
+            data=mapper_excel(run, lang),
             file_name=f"vat_mapping_report_{run['country'].lower()}_{run.get('preset', 'generic')}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             type="primary",
@@ -1303,14 +1383,14 @@ def render_country() -> None:
 
         with st.expander(t("inspect")):
             choice = st.selectbox(t("invoice"), list(frame["invoice_id"]), key="inspect_inv")
-            row = frame[frame["invoice_id"] == choice].iloc[0]
-            st.markdown(f"**Description:** {row['description']}")
-            st.markdown(f"**Rule engine treatment:** `{row['rule_treatment']}`")
+            row = localize_mapper_frame(frame[frame["invoice_id"] == choice], lang).iloc[0]
+            st.markdown(f"**{t('lbl_desc')}:** {row['description']}")
+            st.markdown(f"**{t('lbl_treat')}:** `{row['rule_treatment']}`")
             st.markdown(
-                f"**Suggested code:** `{row['suggested_tax_code']}` ({row['suggested_rate']}%) – boxes: {row['return_boxes']}"
+                f"**{t('lbl_code')}:** `{row['suggested_tax_code']}` ({row['suggested_rate']}%) – {t('lbl_boxes')}: {row['return_boxes']}"
             )
-            st.markdown(f"**Justification:** {row['justification']}")
-            st.markdown(f"**Flags:** {row['flags'] or '—'}")
+            st.markdown(f"**{t('lbl_just')}:** {row['justification']}")
+            st.markdown(f"**{t('lbl_flags')}:** {row['flags'] or '—'}")
 
     st.caption(t("footer"))
 
@@ -1414,12 +1494,14 @@ def render_regression() -> None:
     st.subheader(t("rt_step1"))
     scope_col, _ = st.columns([2, 3])
     with scope_col:
+        lang_sticky("rt_scope")
         st.selectbox(
             t("rt_scope"),
             ["ALL"] + CODES,
-            format_func=lambda cc: "🇪🇺  " + t("rt_all") if cc == "ALL" else country_label(CONFIGS[cc]),
+            format_func=lambda cc, lg=st.session_state.get("lang", "en"): "🇪🇺  " + T[lg]["rt_all"] if cc == "ALL" else country_label(CONFIGS[cc], lg),
             key="rt_scope",
         )
+        lang_keep("rt_scope")
     codes = rt_scope_codes()
     scope_key = ",".join(codes) + "|" + preset
     pack = cached_pack(tuple(codes))
@@ -1661,32 +1743,32 @@ def render_regression_results(result: dict, multi: bool) -> None:
 
     with st.expander(t("rt_inspect")):
         failing = list(results.loc[results["status"] != PASS, "scenario_id"]) or list(results["scenario_id"])
-        choice = st.selectbox("Scenario", failing, key="rt_inspect_id")
+        choice = st.selectbox(t("rt_scenario"), failing, key="rt_inspect_id")
         pack = cached_pack(tuple(rt_scope_codes()))
         scen = pack[pack["scenario_id"] == choice].iloc[0]
         res = results[results["scenario_id"] == choice].iloc[0]
         st.markdown(f"**{scen['title']}**  \n{scen['category']} · {scen['transaction_type']} · {scen['goods_or_services']}")
         st.markdown(
-            f"**Inputs:** supplier {scen['supplier_country']} → customer {scen['customer_country']} · ship "
+            f"**{t('rt_inputs')}:** {t('rt_supplier')} {scen['supplier_country']} → {t('rt_customer')} {scen['customer_country']} · {t('rt_ship')} "
             f"{scen['ship_from_country']} → {scen['ship_to_country']} · {scen['customer_type']} · VAT ID: "
-            f"{scen['customer_vat_id']} · product: {scen['product_category']}"
+            f"{scen['customer_vat_id']} · {t('rt_product')}: {scen['product_category']}"
         )
         st.markdown(
-            f"**Expected:** code `{scen['expected_tax_code'] or '—'}` · {scen['expected_rate']:g}% · reverse charge "
-            f"{'Y' if scen['expected_reverse_charge'] else 'N'} · boxes: {scen['expected_return_boxes'] or '—'}"
+            f"**{t('rt_expected')}:** {t('rt_code')} `{scen['expected_tax_code'] or '—'}` · {scen['expected_rate']:g}% · {t('rt_rc')} "
+            f"{'Y' if scen['expected_reverse_charge'] else 'N'} · {t('rt_boxes')}: {scen['expected_return_boxes'] or '—'}"
         )
         actual_rate = "—" if pd.isna(res["actual_rate"]) else f"{res['actual_rate']:g}%"
         actual_rc = "—" if res["actual_reverse_charge"] is None or pd.isna(res["actual_reverse_charge"]) else (
             "Y" if res["actual_reverse_charge"] else "N"
         )
         st.markdown(
-            f"**Actual:** code `{res['actual_tax_code'] or '—'}` · {actual_rate} · reverse charge {actual_rc} → "
+            f"**{t('rt_actual')}:** {t('rt_code')} `{res['actual_tax_code'] or '—'}` · {actual_rate} · {t('rt_rc')} {actual_rc} → "
             f"**{res['status']}**"
         )
         if res["likely_cause"]:
-            st.markdown(f"**Likely cause:** {res['likely_cause']}")
+            st.markdown(f"**{t('rt_likely')}:** {res['likely_cause']}")
         if scen["expected_invoice_wording"]:
-            st.markdown(f"**Invoice wording:** {scen['expected_invoice_wording']}")
+            st.markdown(f"**{t('rt_wording')}:** {scen['expected_invoice_wording']}")
         if scen["notes"]:
             st.caption(scen["notes"])
 
@@ -1969,15 +2051,18 @@ def render_intrastat() -> None:
     st.subheader(t("is_step1"))
     c1, c2 = st.columns([3, 3])
     with c1:
-        st.selectbox(t("sys_select"), PRESET_KEYS, format_func=preset_label, key="is_preset", on_change=_is_reset,
+        lang_sticky("is_preset")
+        st.selectbox(t("sys_select"), PRESET_KEYS, format_func=lambda k, lg=st.session_state.get("lang", "en"): preset_label(k, lg),
+                     key="is_preset", on_change=_is_reset,
                      help=t("sys_help"))
     with c2:
         st.text_input(t("sys_name"), key="is_sysname", placeholder=t("sys_name_ph"))
+    lang_keep("is_preset")
     preset = st.session_state.get("is_preset", "generic")
     system_name = st.session_state.get("is_sysname", "") or ""
     with st.expander(t("is_fields_title")):
         st.dataframe(is_field_table(), hide_index=True, width="stretch")
-        st.caption("(field) = no standard field in that system - the generic column name is kept. Simplified, documented subset.")
+        st.caption(t("field_note_is"))
 
     # Step 2 - lines
     st.subheader(t("is_step2"))
@@ -2025,7 +2110,7 @@ def render_intrastat() -> None:
                 {"description": is_fields.describe(p["internal_field"], lang), "internal_field": p["internal_field"],
                  "required": p["required"], "file_column": p["file_column"],
                  "confidence": f"{p['confidence']:.2f} ({confidence_label(p['confidence'])})" if p["file_column"] else "–",
-                 "reason": p["reason"]}
+                 "reason": tr_reasons(p["reason"], st.session_state.get("lang", "en"))}
                 for p in proposals
             ])
             edited = st.data_editor(
@@ -2057,7 +2142,7 @@ def render_intrastat() -> None:
         st.button(t("fc_switch").format(detected=preset_label(detected)), key="is_switch",
                   on_click=_switch_preset, args=("is", detected))
     rows = check["rows"].copy()
-    rows["status"] = rows["status"].map(lambda s: f"{STATUS_ICON.get(s, '')} {s}")
+    rows["status"] = rows["status"].map(lambda s: f"{STATUS_ICON.get(s, '')} {tr(s, st.session_state.get('lang', 'en'))}")
     with st.expander(t("fc_title") + f" · {int((check['rows']['file_column'] != '').sum())}/{len(rows)}", expanded=not check["ok"]):
         st.dataframe(rows, hide_index=True, width="stretch", column_config={
             "description": st.column_config.TextColumn(t("col_desc")), "field_code": st.column_config.TextColumn(t("col_code")),
@@ -2589,12 +2674,17 @@ def sy_log_ui(res) -> pd.DataFrame:
         ss.sy_log_prev, ss.sy_log_ignore = None, ss.get("sy_log_prev_dig")
         ss.sy_log_prev_dig = None
         ss.sy_log_n = ss.get("sy_log_n", 0) + 1
-    sig = f"{ss.get('sy_res_key', '')}|{ss.get('sy_log_prev_dig')}|{ss.get('sy_log_n', 0)}|{lang}"
+    # v3.8.1: the log is language-neutral (codes); switching the language keeps the edits and only re-renders the texts
+    sig = f"{ss.get('sy_res_key', '')}|{ss.get('sy_log_prev_dig')}|{ss.get('sy_log_n', 0)}"
     if ss.get("sy_log_sig") != sig:
         ss.sy_log_base = sy_log.build(diag, ss.get("sy_log_prev"), lang)
         ss.sy_log_sig = sig
         ss.sy_log_ver = ss.get("sy_log_ver", 0) + 1
-    base = ss.sy_log_base
+    elif ss.get("sy_log_lang") != lang and ss.get("sy_log_current") is not None:
+        ss.sy_log_base = ss.sy_log_current.copy()  # carry the edits made in the other language
+        ss.sy_log_ver = ss.get("sy_log_ver", 0) + 1
+    ss.sy_log_lang = lang
+    base = sy_log.localize(ss.sy_log_base, lang)
     if ss.get("sy_log_prev") is not None:
         st.success(t("sy_log_loaded").format(n=len(base), c=int(base["carried"].sum())))
     dec_lbl = {c: sy_diag.decision_label(c, lang) for c in sy_diag.DECISIONS}
@@ -2620,6 +2710,7 @@ def sy_log_ui(res) -> pd.DataFrame:
     log["comment"] = edited[t("sy_col_comment")].fillna("").astype(str).values
     changed = (log["decision"] != base["decision"]) | (log["status"] != base["status"]) | (log["comment"] != base["comment"])
     log.loc[changed, "updated"] = pd.Timestamp.today().strftime("%Y-%m-%d")
+    log = sy_log.localize(log, lang)  # deadline follows a changed decision
     ss.sy_log_current = log
     k = sy_log.kpis(log)
     c = st.columns(4)
@@ -2628,7 +2719,7 @@ def sy_log_ui(res) -> pd.DataFrame:
     c[2].metric(t("sy_k_open"), sy_eur(k["open_abs"]))
     c[3].metric(t("sy_k_carried"), sy_eur(k["carried_abs"]))
     st.caption(t("sy_log_counts").format(r=k["resolved_items"], n=k["items"], o=k["open_items"], c=k["carried_items"]))
-    st.download_button(t("sy_log_dl"), data=sy_log.to_csv(log), file_name=f"resolution_log_{res.period[1]}.csv", mime="text/csv", key="sy_log_dl")
+    st.download_button(t("sy_log_dl"), data=sy_log.to_csv(log, lang), file_name=f"resolution_log_{res.period[1]}.csv", mime="text/csv", key="sy_log_dl")
     return log
 
 

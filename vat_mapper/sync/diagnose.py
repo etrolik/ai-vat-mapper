@@ -136,6 +136,22 @@ def _steps(items: list[str]) -> str:
     return " ".join(f"{k}) {s}" for k, s in enumerate(items, start=1))
 
 
+# deadline hint of a diagnosis that differs from the general hint of its decision (used while the decision is the proposed one)
+DEADLINE_OVERRIDE = {
+    "PD_POSTING_PERIOD": ("Hint: if the VAT belongs to the billing month, correct that month's VAT return; check the national tax-point rules.",
+                          "Wskazówka: jeśli VAT należy do miesiąca wystawienia faktury, skoryguj deklarację za ten miesiąc; sprawdź krajowe zasady powstania obowiązku."),
+}
+
+
+def deadline_text(diagnosis: str, decision: str, proposed: str | None = None, lang: str = "en") -> str:
+    """Deadline hint in the selected language, resolved at render time from codes (v3.8.1) - follows a changed decision."""
+    i = 1 if lang == "pl" else 0
+    if diagnosis in DEADLINE_OVERRIDE and (proposed is None or decision == proposed):
+        return DEADLINE_OVERRIDE[diagnosis][i]
+    spec = DEADLINE.get(decision)
+    return spec[i] if spec else ""
+
+
 def _out(code, decision, owner, conf, reason, actions, evidence="", deadline=None):
     return dict(diagnosis=code, decision=decision, owner=owner, confidence=conf, reason_en=reason[0], reason_pl=reason[1],
                 actions_en=_steps(actions[0]), actions_pl=_steps(actions[1]), evidence=evidence,
@@ -550,8 +566,7 @@ def _period_diff(ctx: _Ctx, a: pd.DataFrame, b: pd.DataFrame) -> dict:
                   f"if the tax point is in {vm}: document it – the Intrastat month stays {im}", "set the period-end cut-off: release billing documents to accounting on the billing date"],
                  ["potwierdź datę wystawienia faktury i moment powstania obowiązku VAT", f"jeśli obowiązek powstał w {im}: ujmij ją w deklaracji / JPK_V7 za {im} (korekta {im}) i nie ujmuj w {vm}",
                   f"jeśli obowiązek powstał w {vm}: udokumentuj – miesiąc Intrastat zostaje {im}", "ustaw cut-off na koniec miesiąca: przekazuj faktury do księgowości w dniu wystawienia"]), ev,
-                deadline=("Hint: if the VAT belongs to the billing month, correct that month's VAT return; check the national tax-point rules.",
-                          "Wskazówka: jeśli VAT należy do miesiąca wystawienia faktury, skoryguj deklarację za ten miesiąc; sprawdź krajowe zasady powstania obowiązku."))
+                deadline=DEADLINE_OVERRIDE["PD_POSTING_PERIOD"])
 
 
 def _repair(ctx: _Ctx, r) -> dict:
@@ -728,6 +743,27 @@ def diagnose(res, months=None) -> pd.DataFrame:
     return out[DIAG_COLS].reset_index(drop=True)
 
 
+# evidence lines are SAP field names, document numbers and amounts with a few connecting words - those words in Polish
+_EVIDENCE_PL = [
+    ("Intrastat arrival", "Intrastat przywóz"), ("Intrastat dispatch", "Intrastat wywóz"), ("suggested pair", "proponowana para"),
+    ("Intrastat line", "linia Intrastat"), ("stat. value", "wart. stat."), ("invoice value", "wartość faktury"),
+    (" rate VAT ", " kurs VAT "), ("qty VAT", "ilość VAT"), ("· items ", "· pozycje "), ("VAT register:", "rejestr VAT:"),
+    ("Intrastat country", "kraj Intrastat"), ("· country ", "· kraj "), ("VAT ID", "NIP UE"),
+    ("related service invoice", "powiązana faktura za usługę"), ("Intrastat billing date", "data faktury w Intrastat"),
+    ("· material ", "· materiał "), ("net kg", "masa netto kg"), ("· plant ", "· zakład "), ("(empty)", "(puste)"),
+    ("(blank)", "(puste)"), ("Intrastat flow", "kierunek Intrastat"), ("-> flow", "-> kierunek"),
+]
+
+
+def evidence_text(text: str, lang: str = "en") -> str:
+    """Evidence line in the selected language (codes and numbers stay as they are)."""
+    if lang != "pl" or not isinstance(text, str):
+        return text
+    for en, pl in _EVIDENCE_PL:
+        text = text.replace(en, pl)
+    return text
+
+
 def localize(diag: pd.DataFrame, lang: str = "en") -> pd.DataFrame:
     """Readable view in one language: category, diagnosis, decision, owner and confidence as text."""
     lg = "pl" if lang == "pl" else "en"
@@ -740,6 +776,7 @@ def localize(diag: pd.DataFrame, lang: str = "en") -> pd.DataFrame:
     f["reason"] = f[f"reason_{lg}"]
     f["actions"] = f[f"actions_{lg}"]
     f["deadline"] = f[f"deadline_{lg}"]
+    f["evidence"] = f["evidence"].map(lambda e: evidence_text(e, lg))
     return f
 
 

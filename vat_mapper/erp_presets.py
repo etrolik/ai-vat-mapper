@@ -808,7 +808,7 @@ def field_check_excel(check: dict, system_label: str = "") -> bytes:
     return buffer.getvalue()
 
 
-def mapping_table(extra: tuple[str, ...] = ("suggested_tax_code", "suggested_rate")) -> pd.DataFrame:
+def mapping_table(extra: tuple[str, ...] = ("suggested_tax_code", "suggested_rate"), lang: str = "en") -> pd.DataFrame:
     """Field mapping table: one row per internal field, one column per preset (README and UI)."""
     internals: list[str] = []
     for required, optional in KINDS.values():
@@ -818,7 +818,7 @@ def mapping_table(extra: tuple[str, ...] = ("suggested_tax_code", "suggested_rat
     internals += [e for e in extra if e not in internals]
     rows = []
     for i in internals:
-        row = {"description": describe(i), "generic": i}
+        row = {"description": describe(i, lang), "generic": i}
         for key, p in PRESETS.items():
             if key != "generic":
                 row[key] = p.fields[i].code if i in p.fields else f"({i})"
