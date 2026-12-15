@@ -24,7 +24,24 @@ from dotenv import load_dotenv
 from vat_mapper.catalog import load_catalog
 from vat_mapper.countries import GENERIC_SAMPLE, get_country, list_countries
 from vat_mapper.llm import build_llm_client
+from vat_mapper import __version__
 from vat_mapper.pipeline import map_invoices
+from vat_mapper.regression import (
+    FAIL,
+    MISSING,
+    PASS,
+    cause_counts,
+    compare_results,
+    generate_pack,
+    load_actual,
+    rules_snapshot,
+    sample_actual_results,
+    scenario_pack_csv,
+    scenario_pack_excel,
+    short_cause,
+    summarize,
+    write_test_report,
+)
 from vat_mapper.report import results_to_dataframe, write_report
 from vat_mapper.validate import MIN_ACCEPT_CONFIDENCE, STATUS_OK
 
@@ -221,6 +238,95 @@ T = {
 }
 
 
+# Labels of the Tax Engine Regression Testing page (v3.4).
+T["en"].update(
+    {
+        "rt_nav_title": "🧪 New: Tax Engine Regression Testing",
+        "rt_nav_text": (
+            "Connectors between SAP / Oracle and tax engines (Vertex, ONESOURCE, Avalara) are standard - proving "
+            "that the engine still returns the right VAT after a configuration change, a rate update or an "
+            "S/4HANA migration is not. Generate EU-27 test scenarios, compare the engine's answers and get a "
+            "pass/fail report with likely causes."
+        ),
+        "rt_open": "Open regression testing",
+        "rt_title": "Tax Engine Regression Testing",
+        "rt_intro": (
+            "Check that a tax engine or ERP still determines VAT correctly. Step 1 builds a scenario pack of key "
+            "EU VAT cases with the expected tax code, rate, reverse-charge flag, return boxes and invoice wording "
+            "from this app's country modules. Step 2 loads the engine's actual results. Step 3 compares them "
+            "scenario by scenario and explains the likely cause of each failure."
+        ),
+        "rt_snapshot": "Rules snapshot",
+        "rt_snapshot_text": (
+            "expected outcomes come from the country modules (rates from EU TEDB, return boxes from official "
+            "forms where verified). Rules change - check before use."
+        ),
+        "rt_step1": "Step 1 — Generate the scenario pack",
+        "rt_scope": "Reporting country",
+        "rt_all": "All EU-27 countries",
+        "rt_k_scen": "Scenarios",
+        "rt_k_countries": "Countries",
+        "rt_k_types": "Scenario types",
+        "rt_dl_pack_xlsx": "Download scenario pack (Excel)",
+        "rt_dl_pack_csv": "Download scenario pack (CSV)",
+        "rt_pack_caption": (
+            "The Excel pack has a Scenarios sheet for your test harness, an empty Actual_results sheet to fill "
+            "and an About sheet with the snapshot date."
+        ),
+        "rt_step2": "Step 2 — Load the tax engine's actual results",
+        "rt_use_sample": "Use sample engine results (with deliberate errors)",
+        "rt_upload": "Or upload a CSV / XLSX export from your tax engine or ERP",
+        "rt_upload_help": (
+            "Columns: scenario_id, actual_tax_code, actual_rate, actual_reverse_charge (Y/N). Common names such "
+            "as tax_code, rate or rc_flag are accepted."
+        ),
+        "rt_sample_loaded": "Sample engine export loaded: mostly correct, with realistic mistakes (missed rate changes, missing reverse charge, wrong place of supply, wrong code mapping, a scenario not run).",
+        "rt_file_loaded": "Actual results file loaded",
+        "rt_step3": "Step 3 — Compare expected vs actual",
+        "rt_run": "Run regression test",
+        "rt_need": "Load actual results in step 2 first.",
+        "rt_passed": "Passed",
+        "rt_failed": "Failed",
+        "rt_not_run": "Not run",
+        "rt_pass_rate": "Pass rate",
+        "rt_map_title": "Pass rate by country",
+        "rt_causes": "Likely causes of failures",
+        "rt_no_fail": "All scenarios passed.",
+        "rt_show": "Show",
+        "rt_show_fail": "Only failures",
+        "rt_show_all": "All scenarios",
+        "rt_download": "Download test report (Excel)",
+        "rt_inspect": "Inspect a scenario",
+        "rt_error": "Could not read the actual results",
+    }
+)
+T["pl"].update(
+    {
+        "rt_nav_title": "🧪 Nowość: testy regresji tax engine'u",
+        "rt_nav_text": (
+            "Konektory SAP / Oracle do tax engine'ów (Vertex, ONESOURCE, Avalara) są standardem - sprawdzenie, "
+            "czy po zmianie konfiguracji, aktualizacji stawek lub migracji do S/4HANA engine dalej zwraca "
+            "właściwy VAT, już nie. Wygeneruj scenariusze testowe dla UE-27, porównaj odpowiedzi engine'u i "
+            "pobierz raport z wynikiem i prawdopodobną przyczyną błędów."
+        ),
+        "rt_open": "Otwórz testy regresji",
+        "rt_title": "Testy regresji tax engine'u",
+        "rt_step1": "Krok 1 — Wygeneruj pakiet scenariuszy",
+        "rt_scope": "Kraj podatnika",
+        "rt_all": "Wszystkie kraje UE-27",
+        "rt_step2": "Krok 2 — Wczytaj wyniki z tax engine'u",
+        "rt_use_sample": "Użyj przykładowych wyników (z celowymi błędami)",
+        "rt_step3": "Krok 3 — Porównaj oczekiwane i rzeczywiste",
+        "rt_run": "Uruchom test regresji",
+        "rt_passed": "Zgodne",
+        "rt_failed": "Błędne",
+        "rt_not_run": "Brak wyniku",
+        "rt_pass_rate": "Zgodność",
+        "rt_download": "Pobierz raport testów (Excel)",
+    }
+)
+
+
 def t(key: str) -> str:
     lang = st.session_state.get("lang", "en")
     return T.get(lang, T["en"]).get(key, T["en"][key])
@@ -312,6 +418,10 @@ def go_to(cc: str) -> None:
     st.session_state.pop("run", None)
     st.session_state.pop("input_kind", None)
     st.session_state.pop("upload_path", None)
+
+
+def go_regression() -> None:
+    st.session_state.view = "regression"
 
 
 def go_dashboard() -> None:
@@ -417,6 +527,16 @@ def render_dashboard() -> None:
     k2.metric(t("kpi_verified"), str(N_VERIFIED), help=t("kpi_help_verified"))
     k3.metric(t("kpi_changes"), str(len(CHANGES)), help=t("kpi_help_changes"))
 
+    with st.container(border=True):
+        text_col, button_col = st.columns([5, 1], vertical_alignment="center")
+        with text_col:
+            st.markdown(f"**{t('rt_nav_title')}**")
+            st.caption(t("rt_nav_text"))
+        with button_col:
+            if st.button(t("rt_open"), type="primary", key="open_regression", width="stretch"):
+                go_regression()
+                st.rerun()
+
     map_col, list_col = st.columns([3, 2], vertical_alignment="top")
     with map_col:
         st.subheader(t("map_title"))
@@ -493,7 +613,7 @@ def render_dashboard() -> None:
                 go_to(cc)
                 st.rerun()
 
-    st.caption(t("footer"))
+    st.caption(f"{t('footer')} · v{__version__}")
 
 
 # ---------------------------------------------------------------------------
@@ -761,9 +881,325 @@ def render_country() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Tax Engine Regression Testing view (v3.4)
+# ---------------------------------------------------------------------------
+@st.cache_data(show_spinner=False)
+def cached_pack(codes: tuple[str, ...]) -> pd.DataFrame:
+    return generate_pack(list(codes))
+
+
+def rt_status_style(value: str) -> str:
+    if value == PASS:
+        return "background-color: #C6EFCE"
+    if value == MISSING:
+        return "background-color: #FFEB9C"
+    return "background-color: #FFC7CE"
+
+
+def rt_rate_style(value) -> str:
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return ""
+    if value >= 100:
+        return "background-color: #C6EFCE"
+    if value >= 90:
+        return "background-color: #FFEB9C"
+    return "background-color: #FFC7CE"
+
+
+def rt_rate_colour(value: float) -> str:
+    if value >= 100:
+        return "#2E7D4F"
+    if value >= 90:
+        return "#B7791F"
+    return "#C4473A"
+
+
+def build_pass_map(summary: pd.DataFrame):
+    frame = summary.copy()
+    frame["iso3"] = frame["reporting_country"].map(ISO3)
+    frame["name"] = frame["reporting_country"].map(
+        lambda cc: CONFIGS[cc].name_pl if st.session_state.lang == "pl" else CONFIGS[cc].name_en
+    )
+    fig = px.choropleth(
+        frame,
+        locations="iso3",
+        color="pass_rate",
+        hover_name="name",
+        custom_data=["pass_rate", "passed", "scenarios"],
+        color_continuous_scale=[(0, "#C4473A"), (0.5, "#F2C14E"), (1, "#2E7D4F")],
+        range_color=(70, 100),
+    )
+    fig.update_coloraxes(colorbar_title=t("rt_pass_rate") + " %")
+    fig.update_geos(
+        visible=False, showframe=False, showcoastlines=False, showland=True, landcolor="#E6EBF1",
+        bgcolor="rgba(0,0,0,0)", lataxis_range=[34, 72], lonaxis_range=[-12, 36], fitbounds="locations",
+    )
+    fig.update_layout(
+        margin=dict(l=0, r=0, t=0, b=0), height=420, paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)", font=dict(color="#1B2430"),
+    )
+    fig.update_traces(
+        hovertemplate="<b>%{hovertext}</b><br>" + t("rt_pass_rate")
+        + ": %{customdata[0]:.1f}%<br>%{customdata[1]} / %{customdata[2]}<extra></extra>"
+    )
+    return fig
+
+
+def rt_scope_codes() -> list[str]:
+    scope = st.session_state.get("rt_scope", "ALL")
+    return list(CODES) if scope in (None, "ALL") else [scope]
+
+
+def render_regression() -> None:
+    language_bar()
+    top, _ = st.columns([2, 5])
+    with top:
+        if st.button(t("back"), key="back_dash_rt"):
+            go_dashboard()
+            st.rerun()
+
+    st.title("🧪 " + t("rt_title"))
+    render_disclaimer()
+    st.write(t("rt_intro"))
+
+    # Step 1 - scenario pack
+    st.subheader(t("rt_step1"))
+    scope_col, _ = st.columns([2, 3])
+    with scope_col:
+        st.selectbox(
+            t("rt_scope"),
+            ["ALL"] + CODES,
+            format_func=lambda cc: "🇪🇺  " + t("rt_all") if cc == "ALL" else country_label(CONFIGS[cc]),
+            key="rt_scope",
+        )
+    codes = rt_scope_codes()
+    scope_key = ",".join(codes)
+    pack = cached_pack(tuple(codes))
+    snap = rules_snapshot(codes)
+    st.info(f"**{t('rt_snapshot')}: {snap['date']}** – {t('rt_snapshot_text')}")
+
+    m1, m2, m3 = st.columns(3)
+    m1.metric(t("rt_k_scen"), len(pack))
+    m2.metric(t("rt_k_countries"), pack["reporting_country"].nunique())
+    m3.metric(t("rt_k_types"), pack["category"].nunique())
+    st.dataframe(
+        pack[[
+            "scenario_id", "category", "title", "customer_type", "customer_vat_id", "expected_tax_code",
+            "expected_rate", "expected_reverse_charge", "expected_return_boxes", "expected_invoice_wording",
+        ]].style.format({"expected_rate": "{:g}"}),
+        hide_index=True,
+        width="stretch",
+        height=300,
+    )
+    suffix = "eu27" if len(codes) > 1 else codes[0].lower()
+    d1, d2, _ = st.columns([2, 2, 3])
+    with d1:
+        st.download_button(
+            t("rt_dl_pack_xlsx"),
+            data=scenario_pack_excel(pack),
+            file_name=f"vat_regression_scenarios_{suffix}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            width="stretch",
+            key="rt_dl_xlsx",
+        )
+    with d2:
+        st.download_button(
+            t("rt_dl_pack_csv"),
+            data=scenario_pack_csv(pack),
+            file_name=f"vat_regression_scenarios_{suffix}.csv",
+            mime="text/csv",
+            width="stretch",
+            key="rt_dl_csv",
+        )
+    st.caption(t("rt_pack_caption"))
+
+    # Step 2 - actual results
+    st.subheader(t("rt_step2"))
+    s1, _ = st.columns([3, 4])
+    with s1:
+        if st.button(t("rt_use_sample"), width="stretch", key="rt_use_sample"):
+            st.session_state.rt_actual_kind = "sample"
+            st.session_state.pop("rt_result", None)
+    st.caption(t("rt_upload"))
+    st.caption(t("rt_upload_help"))
+    uploaded = st.file_uploader(
+        "Actual results file", type=["csv", "xlsx", "xls"], label_visibility="collapsed", key="rt_upload"
+    )
+    if uploaded is not None and st.session_state.get("rt_upload_name") != uploaded.name + str(uploaded.size):
+        suffix_up = Path(uploaded.name).suffix.lower()
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix_up) as handle:
+            handle.write(uploaded.getvalue())
+        st.session_state.rt_upload_path = handle.name
+        st.session_state.rt_upload_name = uploaded.name + str(uploaded.size)
+        st.session_state.rt_actual_kind = "upload"
+        st.session_state.pop("rt_result", None)
+    kind = st.session_state.get("rt_actual_kind")
+    if kind == "sample":
+        st.success(t("rt_sample_loaded"))
+    elif kind == "upload":
+        st.success(t("rt_file_loaded"))
+
+    # Step 3 - compare
+    st.subheader(t("rt_step3"))
+    if kind is None:
+        st.caption(t("rt_need"))
+    if st.button(t("rt_run"), type="primary", disabled=kind is None, key="rt_run"):
+        try:
+            if kind == "sample":
+                actual = sample_actual_results(pack)
+            else:
+                actual = load_actual(st.session_state.rt_upload_path)
+            results = compare_results(pack, actual)
+            st.session_state.rt_result = {
+                "scope": scope_key,
+                "results": results,
+                "excel": write_test_report(results),
+            }
+        except Exception as exc:  # friendly message instead of a stack trace
+            st.session_state.pop("rt_result", None)
+            st.error(f"{t('rt_error')}: {exc}")
+
+    result = st.session_state.get("rt_result")
+    if result and result.get("scope") == scope_key:
+        render_regression_results(result, multi=len(codes) > 1)
+
+    st.caption(f"{t('footer')} · v{__version__}")
+
+
+def render_regression_results(result: dict, multi: bool) -> None:
+    results: pd.DataFrame = result["results"]
+    summary = summarize(results)
+    total = len(results)
+    passed = int((results["status"] == PASS).sum())
+    failed = int((results["status"] == FAIL).sum())
+    not_run = int((results["status"] == MISSING).sum())
+    rate = passed / total * 100 if total else 0.0
+
+    c1, c2, c3, c4, c5 = st.columns(5)
+    c1.metric(t("rt_k_scen"), total)
+    c2.metric(t("rt_passed"), passed)
+    c3.metric(t("rt_failed"), failed)
+    c4.metric(t("rt_not_run"), not_run)
+    c5.metric(t("rt_pass_rate"), f"{rate:.1f}%")
+
+    causes = cause_counts(results)
+    if multi:
+        map_col, cause_col = st.columns([3, 2], vertical_alignment="top")
+        with map_col:
+            st.markdown(f"**{t('rt_map_title')}**")
+            st.plotly_chart(build_pass_map(summary), width="stretch", config={"displayModeBar": False}, key="rt_map")
+    else:
+        cause_col = st.container()
+    with cause_col:
+        st.markdown(f"**{t('rt_causes')}**")
+        if causes.empty:
+            st.success(t("rt_no_fail"))
+        else:
+            chart = go.Figure(
+                go.Bar(
+                    x=causes["count"][::-1],
+                    y=causes["likely_cause"][::-1],
+                    orientation="h",
+                    marker_color="#C4473A",
+                    text=causes["count"][::-1],
+                    textposition="outside",
+                )
+            )
+            chart.update_layout(
+                height=max(220, 48 * len(causes) + 60),
+                margin=dict(l=10, r=30, t=10, b=10),
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                xaxis=dict(visible=False, range=[0, causes["count"].max() * 1.25]),
+                yaxis=dict(automargin=True),
+            )
+            st.plotly_chart(chart, width="stretch", config={"displayModeBar": False}, key="rt_causes")
+
+    if multi:
+        cols = st.columns(9)
+        for i, row in enumerate(summary.itertuples(index=False)):
+            with cols[i % 9]:
+                colour = rt_rate_colour(row.pass_rate)
+                st.markdown(
+                    f"<div style='border:1px solid #D9E0E8;border-radius:8px;padding:6px 8px;margin-bottom:8px;"
+                    f"background:#FFFFFF'><div style='font-size:1.2rem;line-height:1'>{flag(row.reporting_country)}"
+                    f" <b style='font-size:0.9rem'>{row.reporting_country}</b></div>"
+                    f"<div style='color:{colour};font-weight:700;font-size:1.05rem'>{row.pass_rate:g}%</div>"
+                    f"<div style='color:#4A5568;font-size:0.75rem'>{row.passed}/{row.scenarios}</div></div>",
+                    unsafe_allow_html=True,
+                )
+
+    show = st.radio(t("rt_show"), [t("rt_show_fail"), t("rt_show_all")], horizontal=True, key="rt_filter")
+    view = results if show == t("rt_show_all") else results[results["status"] != PASS]
+    columns = [
+        "scenario_id", "status", "likely_cause", "expected_tax_code", "actual_tax_code", "expected_rate",
+        "actual_rate", "expected_reverse_charge", "actual_reverse_charge", "category",
+    ]
+    view = view.assign(actual_rate=pd.to_numeric(view["actual_rate"], errors="coerce"))
+    st.dataframe(
+        view[columns].style.map(rt_status_style, subset=["status"]).format(
+            {"expected_rate": "{:g}", "actual_rate": "{:g}"}, na_rep="—"
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    if multi:
+        st.dataframe(
+            summary.style.map(rt_rate_style, subset=["pass_rate"]).format({"pass_rate": "{:.1f}"}),
+            hide_index=True,
+            width="stretch",
+            height=260,
+        )
+
+    st.download_button(
+        t("rt_download"),
+        data=result["excel"],
+        file_name="vat_engine_regression_report.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        type="primary",
+        key="rt_dl_report",
+    )
+
+    with st.expander(t("rt_inspect")):
+        failing = list(results.loc[results["status"] != PASS, "scenario_id"]) or list(results["scenario_id"])
+        choice = st.selectbox("Scenario", failing, key="rt_inspect_id")
+        pack = cached_pack(tuple(rt_scope_codes()))
+        scen = pack[pack["scenario_id"] == choice].iloc[0]
+        res = results[results["scenario_id"] == choice].iloc[0]
+        st.markdown(f"**{scen['title']}**  \n{scen['category']} · {scen['transaction_type']} · {scen['goods_or_services']}")
+        st.markdown(
+            f"**Inputs:** supplier {scen['supplier_country']} → customer {scen['customer_country']} · ship "
+            f"{scen['ship_from_country']} → {scen['ship_to_country']} · {scen['customer_type']} · VAT ID: "
+            f"{scen['customer_vat_id']} · product: {scen['product_category']}"
+        )
+        st.markdown(
+            f"**Expected:** code `{scen['expected_tax_code'] or '—'}` · {scen['expected_rate']:g}% · reverse charge "
+            f"{'Y' if scen['expected_reverse_charge'] else 'N'} · boxes: {scen['expected_return_boxes'] or '—'}"
+        )
+        actual_rate = "—" if pd.isna(res["actual_rate"]) else f"{res['actual_rate']:g}%"
+        actual_rc = "—" if res["actual_reverse_charge"] is None or pd.isna(res["actual_reverse_charge"]) else (
+            "Y" if res["actual_reverse_charge"] else "N"
+        )
+        st.markdown(
+            f"**Actual:** code `{res['actual_tax_code'] or '—'}` · {actual_rate} · reverse charge {actual_rc} → "
+            f"**{res['status']}**"
+        )
+        if res["likely_cause"]:
+            st.markdown(f"**Likely cause:** {res['likely_cause']}")
+        if scen["expected_invoice_wording"]:
+            st.markdown(f"**Invoice wording:** {scen['expected_invoice_wording']}")
+        if scen["notes"]:
+            st.caption(scen["notes"])
+
+
+# ---------------------------------------------------------------------------
 # Router
 # ---------------------------------------------------------------------------
 if st.session_state.view == "country" and st.session_state.country_code:
     render_country()
+elif st.session_state.view == "regression":
+    render_regression()
 else:
     render_dashboard()

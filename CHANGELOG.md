@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.4.0 – Tax Engine Regression Testing (2026-12-15)
+- **New page: Tax Engine Regression Testing** (button on the dashboard, Back to dashboard returns). It addresses the gap between ERP and tax engines (Vertex, ONESOURCE, Avalara): checking that VAT determination is still correct after configuration changes, rate updates or S/4HANA migrations.
+- **Scenario generator** (`vat_mapper/regression.py`) for one country or all EU-27 (541 scenarios): domestic standard / reduced / zero rate, exempt, domestic purchase, intra-EU supply (with and without a valid VAT ID), intra-EU acquisition, B2B services (general rule, reverse charge; EU and non-EU supplier), B2C services, OSS distance sales (destination rate from the partner module), export, import, domestic reverse charge where the module supports it, triangulation (rate + RC flag only - no catalog code) and call-off stock. Expected tax code, rate, return boxes come from the country modules; invoice wording cites the VAT Directive articles. The rules snapshot date (2026-12-06) is shown in the UI and in the files.
+- **Compare**: upload a CSV/XLSX engine export (column aliases accepted) or use the bundled sample with deliberate errors (`data/sample_tax_engine_results.csv`). PASS / FAIL / NOT RUN per scenario, pass-rate map and tiles per country, a likely-cause chart, a filterable colour-coded table, a scenario inspector and an Excel test report (Summary, Results, Failures, Causes, About).
+- **Exports**: scenario pack as Excel (with an empty Actual_results template) or CSV.
+- Existing mapper behaviour unchanged. No new dependencies; works offline without an API key. `__version__` is now 3.4.0 (shown in the footer).
+- Screenshots: `examples/app_regression_screenshot.png`, `examples/app_regression_scenarios_screenshot.png`. **Tests 304 → 440.**
+
 ## 3.3.0 – Streamlit dashboard and 3-step country flow (2026-12-06)
 - The web demo now opens on an **EU-27 dashboard**: clickable Plotly map of Europe (colour by standard VAT rate or return-box status), KPI tiles (27 countries, 26 verified return forms, 2025–2026 rate-change dates), a recent-changes list, and a flag card grid. A select box remains as a fallback.
 - **Country view** is a guided 3-step flow: (1) use sample data or upload a file, (2) **Map tax codes**, (3) KPI tiles (OK / for review / total net), a status chart, a filterable colour-coded table and an Excel download. The header shows the flag, current rates, the official return form, a verified/indicative badge and a source link. A **Back to dashboard** button returns to the overview.

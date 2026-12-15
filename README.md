@@ -12,6 +12,18 @@ Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who
 
 ![Country view](examples/app_country_screenshot.png)
 
+## New in v3.4: Tax Engine Regression Testing (EU-27)
+
+Connecting SAP or Oracle to a tax engine (Vertex, ONESOURCE, Avalara) is a solved problem - standard connectors exist. What is usually still done by hand in Excel is **proving that the engine returns the right VAT after a configuration change, a rate update or an S/4HANA migration**. The new **Tax Engine Regression Testing** page (button on the dashboard) closes that gap for all 27 EU Member States:
+
+1. **Scenario generator** - for one country or all EU-27 it builds a pack of key VAT determination cases (541 scenarios for EU-27): domestic supplies at the standard, every reduced and (where the law has one) zero rate, exempt supplies, domestic purchases, intra-EU supply of goods (with and without a valid VAT ID), intra-EU acquisition, B2B services under the general rule (out and in, EU and non-EU supplier, reverse charge), B2C services, OSS distance sales, exports, imports, domestic reverse charge where the country module has it, triangulation and call-off stock. Each scenario has the inputs (supplier / customer / ship-from / ship-to country, B2B/B2C, VAT ID status, goods or services, product category) and the **expected outcome**: tax code from the country's catalog, rate, reverse-charge flag, return boxes and invoice wording. Nothing is invented: rates, codes and boxes come from the existing country modules (EU TEDB snapshot **2026-12-06**, shown on the page).
+2. **Run / compare** - upload the engine's or ERP's export (CSV/XLSX: `scenario_id`, `actual_tax_code`, `actual_rate`, `actual_reverse_charge`; common column names such as `tax_code`, `rate`, `rc_flag` are accepted) or use the bundled sample with deliberate errors. Each scenario gets PASS / FAIL / NOT RUN, a colour-coded **pass rate per country** (map and tiles) and a **likely cause** for every failure: outdated rate (taken from the modules' dated rate history, e.g. EE 22% → 24%), missing reverse charge, wrong place of supply (domestic VAT on an intra-EU supply, home rate on an OSS sale), product category not mapped to the reduced rate, wrong tax-code mapping, unknown code, scenario not run.
+3. **Exports** - the scenario pack as Excel (Scenarios + empty Actual_results template + About) or CSV for a tax-engine test harness, and the **test report** as Excel (Summary, colour-coded Results, Failures, Causes, About).
+
+The module (`vat_mapper/regression.py`) is pure Python/pandas and works offline - no API key, no LLM. Tests also check that every expected treatment agrees with the app's own place-of-supply rule engine.
+
+![Tax Engine Regression Testing](examples/app_regression_screenshot.png)
+
 ## Architecture: EU core + country modules
 
 ```
@@ -212,6 +224,7 @@ ai-vat-mapper/
 │   ├── llm.py                 # OpenAI client + offline mock (pluggable), country-aware prompt
 │   ├── validate.py            # catalog + rule checks, human-in-the-loop flags
 │   ├── report.py              # Excel workbook (+ DataFrame helper for the web demo)
+│   ├── regression.py          # v3.4: tax-engine regression scenarios, expected-vs-actual comparison, reports
 │   └── pipeline.py            # wires the layers together
 ├── countries/                 # one folder per country = the "tax content"
 │   ├── PL/ DE/ IE/            # hand-built, detailed (verified return boxes)
@@ -224,7 +237,8 @@ ai-vat-mapper/
 │   ├── sample_invoices.csv        # PL – 21 fictional lines (unchanged from v1)
 │   ├── sample_invoices_de.csv     # DE entity – 22 fictional lines
 │   ├── sample_invoices_ie.csv     # IE entity – 25 fictional lines
-│   └── sample_invoices_generic.csv # 24 fictional lines for ANY country (HOME / EU_OTHER placeholders)
+│   ├── sample_invoices_generic.csv # 24 fictional lines for ANY country (HOME / EU_OTHER placeholders)
+│   └── sample_tax_engine_results.csv # v3.4: simulated tax-engine export for the EU-27 scenario pack (with deliberate errors)
 ├── examples/                  # pre-generated reports (mock mode) + screenshots of the dashboard and country view
 ├── tests/                     # pytest: core, country modules, EU-27 consistency, Streamlit smoke test
 ├── PRZEWODNIK.md              # step-by-step learning guide (Polish)
@@ -268,13 +282,16 @@ The bespoke PL/DE/IE samples are in the national language. PL/DE keywords theref
 pytest -q
 ```
 
-304 tests. They cover the main VAT treatments, the validation guardrails (unknown code, rate mismatch, rule conflict, low confidence, a code from another country's catalog), data integrity of every country module (catalog rates ⊆ declared rates, documented source), date-dependent rates, local reverse-charge rules, a regression test that Poland's results are unchanged from version 1, and a smoke test of the Streamlit app. For each of the 27 countries, parametrized tests also check:
+440 tests. They cover the main VAT treatments, the validation guardrails (unknown code, rate mismatch, rule conflict, low confidence, a code from another country's catalog), data integrity of every country module (catalog rates ⊆ declared rates, documented source), date-dependent rates, local reverse-charge rules, a regression test that Poland's results are unchanged from version 1, and a smoke test of the Streamlit app. For each of the 27 countries, parametrized tests also check:
 * the config schema and the return-box flag
 * for the 20 generated countries with verified boxes: an official source (form, version, URL, check date) and every catalog code mapped to the recorded box
 * catalog codes, rates and the required treatments
 * that rates match the TEDB snapshot
 * an end-to-end mock run of the generic sample
 * the 2025–2026 date-dependent rates (EE, RO, FI, SE, LT, BE, AT)
+* the regression-testing scenario pack (v3.4): core scenarios present, expected codes / rates / boxes taken from the catalog, rates valid on the snapshot date, reverse-charge flags, and agreement with the place-of-supply rule engine
+
+`tests/test_regression.py` also checks the comparison logic (each likely cause, NOT RUN rows, column aliases, CSV/Excel input, Excel exports) and that the bundled sample engine export is in sync with the generator.
 
 ## Honest CV bullets
 
@@ -283,8 +300,9 @@ These describe the project accurately. Do not claim a production VAT engine, cou
 - Built a VAT tax-code mapping tool in Python covering all 27 EU Member States. It has a common EU place-of-supply rule core and per-country configuration modules: rates, date-dependent rate changes and ERP-style tax-code catalogs.
 - Sourced the VAT rates for all 27 countries from the European Commission's TEDB web service (a SOAP client written in Python). I captured the 2025–2026 rate changes with effective dates (e.g. EE, RO, FI, LT, BE, SE, AT) and cross-checked the major ones on national tax-authority sites. Automated tests keep every module consistent with the official snapshot.
 - Mapped every tax code to periodic VAT-return boxes for 26 of the 27 EU countries, verified against the official national forms or guidance current in 2026 (e.g. JPK_V7, UStVA, VAT3, CA3, Modelo 303, U 30, Φ2 050, FR0600, справка-декларация). Each mapping records the form version and source. Malta is labelled as indicative, with the reason, because no current official box-level guidance could be retrieved.
-- Added an LLM suggestion layer (OpenAI, country context in the prompt) with structured JSON output and validation against the country's catalog, including code validity dates. A human-in-the-loop workflow flags low-confidence results, unknown codes, rule conflicts and products split across several rates. Offline mock mode; 304 automated pytest tests.
+- Added an LLM suggestion layer (OpenAI, country context in the prompt) with structured JSON output and validation against the country's catalog, including code validity dates. A human-in-the-loop workflow flags low-confidence results, unknown codes, rule conflicts and products split across several rates. Offline mock mode; 440 automated pytest tests.
 - Delivered a Streamlit web demo: an EU-27 dashboard (clickable map, country cards, rate-change list) and a 3-step country flow (sample or upload, map, review and download), with English/Polish UI labels, as a proof of concept on fictional example data.
+- Added a tax-engine regression testing module for all 27 EU countries: it generates 541 VAT determination test scenarios (domestic, intra-EU, B2B/B2C services, OSS, export/import, domestic reverse charge, triangulation, call-off stock) with expected tax codes, rates, reverse-charge flags and return boxes, compares them with a tax-engine or ERP export and reports pass rates per country with a likely cause for each failure (outdated rate, missing reverse charge, wrong place of supply, wrong code mapping).
 
 ## Important limits
 

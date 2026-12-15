@@ -115,3 +115,56 @@ def test_language_toggle_to_polish():
     metrics = {m.label: m.value for m in at.metric}
     assert "Kraje" in metrics
     assert metrics["Kraje"] == "27"
+
+
+# ---------------------------------------------------------------------------
+# Tax Engine Regression Testing page (v3.4)
+# ---------------------------------------------------------------------------
+def _open_regression(at):
+    matches = [b for b in at.button if b.label == "Open regression testing"]
+    assert matches, [b.label for b in at.button]
+    return matches[0].click().run()
+
+
+def _click(at, label: str):
+    matches = [b for b in at.button if b.label == label]
+    assert matches, [b.label for b in at.button]
+    return matches[0].click().run()
+
+
+def test_dashboard_links_to_regression_testing():
+    at = _open_app()
+    at = _open_regression(at)
+    assert not at.exception
+    assert any("Tax Engine Regression Testing" in t.value for t in at.title)
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["Countries"] == "27"
+    assert int(metrics["Scenarios"]) > 400
+    assert any("Rules snapshot: 2026-12-06" in i.value for i in at.info)
+    # Nothing to compare yet.
+    run = [b for b in at.button if b.label == "Run regression test"][0]
+    assert run.disabled
+
+
+def test_regression_sample_run_all_eu27():
+    at = _open_regression(_open_app())
+    at = _click(at, "Use sample engine results (with deliberate errors)")
+    at = _click(at, "Run regression test")
+    assert not at.exception
+    metrics = {m.label: m.value for m in at.metric}
+    assert float(metrics["Pass rate"].rstrip("%")) < 100
+    assert int(metrics["Failed"]) > 0
+    assert int(metrics["Passed"]) + int(metrics["Failed"]) + int(metrics["Not run"]) == int(metrics["Scenarios"])
+
+
+def test_regression_single_country_and_back():
+    at = _open_regression(_open_app())
+    at.selectbox(key="rt_scope").select("PL").run()
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["Countries"] == "1"
+    at = _click(at, "Use sample engine results (with deliberate errors)")
+    at = _click(at, "Run regression test")
+    assert not at.exception
+    at = _click(at, "← Back to dashboard")
+    assert not at.exception
+    assert {m.label: m.value for m in at.metric}["Countries"] == "27"
