@@ -38,6 +38,28 @@ GENERIC_DESC = {
     "triggered_month": "Month threshold exceeded", "obligation": "Obligation status", "note": "Note",
     "national_currency": "National currency", "value_nat": "Value in national currency", "period": "Period",
     "errors": "ERROR findings", "warnings": "WARNING findings", "infos": "INFO findings",
+    # v3.6.1 - decision, net mass, completeness
+    "intrastat_decision": "Intrastat decision (code)", "decision_reason": "Reason (code)",
+    "decision_text": "Intrastat decision", "decision_reason_text": "Why", "decision_kind": "Kind of movement",
+    "decision_month": "Month the threshold was exceeded", "flow_source": "Where the flow comes from (file / derived)",
+    "flow_derived": "Flow derived from document type / process / ship countries", "flow_derived_from": "Derivation source",
+    "doc_kind": "Document kind (sale, purchase, transfer, return, service ...)",
+    "qty_base": "Quantity in base unit", "expected_net_kg": "Expected net mass (kg)", "expected_gross_kg": "Expected gross mass (kg)",
+    "mass_diff_kg": "Reported minus expected (kg)", "mass_diff_pct": "Difference in % of expected", "mass_cause": "Likely cause (code)",
+    "mass_cause_text": "Likely cause", "kg_per_base_unit": "Reported kg per base unit",
+    "lines_checked": "Lines with computable expected mass", "lines_with_difference": "Lines with a difference",
+    "reported_kg": "Reported net mass (kg)", "expected_kg": "Expected net mass (kg)", "over_reported_kg": "Over-reported kg",
+    "under_reported_kg": "Under-reported kg", "net_difference_kg": "Net difference (kg)",
+    "invoice_key": "Invoice (source document)", "required_lines": "Lines requiring Intrastat", "reported_lines": "Reported lines",
+    "required_value": "Value requiring Intrastat (document currency)", "reported_value": "Reported value",
+    "matched_by": "Matched by key", "matched_key": "Matched by key", "line_status": "Line status",
+    "reported_cn8": "CN8 as reported", "reported_required_lines": "Required lines reported",
+    "required_value_nat": "Value requiring Intrastat (national currency)", "reported_value_nat": "Reported value (national currency)",
+    "coverage_pct": "Coverage % (reported / required)", "not_reported_value_nat": "Not reported (national currency)",
+    "over_reported_value_nat": "Reported but not required (national currency)",
+    "level": "Level (invoice / CN8 / line)", "invoice_kg": "Net kg on the invoice lines (expected where computable)",
+    "delivery_net_kg": "Delivery net weight (kg)", "kg_diff": "Reported minus invoice (kg)", "cause": "Attributed cause",
+    "status_text": "Status", "total": "Total",
 }
 
 
@@ -102,7 +124,7 @@ def country_rules_frame() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def write_intrastat_report(result, path: str | Path | None = None) -> bytes:
+def write_intrastat_report(result, path: str | Path | None = None, lang: str = "en") -> bytes:
     """result: IntrastatResult from pipeline.run_intrastat. Returns the workbook bytes (and writes it if path)."""
     findings = result.findings
     about = pd.DataFrame({"item": ["Module", "Lines analysed", "Reporting countries", "ERROR / WARNING / INFO",
@@ -140,10 +162,68 @@ def write_intrastat_report(result, path: str | Path | None = None) -> bytes:
             write_sheet(writer, result.declaration[result.declaration["reporting_country"] == country], f"Decl_{country}")
         lines = result.lines.copy()
         lines["document_date"] = lines["document_date"].dt.strftime("%Y-%m-%d")
-        write_sheet(writer, lines, "Lines")
+        _extra_sheets(writer, result, lines, lang)
+        write_sheet(writer, lines.drop(columns=[c for c in ("rep_ids",) if c in lines]), "Lines")
         write_sheet(writer, country_rules_frame(), "Country_rules", widths=60)
     data = buffer.getvalue()
     if path:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         Path(path).write_bytes(data)
     return data
+
+
+DECISION_FILL = {"ARRIVAL_REQUIRED": PatternFill("solid", fgColor="C6EFCE"), "DISPATCH_REQUIRED": PatternFill("solid", fgColor="C6EFCE"),
+                 "BELOW_THRESHOLD": PatternFill("solid", fgColor="DDEBF7"), "NOT_APPLICABLE": PatternFill("solid", fgColor="EDEDED"),
+                 "CHECK_MANUALLY": PatternFill("solid", fgColor="FFEB9C")}
+
+
+def _extra_sheets(writer, result, lines: pd.DataFrame, lang: str) -> None:
+    """v3.6.1 sheets: per-line decision, decision summary, net mass, completeness and invoice kg reconciliation."""
+    from vat_mapper.intrastat.completeness import kg_drilldown
+    from vat_mapper.intrastat.completeness import text as cmp_text
+    from vat_mapper.intrastat.decision import decision_summary, localize
+    from vat_mapper.intrastat.mass import text as mass_text
+
+    if "intrastat_decision" not in lines:
+        return
+    loc = localize(lines, lang)
+    dec_cols = ["row_id", "document_id", "line_no", "invoice_number", "reporting_country", "partner_country", "flow",
+                "flow_source", "document_type", "cn8", "invoice_value", "intrastat_decision", "decision_text", "decision_reason_text"]
+    dec = loc[[c for c in dec_cols if c in loc]]
+    h = write_sheet(writer, dec, "Line_decisions", widths=70)
+    _colour(writer.book["Line_decisions"], h, dec, "intrastat_decision", DECISION_FILL)
+    write_sheet(writer, decision_summary(lines, lang), "Decision_summary")
+    if "expected_net_kg" in lines and lines["expected_net_kg"].notna().any():
+        m_cols = ["row_id", "document_id", "line_no", "cn8", "material_id", "quantity", "quantity_uom", "base_uom", "uom_numerator",
+                  "uom_denominator", "qty_base", "net_weight_per_unit", "gross_weight_per_unit", "weight_unit", "expected_net_kg",
+                  "net_mass_kg", "mass_diff_kg", "mass_diff_pct", "mass_cause"]
+        m = lines[lines["mass_cause"] != "NOT_COMPUTABLE"][[c for c in m_cols if c in lines]].copy()
+        m["mass_cause_text"] = m["mass_cause"].map(lambda c: mass_text(f"cause_{c}", lang))
+        write_sheet(writer, m, "Net_mass")
+        if result.mass is not None:
+            write_sheet(writer, result.mass, "Net_mass_summary")
+    comp = result.completeness or {}
+    inv = comp.get("invoices")
+    if inv is not None and not inv.empty:
+        inv = inv.assign(status_text=inv["status"].map(lambda s: cmp_text(f"st_{s}", lang)))
+        write_sheet(writer, inv, "Completeness_invoices")
+        cl = lines[[c for c in ("row_id", "document_id", "line_no", "invoice_number", "fi_document", "delivery_id", "cn8",
+                                "reported_cn8", "invoice_value", "reported_value", "intrastat_decision", "line_status",
+                                "matched_key") if c in lines]].copy()
+        cl["line_status"] = cl["line_status"].map(lambda s: cmp_text(f"ln_{s}", lang) if s else "")
+        cl["matched_key"] = cl["matched_key"].map(lambda k: cmp_text(f"key_{k}", lang) if k else cmp_text("key_none", lang))
+        write_sheet(writer, cl, "Completeness_lines")
+        write_sheet(writer, comp["coverage"], "Coverage")
+    kg = kg_drilldown(comp, lang)
+    if not kg.empty:
+        h = write_sheet(writer, kg, "Invoice_kg_recon", widths=60)
+        ws = writer.book["Invoice_kg_recon"]
+        status_col = list(kg.columns).index("status") + 1
+        level_col = list(kg.columns).index("level") + 1
+        for r in range(h + 1, h + 1 + len(kg)):
+            st = ws.cell(r, status_col).value
+            if st:
+                ws.cell(r, status_col).fill = OK_FILL if st in (cmp_text("kg_MATCH", "en"), cmp_text("kg_MATCH", "pl")) else SEV_FILL["ERROR"]
+            if ws.cell(r, level_col).value in ("Invoice", "Faktura"):
+                for c in range(1, len(kg.columns) + 1):
+                    ws.cell(r, c).font = Font(bold=True)

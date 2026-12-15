@@ -12,6 +12,17 @@ Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who
 
 ![Country view](examples/app_country_screenshot.png)
 
+## New in v3.6.1: per-line Intrastat decision, completeness and net-mass reconciliation
+
+* **Must this line go to Intrastat?** Every line gets *Intrastat required – Arrival / Dispatch*, *Below threshold*, *Not applicable* or *Check manually* with a short reason (EN / PL). The flow is derived from the document type, process or ship-from / ship-to when the file has none.
+* **SAP document number ≠ invoice number**: billing document, accounting document, external invoice number, delivery and material document are kept side by side and matched in a cascade.
+* **Completeness**: were all lines that require Intrastat actually reported? Status per invoice and coverage % per country and flow; missing lines, extra lines, CN8 changes and wrong aggregation are findings.
+* **Net mass**: expected kg from quantity, unit-of-measure conversion and net weight per unit, with causes (gross instead of net, g / lb as kg, box counted as 1 kg …) and an invoice → CN8 → line kg drill-down.
+
+![Intrastat decision per line](examples/app_intrastat_decision_screenshot.png)
+
+![Invoice kg reconciliation](examples/app_intrastat_kg_screenshot.png)
+
 ## New in v3.6: Intrastat – data quality, root causes and declaration (EU-27)
 
 A new page (dashboard → **Open Intrastat**) checks an Intrastat line extract from SAP ECC, SAP S/4HANA, Oracle EBS 11i, Oracle R12 / Fusion or any other system:

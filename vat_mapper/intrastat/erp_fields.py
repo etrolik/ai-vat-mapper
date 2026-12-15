@@ -26,7 +26,7 @@ from vat_mapper.erp_presets import (
     ErpField, norm,
 )
 from vat_mapper.intrastat.reference import EU27, VALID_PARTNERS
-from vat_mapper.intrastat.schema import ALIASES, FIELDS, REQUIRED_FIELDS
+from vat_mapper.intrastat.schema import ALIASES, FIELDS, REQUIRED_FIELDS, missing_required
 
 DESCRIPTIONS_PL: dict[str, str] = {
     "document_id": "Numer dokumentu (faktura / przyjęcie / dostawa)", "line_no": "Pozycja dokumentu",
@@ -58,7 +58,28 @@ WHY_NEEDED = {
 }
 
 _SAP_COMMON = {
-    "document_id": ErpField("VBELN", "VBRK/VBRP (billing) / EBELN, MBLNR (purchasing)", aliases=("EBELN", "MBLNR", "BELNR")),
+    "document_id": ErpField("VBELN", "VBRK/VBRP billing document (sales) / RBKP-BELNR MIRO invoice document (purchasing)",
+                            aliases=("RE_BELNR", "RBKP-BELNR"), note="Internal document number - not the printed invoice number (XBLNR)"),
+    "invoice_number": ErpField("XBLNR", "VBRK / BKPF / RBKP (reference = external or legal invoice number)", aliases=("ODN", "LEGAL_NUMBER"),
+                               note="Printed / legal invoice number; some countries use the official document number (ODN)"),
+    "fi_document": ErpField("BELNR", "BKPF (accounting document)", aliases=("BKPF-BELNR",)),
+    "company_code": ErpField("BUKRS", "BKPF / T001 (company code)"),
+    "fiscal_year": ErpField("GJAHR", "BKPF (fiscal year)"),
+    "delivery_id": ErpField("VBELN_VL", "LIKP/LIPS-VBELN (outbound / inbound delivery)", aliases=("LIKP-VBELN",),
+                            note="Intrastat is often driven by the delivery / goods movement"),
+    "delivery_item": ErpField("POSNR_VL", "LIPS-POSNR (delivery item)", aliases=("LIPS-POSNR",)),
+    "material_document": ErpField("MBLNR", "MKPF/MSEG (material document / goods movement)", aliases=("MKPF-MBLNR",)),
+    "document_type": ErpField("FKART", "VBRK billing type / MSEG-BWART movement type", aliases=("BWART", "VBTYP", "BSART"),
+                              note="F2 invoice, RE returns, 101 goods receipt, 641/643 stock transfer, 122 return to vendor"),
+    "quantity": ErpField("FKIMG", "VBRP (billed quantity) / LIPS-LFIMG / MSEG-MENGE", aliases=("LFIMG", "MENGE")),
+    "quantity_uom": ErpField("VRKME", "VBRP (sales unit) / MSEG-ERFME", aliases=("ERFME",)),
+    "base_uom": ErpField("MEINS", "MARA (base unit of measure)", aliases=("MARA-MEINS",)),
+    "uom_numerator": ErpField("UMREZ", "MARM (numerator for conversion to base unit, per MEINH)"),
+    "uom_denominator": ErpField("UMREN", "MARM (denominator for conversion to base unit)"),
+    "net_weight_per_unit": ErpField("MARA-NTGEW", "MARA (net weight per base unit)", aliases=("NTGEW_MARA",)),
+    "gross_weight_per_unit": ErpField("BRGEW", "MARA (gross weight per base unit)", aliases=("MARA-BRGEW",)),
+    "weight_unit": ErpField("GEWEI", "MARA / VBRP (weight unit)"),
+    "delivery_net_weight": ErpField("LIKP-NTGEW", "LIKP (delivery net weight, header)", aliases=("NTGEW_LIKP",)),
     "line_no": ErpField("POSNR", "VBRP", aliases=("EBELP", "ZEILE", "BUZEI")),
     "document_date": ErpField("FKDAT", "VBRK", aliases=("BUDAT", "BLDAT"), note="Billing date; BUDAT for goods receipts"),
     "reporting_country": ErpField("T001-LAND1", "T001 (company code country)", aliases=("LAND1_T001",)),
@@ -67,7 +88,7 @@ _SAP_COMMON = {
     "cn8": ErpField("STAWN", "MARC / EIPO (commodity code)", aliases=("COMMODITY_CODE",)),
     "description": ErpField("ARKTX", "VBRP", aliases=("MAKTX", "TXZ01")),
     "net_mass_kg": ErpField("NTGEW", "VBRP / MARA (net weight)", note="Unit GEWEI must be KG; convert G/TO"),
-    "supplementary_qty": ErpField("FKIMG", "VBRP (billed quantity in sales unit)", aliases=("MENGE",), note="Must be in the CN supplementary unit"),
+    "supplementary_qty": ErpField("EIPO-MENGE", "EIPO (quantity in the supplementary unit)", aliases=("SUPP_QTY",), note="Must be in the CN supplementary unit"),
     "invoice_value": ErpField("NETWR", "VBRP / EKPO", aliases=("WRBTR",)),
     "statistical_value": ErpField("STAWE", "EIPO (statistical value)"),
     "currency": ErpField("WAERK", "VBRK", aliases=("WAERS",)),
@@ -84,15 +105,30 @@ _SAP_COMMON = {
     "vat_tax_code": ErpField("MWSKZ", "VBRP / BSEG"),
 }
 _SAP_NO_FIELD = {
-    "flow": "No single field: arrival/dispatch follows from the document type (billing vs goods receipt). Generic column kept.",
+    "flow": "No single field: derived from the document type (FKART / BWART) or ship-from / ship-to when not given. Generic column kept.",
     "process": "Derived from the document type (VBTYP / BSART / movement type). Generic column kept.",
     "same_legal_entity": "Derived from company codes of supplying and receiving plant. Generic column kept.",
     "esl_flag": "Property of the tax code (EU code in FTXP). Generic column kept.",
     "triangulation": "Triangular deal indicator lives in the billing document (XEGDR). Generic column kept.",
 }
 _ORACLE = {
-    "document_id": ErpField("DOCUMENT_REFERENCE", "MTL_MOVEMENT_STATISTICS", aliases=("TRX_NUMBER", "MOVEMENT_ID")),
-    "line_no": ErpField("DOCUMENT_LINE_REFERENCE", "MTL_MOVEMENT_STATISTICS", aliases=("LINE_NUMBER",)),
+    "document_id": ErpField("CUSTOMER_TRX_ID", "RA_CUSTOMER_TRX_ALL (AR) / AP_INVOICES_ALL.INVOICE_ID (AP)",
+                            aliases=("INVOICE_ID", "DOCUMENT_REFERENCE"), note="Internal id - not the printed invoice number"),
+    "invoice_number": ErpField("TRX_NUMBER", "RA_CUSTOMER_TRX_ALL (AR) / AP_INVOICES_ALL.INVOICE_NUM (AP)", aliases=("INVOICE_NUM",)),
+    "fi_document": ErpField("DOC_SEQUENCE_VALUE", "GL / XLA voucher (document sequence)", aliases=("VOUCHER_NUM",)),
+    "company_code": ErpField("LEGAL_ENTITY_ID", "XLE legal entity", aliases=("ORG_ID",)),
+    "delivery_id": ErpField("SHIPMENT_REFERENCE", "MTL_MOVEMENT_STATISTICS / WSH_NEW_DELIVERIES", aliases=("DELIVERY_NAME",)),
+    "delivery_item": ErpField("SHIPMENT_LINE_REFERENCE", "MTL_MOVEMENT_STATISTICS"),
+    "material_document": ErpField("MOVEMENT_ID", "MTL_MOVEMENT_STATISTICS (movement id)", aliases=("TRANSACTION_ID",)),
+    "document_type": ErpField("DOCUMENT_SOURCE_TYPE", "MTL_MOVEMENT_STATISTICS", note="SO, PO, RMA, RTV, IO (internal order)"),
+    "quantity": ErpField("TRANSACTION_QUANTITY", "MTL_MOVEMENT_STATISTICS"),
+    "quantity_uom": ErpField("TRANSACTION_UOM_CODE", "MTL_MOVEMENT_STATISTICS"),
+    "base_uom": ErpField("PRIMARY_UOM_CODE", "MTL_SYSTEM_ITEMS_B"),
+    "uom_numerator": ErpField("CONVERSION_RATE", "MTL_UOM_CONVERSIONS"),
+    "net_weight_per_unit": ErpField("UNIT_WEIGHT", "MTL_SYSTEM_ITEMS_B"),
+    "weight_unit": ErpField("WEIGHT_UOM_CODE", "MTL_SYSTEM_ITEMS_B"),
+    "delivery_net_weight": ErpField("NET_WEIGHT", "WSH_NEW_DELIVERIES"),
+    "line_no": ErpField("CUSTOMER_TRX_LINE_ID", "RA_CUSTOMER_TRX_LINES_ALL / AP_INVOICE_LINES_ALL", aliases=("LINE_NUMBER", "DOCUMENT_LINE_REFERENCE")),
     "flow": ErpField("MOVEMENT_TYPE", "MTL_MOVEMENT_STATISTICS", note="A = arrival, D = dispatch (adjustments AA/DA not modelled)"),
     "document_date": ErpField("TRANSACTION_DATE", "MTL_MOVEMENT_STATISTICS"),
     "reporting_country": ErpField("ENTITY_COUNTRY", "legal entity address (HR_LOCATIONS / XLE)", note="Not a column of the table itself"),
@@ -118,6 +154,9 @@ _ORACLE = {
 }
 _ORACLE_NO_FIELD = {
     "process": "Derived from DOCUMENT_SOURCE_TYPE (SO, PO, RMA, IO). Generic column kept.",
+    "fiscal_year": "Oracle uses accounting periods; generic column kept.",
+    "uom_denominator": "MTL_UOM_CONVERSIONS holds one rate; generic column kept (1).",
+    "gross_weight_per_unit": "No standard gross weight per unit on the item in this subset; generic column kept.",
     "same_legal_entity": "Derived from the inventory organisations of an internal order. Generic column kept.",
     "vat_tax_code": "Tax code lives on the AR/AP invoice (ZX_LINES.TAX_RATE_CODE). Generic column kept.",
     "esl_flag": "Not in movement statistics; taken from the tax reporting setup. Generic column kept.",
@@ -134,6 +173,30 @@ INTRASTAT_PRESETS: dict[str, dict[str, ErpField]] = {
 }
 NO_STANDARD_FIELD = {"sap_ecc": _SAP_NO_FIELD, "sap_s4": _SAP_NO_FIELD, "oracle_11i": _ORACLE_NO_FIELD, "oracle_r12": _ORACLE_NO_FIELD}
 MIN_CONFIDENCE = 0.35
+
+
+DESCRIPTIONS_PL.update({
+    "flow": "Kierunek: przywóz lub wywóz (opcjonalny, gdy da się go ustalić z typu dokumentu, procesu lub krajów nadania / przeznaczenia)",
+    "document_type": "Typ dokumentu / transakcji (faktura, dostawa, przyjęcie, faktura zakupu, przesunięcie, zwrot; SAP FKART / BWART, Oracle typ źródła)",
+    "document_id": "Numer dokumentu źródłowego (SAP VBRK-VBELN / RBKP-BELNR; Oracle CUSTOMER_TRX_ID / INVOICE_ID) – niekoniecznie numer faktury",
+    "invoice_number": "Zewnętrzny / prawny numer faktury (SAP XBLNR lub numer prawny np. ODN; Oracle TRX_NUMBER / INVOICE_NUM)",
+    "fi_document": "Numer dokumentu księgowego (SAP BKPF-BELNR; Oracle dowód GL/XLA)",
+    "company_code": "Jednostka gospodarcza / podmiot prawny (SAP BUKRS)",
+    "fiscal_year": "Rok obrotowy dokumentu księgowego (SAP GJAHR)",
+    "delivery_id": "Numer dostawy / wysyłki (SAP LIKP-VBELN; Oracle numer wysyłki)",
+    "delivery_item": "Pozycja dostawy (SAP LIPS-POSNR; Oracle pozycja wysyłki)",
+    "material_document": "Dokument materiałowy / ruch towaru (SAP MKPF-MBLNR; Oracle id ruchu)",
+    "net_mass_kg": "Masa netto w kg (wykazana / z ekstraktu)",
+    "quantity": "Ilość w jednostce sprzedaży / zamówienia (SAP FKIMG / LFIMG / MENGE; Oracle TRANSACTION_QUANTITY)",
+    "quantity_uom": "Jednostka ilości (SAP VRKME / ERFME; Oracle TRANSACTION_UOM_CODE), np. PC, BOX, CAR, PAL",
+    "base_uom": "Bazowa jednostka miary (SAP MARA-MEINS; Oracle PRIMARY_UOM_CODE)",
+    "uom_numerator": "Liczba jednostek bazowych na jednostkę alternatywną – licznik (SAP MARM-UMREZ; Oracle MTL_UOM_CONVERSIONS)",
+    "uom_denominator": "Mianownik przeliczenia (SAP MARM-UMREN; 1, jeśli puste)",
+    "net_weight_per_unit": "Masa netto na jednostkę bazową (SAP MARA-NTGEW; Oracle UNIT_WEIGHT)",
+    "gross_weight_per_unit": "Masa brutto na jednostkę bazową (SAP MARA-BRGEW)",
+    "weight_unit": "Jednostka wagi (SAP GEWEI; Oracle WEIGHT_UOM_CODE): G, KG, LB, TO ...",
+    "delivery_net_weight": "Masa netto dostawy z nagłówka (SAP LIKP-NTGEW; Oracle masa netto wysyłki), w jednostce wagi",
+})
 
 
 def describe(internal: str, lang: str = "en") -> str:
@@ -202,7 +265,7 @@ def field_check(columns: list[str], preset: str, mapping: dict[str, str] | None 
     for internal in FIELDS:
         if internal == "is_example_data":
             continue
-        required = internal in REQUIRED_FIELDS
+        required = internal in missing_required(set(found) - {internal}) if internal in REQUIRED_FIELDS else False
         f = INTRASTAT_PRESETS.get(preset, {}).get(internal)
         col, status = found.get(internal, ("", MISSING_REQUIRED if required else MISSING_OPTIONAL))
         note = (f.note if f else "") or NO_STANDARD_FIELD.get(preset, {}).get(internal, "")
@@ -357,7 +420,8 @@ def template_excel(preset: str, lang: str = "en", mapping: dict[str, str] | None
     ws = wb.active
     ws.title = "Intrastat_lines"
     for idx, internal in enumerate(internals, start=1):
-        d = ws.cell(1, idx, describe(internal, lang) + (" *" if internal in REQUIRED_FIELDS else ""))
+        mark = " (*)" if internal in ("flow", "document_id") else (" *" if internal in REQUIRED_FIELDS else "")
+        d = ws.cell(1, idx, describe(internal, lang) + mark)
         d.fill, d.font, d.alignment = PatternFill("solid", fgColor=DESC_FILL_COLOR), Font(italic=True, color=HEADER_FILL_COLOR), Alignment(wrap_text=True, vertical="top")
         h = ws.cell(2, idx, names.get(internal, internal))
         h.fill, h.font = PatternFill("solid", fgColor=HEADER_FILL_COLOR), Font(color="FFFFFF", bold=True)
@@ -372,6 +436,7 @@ def template_excel(preset: str, lang: str = "en", mapping: dict[str, str] | None
                 ws.cell(r, idx, None if pd.isna(value) else value)
     info = wb.create_sheet("About")
     info.append(["Row 1 = readable description (* = required), row 2 = field name, data from row 3. The app skips row 1 on upload."])
+    info.append(["(*) = flow is needed only when it cannot be derived from document type / process / ship-from-ship-to; document_id can be replaced by another document key (invoice number, accounting document, delivery, material document)."])
     info.append(["Example rows (if any) are fictional. Portfolio demo - not legal or tax advice."])
     buffer = io.BytesIO()
     wb.save(buffer)

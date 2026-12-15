@@ -161,6 +161,8 @@ CASES = [
     ("FX_MISSING", {"currency": "USD"}),
     ("DATE_MISSING", {"document_date": ""}),
     ("FLOW_INVALID", {"flow": "sideways"}),
+    ("FLOW_DOC_TYPE_MISMATCH", {"document_type": "Goods receipt (101)"}),
+    ("SERVICE_LINE", {"document_type": "Service", "cn8": ""}),
     ("NO_PHYSICAL_MOVEMENT", {"ship_from_country": "FR", "ship_to_country": "IT"}),
     ("TRIANGULATION_CHECK", {"triangulation": "Y"}),
     ("REPAIR_EXCLUDED", {"process": "REP"}),

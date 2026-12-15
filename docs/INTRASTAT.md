@@ -52,6 +52,45 @@ reconciliations, declaration preview (exclude-errors switch), country rules, Exc
 Limits: 50 MB per file, 50,000 lines per run; above 5,000 lines the Excel report is built on request.
 The ERP field names live in `vat_mapper/intrastat/erp_fields.py`.
 
+## Per-line decision, completeness and net mass (v3.6.1)
+
+**Decision per line** (`decision.py`). Order of the tests: flow known? → flow consistent with the document type? →
+service → repair → partner country present → domestic → partner outside the EU / XI → no physical movement to or from the
+reporting country → triangulation without ship countries → no CN8 and no mass → arrivals collected? → threshold result for
+the country and flow (*Obligated from YYYY-MM*: earlier months are *Below threshold*). Result codes: ARRIVAL_REQUIRED,
+DISPATCH_REQUIRED, BELOW_THRESHOLD, NOT_APPLICABLE, CHECK_MANUALLY with a reason code; texts in EN and PL.
+
+**Flow derivation.** Document type first (SAP billing type / movement type, Oracle source / movement type, EN/PL/DE words),
+then the process (OTC → dispatch, STP → arrival), then ship-from / ship-to versus the reporting country. A blank flow is
+filled; an unrecognised value stays and is reported (FLOW_INVALID); a valid flow that contradicts the derived one gives
+FLOW_DOC_TYPE_MISMATCH.
+
+**Document keys and matching** (`completeness.py`). In SAP the billing document (VBRK-VBELN) is not the printed invoice
+number (XBLNR / legal number). The reported Intrastat lines are matched in a cascade: billing document + item →
+accounting document (+ company code, fiscal year) + CN8 → invoice number + CN8 → delivery + item → delivery + CN8 →
+material document + CN8 → document + CN8. The key that matched is shown per line; all numbers are shown side by side per invoice.
+
+**Net mass** (`mass.py`). expected kg = quantity → base unit (UMREZ / UMREN) × net weight per base unit → kg (weight unit).
+Cause tests in this order: missing conversion, missing net weight, within tolerance, rounding (< 1 kg), gross weight,
+weight unit (× 1000, ÷ 1000, lb ↔ kg), quantity reported as kg or a box counted as one unit, other.
+
+### Worked example: invoice net-kg reconciliation
+
+Sample invoice **9000140** (printed number DE-2026-004712, delivery 80000140, delivery net weight 190 kg) has five CN8 codes:
+
+| Line | CN8 | Invoice data | Expected kg | Reported kg | Cause |
+|---|---|---|---|---|---|
+| 10 | 84713000 | 5 BOX × 4 PC × 2.2 KG | 44.0 | 5 | box counted as 1 kg (missing UoM conversion) |
+| 20 | 85171300 | 100 PC × 180 G | 18.0 | 18 000 | grams reported as kg |
+| 30 | 85076000 | 20 PC × 1.5 KG (gross 1.9) | 30.0 | 38 | gross weight instead of net |
+| 40 | 40111000 | 8 PC × 8.5 KG | 68.0 | 0 | line missing in the Intrastat report |
+| 50 | 84714100 | 3 CAR × 10 PC × 2.2 LB | 29.9 | 66 | pounds reported as kg |
+| **Total** | | | **189.9** (delivery 190) | **18 109** | **Difference** |
+
+The invoice total is compared first (tolerance 1 kg or 2 %); because it differs, the CN8 and line levels show where the
+difference comes from. Invoice **9000150** (DE-2026-004711, two CN8 codes, 22 + 9 = 31 kg, delivery 31 kg) is reported
+via invoice number + CN8 and matches.
+
 ## Root-cause categories
 
 Material master · Business partner master · Transactional document · Customizing / mapping · Process (OTC vs STP) · Threshold & obligation.

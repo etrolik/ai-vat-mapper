@@ -1798,6 +1798,74 @@ from vat_mapper.intrastat import (  # noqa: E402
 )
 from vat_mapper.intrastat import erp_fields as is_fields  # noqa: E402
 from vat_mapper.intrastat.pipeline import SAMPLE_ESL, SAMPLE_LINES, SAMPLE_PRIOR_YEAR, SAMPLE_VAT  # noqa: E402
+from vat_mapper.intrastat.pipeline import SAMPLE_REPORTED  # noqa: E402
+from vat_mapper.intrastat import completeness as is_cmp  # noqa: E402
+from vat_mapper.intrastat import decision as is_dec  # noqa: E402
+from vat_mapper.intrastat import mass as is_mass  # noqa: E402
+from vat_mapper.intrastat.checks import CHECK_TEXT_PL as IS_CHECK_TEXT_PL  # noqa: E402
+
+
+# --- v3.6.1: per-line decision, net mass, completeness and invoice kg reconciliation (unique keys: isd_*) ---
+T["en"].update({
+    "isd_step3_rep": "Reported Intrastat lines (optional) – CSV/Excel with document keys (document / invoice number / accounting document / delivery), CN8, value, net mass",
+    "isd_rep_tpl": "Download template for reported lines (description row above field names)",
+    "isd_tol": "Tolerances",
+    "isd_tol_mass_abs": "Net mass per line: tolerance in kg", "isd_tol_mass_pct": "Net mass per line: tolerance in %",
+    "isd_tol_inv_abs": "Invoice total kg: tolerance in kg", "isd_tol_inv_pct": "Invoice total kg: tolerance in %",
+    "isd_k_required": "Lines requiring Intrastat", "isd_k_coverage": "Coverage of required value", "isd_k_kgdiff": "Invoices with kg difference",
+    "isd_tab_decision": "Decision per line", "isd_tab_mass": "Net mass (kg)", "isd_tab_completeness": "Completeness",
+    "isd_tab_kg": "Invoice kg reconciliation",
+    "isd_dec_intro": "For every line: must it be declared in Intrastat, in which flow, and why. The flow is derived from the document type, process or ship-from / ship-to when the file has no flow.",
+    "isd_dec_summary": "Lines per country, flow and decision", "isd_dec_filter": "Show decisions",
+    "isd_col_decision": "Intrastat decision", "isd_col_reason": "Why", "isd_col_flow_source": "Flow from",
+    "isd_mass_intro": "Expected net kg = quantity → base unit (UoM conversion) × net weight per unit → kg. Compared with the reported net mass; the likely cause is named.",
+    "isd_mass_summary": "Over / under-reported kg per country and flow", "isd_mass_none": "No quantity / unit / weight columns in the file – the expected net mass cannot be computed.",
+    "isd_mass_only_diff": "Show only lines with a difference",
+    "isd_cmp_intro": "Every line that requires Intrastat is matched with the reported Intrastat lines – most precise key first: billing document + item → accounting document + CN8 → invoice number + CN8 → delivery + item / CN8 → material document + CN8 → document + CN8.",
+    "isd_cmp_none": "No reported Intrastat lines – upload them in step 3 to check completeness. The per-line decision above shows what should be reported.",
+    "isd_cmp_invoices": "Status per invoice (all document numbers side by side)", "isd_cmp_coverage": "Coverage by country and flow",
+    "isd_cmp_lines": "Line matching", "isd_cmp_hide_nr": "Hide invoices that do not require Intrastat",
+    "isd_kg_intro": "Total net kg per invoice: invoice lines (expected kg where computable) and delivery net weight vs the reported kg. Drill down from the invoice to CN8 and line; the line-level cause is attributed.",
+    "isd_kg_pick": "Invoice to drill down", "isd_kg_only_diff": "Only invoices with a difference",
+    "isd_kg_how": "How the difference is detected: for each invoice the net kg of the invoice lines (quantity × unit conversion × net weight per unit, converted to kg) is added up and compared with the kg reported in Intrastat for the same invoice (multi-key matching). Each line is then explained: missing line, gross instead of net, wrong weight unit, missing unit conversion or rounding.",
+})
+T["pl"].update({
+    "isd_step3_rep": "Wykazane pozycje Intrastat (opcjonalnie) – CSV/Excel z numerami dokumentów (dokument / numer faktury / dokument księgowy / dostawa), CN8, wartością i masą netto",
+    "isd_rep_tpl": "Pobierz szablon wykazanych pozycji (wiersz opisu nad nazwami pól)",
+    "isd_tol": "Tolerancje",
+    "isd_tol_mass_abs": "Masa netto pozycji: tolerancja w kg", "isd_tol_mass_pct": "Masa netto pozycji: tolerancja w %",
+    "isd_tol_inv_abs": "Suma kg faktury: tolerancja w kg", "isd_tol_inv_pct": "Suma kg faktury: tolerancja w %",
+    "isd_k_required": "Pozycje wymagające Intrastat", "isd_k_coverage": "Pokrycie wymaganej wartości", "isd_k_kgdiff": "Faktury z różnicą kg",
+    "isd_tab_decision": "Decyzja dla pozycji", "isd_tab_mass": "Masa netto (kg)", "isd_tab_completeness": "Kompletność",
+    "isd_tab_kg": "Uzgodnienie kg faktur",
+    "isd_dec_intro": "Dla każdej pozycji: czy trzeba ją zgłosić w Intrastat, w jakim kierunku i dlaczego. Gdy w pliku nie ma kierunku, ustalany jest z typu dokumentu, procesu lub krajów nadania / przeznaczenia.",
+    "isd_dec_summary": "Liczba pozycji wg kraju, kierunku i decyzji", "isd_dec_filter": "Pokaż decyzje",
+    "isd_col_decision": "Decyzja Intrastat", "isd_col_reason": "Dlaczego", "isd_col_flow_source": "Kierunek z",
+    "isd_mass_intro": "Oczekiwana masa netto = ilość → jednostka bazowa (przeliczenie JM) × masa netto na jednostkę → kg. Porównanie z wykazaną masą netto i wskazanie prawdopodobnej przyczyny.",
+    "isd_mass_summary": "Kg wykazane w nadmiarze / za mało wg kraju i kierunku", "isd_mass_none": "W pliku brak kolumn ilości / jednostki / wagi – nie można wyliczyć oczekiwanej masy netto.",
+    "isd_mass_only_diff": "Pokaż tylko pozycje z różnicą",
+    "isd_cmp_intro": "Każda pozycja wymagająca Intrastat jest dopasowywana do wykazanych pozycji Intrastat – od najdokładniejszego klucza: dokument fakturowania + pozycja → dokument księgowy + CN8 → numer faktury + CN8 → dostawa + pozycja / CN8 → dokument materiałowy + CN8 → dokument + CN8.",
+    "isd_cmp_none": "Brak wykazanych pozycji Intrastat – wczytaj je w kroku 3, aby sprawdzić kompletność. Decyzja dla pozycji pokazuje, co powinno zostać wykazane.",
+    "isd_cmp_invoices": "Status faktur (wszystkie numery dokumentów obok siebie)", "isd_cmp_coverage": "Pokrycie wg kraju i kierunku",
+    "isd_cmp_lines": "Dopasowanie pozycji", "isd_cmp_hide_nr": "Ukryj faktury niewymagające Intrastat",
+    "isd_kg_intro": "Suma kg netto na fakturę: pozycje faktury (oczekiwane kg, gdy da się wyliczyć) i masa netto dostawy vs kg wykazane. Szczegóły od faktury przez CN8 do pozycji, z przypisaną przyczyną.",
+    "isd_kg_pick": "Faktura do szczegółów", "isd_kg_only_diff": "Tylko faktury z różnicą",
+    "isd_kg_how": "Jak wykrywana jest różnica: dla każdej faktury sumowane są kg netto pozycji (ilość × przeliczenie jednostki × masa netto na jednostkę, w kg) i porównywane z kg wykazanymi w Intrastat dla tej samej faktury (dopasowanie po wielu numerach). Następnie każda pozycja jest wyjaśniana: brak pozycji, brutto zamiast netto, zła jednostka wagi, brak przeliczenia jednostki lub zaokrąglenie.",
+})
+
+# decision / net-mass / completeness texts live in their modules (single source for app, Excel and tests);
+# they are added to the translation dict under unique prefixes.
+for _lang in ("en", "pl"):
+    T[_lang].update({f"isx_{k}": v for k, v in is_dec.TEXTS[_lang].items()})
+    T[_lang].update({f"ism_{k}": v for k, v in is_mass.TEXTS[_lang].items()})
+    T[_lang].update({f"isc_{k}": v for k, v in is_cmp.TEXTS[_lang].items()})
+    for _cid, _spec in {**is_mass.MASS_CHECKS, **is_cmp.CMP_CHECKS}.items():
+        T[_lang][f"isk_{_cid}"] = _spec[0] if _lang == "en" else _spec[1]
+        T[_lang][f"isf_{_cid}"] = _spec[4] if _lang == "en" else _spec[5]
+    for _cid, (_title_pl, _fix_pl) in IS_CHECK_TEXT_PL.items():
+        from vat_mapper.intrastat.checks import CHECKS as _IS_CHECKS  # noqa: E402
+        T[_lang][f"isk_{_cid}"] = _IS_CHECKS[_cid][0] if _lang == "en" else _title_pl
+        T[_lang][f"isf_{_cid}"] = _IS_CHECKS[_cid][3] if _lang == "en" else _fix_pl
 from vat_mapper.intrastat.reference import country_rules_doc as is_rules_doc  # noqa: E402
 from vat_mapper.intrastat.report import country_rules_frame as is_rules_frame  # noqa: E402
 from vat_mapper.intrastat.schema import read_any as is_read_any  # noqa: E402
@@ -2003,9 +2071,24 @@ def render_intrastat() -> None:
     vat_up = st.file_uploader(t("is_vat"), type=["csv", "txt", "xlsx", "xls"], key="is_vat_up", on_change=_is_reset)
     esl = _is_read_upload(esl_up, "ESL")
     vat = _is_read_upload(vat_up, "VAT")
+    rep_up = st.file_uploader(t("isd_step3_rep"), type=["csv", "txt", "xlsx", "xls"], key="is_rep_up", on_change=_is_reset)
+    reported = _is_read_upload(rep_up, "Reported")
+    if reported is not None and len(reported) > INTRASTAT_MAX_LINES:
+        st.warning(t("is_too_many").format(n=len(reported), limit=INTRASTAT_MAX_LINES))
+        reported = reported.head(INTRASTAT_MAX_LINES)
     if use_sample_recon:
         esl = esl if esl is not None else pd.read_csv(SAMPLE_ESL, dtype=str, comment="#")
         vat = vat if vat is not None else pd.read_csv(SAMPLE_VAT, dtype=str, comment="#")
+        reported = reported if reported is not None else pd.read_csv(SAMPLE_REPORTED, dtype=str, comment="#")
+    st.download_button(t("isd_rep_tpl"), data=is_cmp.reported_template_excel(st.session_state.get("lang", "en"),
+                       pd.read_csv(SAMPLE_REPORTED, dtype=str, comment="#")), file_name="intrastat_reported_lines_template.xlsx",
+                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="is_rep_tpl")
+    with st.expander(t("isd_tol")):
+        tc1, tc2, tc3, tc4 = st.columns(4)
+        tol_m_abs = tc1.number_input(t("isd_tol_mass_abs"), min_value=0.0, value=is_mass.DEFAULT_ABS_KG, step=0.5, key="is_tol_m_abs")
+        tol_m_pct = tc2.number_input(t("isd_tol_mass_pct"), min_value=0.0, value=is_mass.DEFAULT_PCT, step=0.5, key="is_tol_m_pct")
+        tol_i_abs = tc3.number_input(t("isd_tol_inv_abs"), min_value=0.0, value=1.0, step=0.5, key="is_tol_i_abs")
+        tol_i_pct = tc4.number_input(t("isd_tol_inv_pct"), min_value=0.0, value=2.0, step=0.5, key="is_tol_i_pct")
     internal = is_fields.apply_mapping(frame, check["mapping"])
     countries = sorted({str(c).strip().upper() for c in internal.get("reporting_country", pd.Series(dtype=str)).dropna()} - {""})[:27]
     prior_default = pd.DataFrame([
@@ -2022,11 +2105,13 @@ def render_intrastat() -> None:
     # Run
     run_key = hashlib.md5(json.dumps([digest, preset, check["mapping"], sorted(map(str, prior.items())),
                                       None if esl is None else len(esl), None if vat is None else len(vat),
-                                      bool(use_sample_recon)], default=str).encode()).hexdigest()
+                                      bool(use_sample_recon), None if reported is None else len(reported),
+                                      tol_m_abs, tol_m_pct, tol_i_abs, tol_i_pct], default=str).encode()).hexdigest()
     if st.button(t("is_run"), type="primary", key="is_run_btn"):
         with st.spinner(t("is_running")):
             try:
-                result = run_intrastat(internal, esl, vat, prior_year=prior or None)
+                result = run_intrastat(internal, esl, vat, prior_year=prior or None, reported=reported,
+                                       mass_abs_kg=tol_m_abs, mass_pct=tol_m_pct, invoice_abs_kg=tol_i_abs, invoice_pct=tol_i_pct)
                 st.session_state.is_result = {"key": run_key, "result": result, "files": {}}
             except Exception as exc:  # friendly message instead of a stack trace
                 st.error(f"{t('is_error')}: {exc}")
@@ -2035,6 +2120,108 @@ def render_intrastat() -> None:
     if not stored or stored.get("key") != run_key:
         return
     render_intrastat_results(stored, system_name or preset_label(preset))
+
+
+IS_DEC_COLOUR = {"ARRIVAL_REQUIRED": "#C6EFCE", "DISPATCH_REQUIRED": "#C6EFCE", "BELOW_THRESHOLD": "#DDEBF7",
+                 "NOT_APPLICABLE": "#EDEDED", "CHECK_MANUALLY": "#FFEB9C"}
+
+
+def render_is_decisions(result, lang: str) -> None:
+    lines = result.lines
+    if "intrastat_decision" not in lines or lines.empty:
+        return
+    st.caption(t("isd_dec_intro"))
+    st.markdown(f"**{t('isd_dec_summary')}**")
+    st.dataframe(is_dec.decision_summary(lines, lang), hide_index=True, width="stretch")
+    loc = is_dec.localize(lines, lang)
+    options = is_dec.DECISIONS
+    chosen = st.multiselect(t("isd_dec_filter"), options, default=options, key="is_dec_filter",
+                            format_func=lambda c: t(f"isx_short_{c}"))
+    shown = loc[loc["intrastat_decision"].isin(chosen or options)].head(5000)
+    src = shown["flow_source"].map(lambda s: t(f"isx_src_{s}") if s else "")
+    view = pd.DataFrame({
+        "document_id": shown["document_id"], "line_no": shown["line_no"],
+        "invoice_number": shown.get("invoice_number", ""), "reporting_country": shown["reporting_country"],
+        "partner_country": shown["partner_country"],
+        "flow": shown["flow"].map(lambda f: t(f"isx_{f}") if f in ("arrival", "dispatch") else f), t("isd_col_flow_source"): src,
+        "cn8": shown["cn8"], t("isd_col_decision"): shown["decision_text"], t("isd_col_reason"): shown["decision_reason_text"],
+        "code": shown["intrastat_decision"],
+    })
+    st.dataframe(view.style.map(lambda v: f"background-color: {IS_DEC_COLOUR.get(v, '')}" if v in IS_DEC_COLOUR else "",
+                                subset=["code"]), hide_index=True, width="stretch", height=420)
+
+
+def render_is_mass(result, lang: str) -> None:
+    lines = result.lines
+    st.caption(t("isd_mass_intro"))
+    if "expected_net_kg" not in lines or not lines["expected_net_kg"].notna().any() and not (lines.get("mass_cause", pd.Series(dtype=str)) == "UOM_CONVERSION").any():
+        st.info(t("isd_mass_none"))
+        return
+    st.markdown(f"**{t('isd_mass_summary')}**")
+    st.dataframe(result.mass, hide_index=True, width="stretch")
+    only = st.toggle(t("isd_mass_only_diff"), value=True, key="is_mass_only")
+    m = lines[lines["mass_cause"] != "NOT_COMPUTABLE"]
+    if only:
+        m = m[~m["mass_cause"].isin(["OK"])]
+    view = m[["document_id", "line_no", "cn8", "material_id", "quantity", "quantity_uom", "base_uom", "uom_numerator",
+              "net_weight_per_unit", "gross_weight_per_unit", "weight_unit", "expected_net_kg", "net_mass_kg", "mass_diff_kg",
+              "mass_diff_pct"]].copy()
+    view[t("isd_col_reason")] = m["mass_cause"].map(lambda c: t(f"ism_cause_{c}"))
+    st.dataframe(view.head(5000), hide_index=True, width="stretch", height=380)
+
+
+def render_is_completeness(result, lang: str) -> None:
+    comp = result.completeness or {}
+    st.caption(t("isd_cmp_intro"))
+    if not comp.get("have_reported"):
+        st.info(t("isd_cmp_none"))
+        return
+    st.markdown(f"**{t('isd_cmp_coverage')}**")
+    cov = comp["coverage"].copy()
+    cov["flow"] = cov["flow"].map(lambda f: t(f"isx_{f}") if f in ("arrival", "dispatch") else f)
+    st.dataframe(cov.style.format(precision=1, thousands=" ", na_rep=""), hide_index=True, width="stretch")
+    st.markdown(f"**{t('isd_cmp_invoices')}**")
+    inv = comp["invoices"].copy()
+    if st.toggle(t("isd_cmp_hide_nr"), value=True, key="is_cmp_hide"):
+        inv = inv[inv["status"] != "NOT_REQUIRED"]
+    colours = {"COMPLETE": "#C6EFCE", "PARTIAL": "#FFEB9C", "NOT_REPORTED": "#FFC7CE", "OVER": "#F8CBAD", "NO_SOURCE": "#FFC7CE"}
+    inv.insert(0, "status_text", inv["status"].map(lambda s: t(f"isc_st_{s}")))
+    inv["matched_by"] = inv["matched_by"].map(lambda ks: ", ".join(t(f"isc_key_{k.strip()}") for k in str(ks).split(",") if k.strip()))
+    st.dataframe(inv.style.map(lambda v: f"background-color: {colours.get(v, '')}" if v in colours else "", subset=["status"])
+                 .format(precision=2, thousands=" ", na_rep=""), hide_index=True, width="stretch", height=320)
+    st.markdown(f"**{t('isd_cmp_lines')}**")
+    lines = result.lines
+    cl = lines[lines["line_status"].fillna("") != "NOT_REQUIRED"][[c for c in ("document_id", "line_no", "invoice_number", "fi_document",
+             "delivery_id", "cn8", "reported_cn8", "invoice_value", "reported_value", "line_status", "matched_key") if c in lines]].copy()
+    cl["line_status"] = cl["line_status"].map(lambda s: t(f"isc_ln_{s}") if s else "")
+    cl["matched_key"] = cl["matched_key"].map(lambda k: t(f"isc_key_{k}") if k else t("isc_key_none"))
+    st.dataframe(cl.head(5000), hide_index=True, width="stretch", height=300)
+
+
+def render_is_kg(result, lang: str) -> None:
+    comp = result.completeness or {}
+    st.caption(t("isd_kg_intro"))
+    kgi = comp.get("kg_invoices")
+    if kgi is None or kgi.empty:
+        st.info(t("isd_mass_none"))
+        return
+    with st.expander("ℹ️ " + t("isd_kg_how").split(":")[0]):
+        st.write(t("isd_kg_how"))
+    only = st.toggle(t("isd_kg_only_diff"), value=False, key="is_kg_only")
+    inv = kgi[kgi["status"] == "DIFFERENCE"] if only else kgi
+    view = inv.copy()
+    view["status"] = view["status"].map(lambda s: t(f"isc_kg_{s}"))
+    view["causes"] = view["causes"].map(lambda cs: "; ".join(t(f"ism_cause_{c.strip()}") for c in str(cs).split(",") if c.strip()))
+    match_txt = t("isc_kg_MATCH")
+    st.dataframe(view.style.map(lambda v: "background-color: #C6EFCE" if v == match_txt else ("background-color: #FFC7CE" if v == t("isc_kg_DIFFERENCE") else ""),
+                                subset=["status"]).format(precision=3, na_rep=""), hide_index=True, width="stretch", height=260)
+    keys = list(inv.sort_values(["status", "cn8_codes"], ascending=[True, False])["invoice_key"])
+    if not keys:
+        return
+    pick = st.selectbox(t("isd_kg_pick"), keys, key="is_kg_pick")
+    drill = is_cmp.kg_drilldown(comp, lang)
+    drill = drill[drill["invoice_key"] == pick]
+    st.dataframe(drill, hide_index=True, width="stretch")
 
 
 def render_intrastat_results(stored: dict, system_label: str) -> None:
@@ -2052,6 +2239,18 @@ def render_intrastat_results(stored: dict, system_label: str) -> None:
     k2.metric(t("is_k_err"), int((f["severity"] == "ERROR").sum()))
     k3.metric(t("is_k_warn"), int((f["severity"] == "WARNING").sum()))
     k4.metric(t("is_k_decl"), f"{len(result.declaration):,}")
+    lang = st.session_state.get("lang", "en")
+    comp = result.completeness or {}
+    lines = result.lines
+    k5, k6, k7, _k8 = st.columns(4)
+    if "intrastat_decision" in lines:
+        k5.metric(t("isd_k_required"), f"{int(lines['intrastat_decision'].isin(is_cmp.REQUIRED).sum()):,}")
+    cov = comp.get("coverage")
+    if cov is not None and not cov.empty and cov["required_value_nat"].sum():
+        k6.metric(t("isd_k_coverage"), f"{cov['reported_value_nat'].sum() / cov['required_value_nat'].sum() * 100:.1f} %")
+    kgi = comp.get("kg_invoices")
+    if kgi is not None and not kgi.empty:
+        k7.metric(t("isd_k_kgdiff"), f"{int((kgi['status'] == 'DIFFERENCE').sum())} / {len(kgi)}")
 
     st.markdown(f"**{t('is_rc_title')}**")
     summary = result.root_cause_summary
@@ -2067,8 +2266,17 @@ def render_intrastat_results(stored: dict, system_label: str) -> None:
                                 f"<span style='color:#7F6000'>· {rec['warnings']} ⚠</span>", unsafe_allow_html=True)
                     st.caption(rec["top_checks"] or "–")
 
-    tabs = st.tabs([t("is_tab_findings"), t("is_tab_thresholds"), t("is_tab_esl"), t("is_tab_vat"), t("is_tab_decl"), t("is_tab_rules")])
+    tabs = st.tabs([t("isd_tab_decision"), t("is_tab_findings"), t("isd_tab_mass"), t("isd_tab_completeness"), t("isd_tab_kg"),
+                    t("is_tab_thresholds"), t("is_tab_esl"), t("is_tab_vat"), t("is_tab_decl"), t("is_tab_rules")])
     with tabs[0]:
+        render_is_decisions(result, lang)
+    with tabs[2]:
+        render_is_mass(result, lang)
+    with tabs[3]:
+        render_is_completeness(result, lang)
+    with tabs[4]:
+        render_is_kg(result, lang)
+    with tabs[1]:
         a, b, c = st.columns(3)
         sev = a.multiselect(t("is_f_sev"), ["ERROR", "WARNING", "INFO"], default=["ERROR", "WARNING"], key="is_f_sev")
         causes = b.multiselect(t("is_f_cause"), IS_ROOT_CAUSES, default=[], format_func=is_cause_label, key="is_f_cause")
@@ -2079,14 +2287,23 @@ def render_intrastat_results(stored: dict, system_label: str) -> None:
         if ccs:
             shown = shown[shown["reporting_country"].isin(ccs)]
         st.caption(t("is_f_shown").format(n=min(len(shown), 5000), total=len(f)) + " · " + t("is_msg_lang"))
-        view = shown.head(5000)[["severity", "root_cause", "check_id", "document_id", "line_no", "reporting_country", "flow",
-                                 "field", "value", "message", "where_to_fix"]].copy()
+        view = shown.head(5000)[["severity", "root_cause", "check_id", "title", "document_id", "line_no", "reporting_country", "flow",
+                                 "field", "value", "message", "where_to_fix", "row_id"]].copy()
+        if "decision_text" in lines:
+            dec_map = is_dec.localize(lines, lang).set_index("row_id")["decision_text"]
+            view.insert(4, t("isd_col_decision"), view["row_id"].map(dec_map).fillna(""))
+        if lang == "pl":  # checks with a Polish title (v3.6.1 checks)
+            pl_title = view["check_id"].map(lambda c: T["pl"].get(f"isk_{c}"))
+            pl_fix = view["check_id"].map(lambda c: T["pl"].get(f"isf_{c}"))
+            view["title"] = pl_title.fillna(view["title"])
+            view["where_to_fix"] = pl_fix.fillna(view["where_to_fix"])
+        view = view.drop(columns=["row_id"])
         view["root_cause"] = view["root_cause"].map(is_cause_label)
         st.dataframe(view.style.map(lambda v: f"background-color: {IS_SEV_COLOUR.get(v, '')}" if v in IS_SEV_COLOUR else "",
                                     subset=["severity"]), hide_index=True, width="stretch", height=380)
-    with tabs[1]:
+    with tabs[5]:
         st.dataframe(result.thresholds, hide_index=True, width="stretch")
-    for tab, frame in ((tabs[2], result.esl_recon), (tabs[3], result.vat_recon)):
+    for tab, frame in ((tabs[6], result.esl_recon), (tabs[7], result.vat_recon)):
         with tab:
             if frame is None:
                 st.info(t("is_no_recon"))
@@ -2095,12 +2312,12 @@ def render_intrastat_results(stored: dict, system_label: str) -> None:
                                              ("background-color: #FFC7CE" if v == "Difference" else ""), subset=["status"])
                              .format(precision=2, thousands=" "),
                              hide_index=True, width="stretch")
-    with tabs[4]:
+    with tabs[8]:
         exclude = st.toggle(t("is_excl"), value=False, key="is_excl")
         decl = result.declaration if not exclude else is_build_declaration(result.lines, result.findings, exclude_errors=True)
         st.caption(t("is_decl_note"))
         st.dataframe(decl, hide_index=True, width="stretch", height=320)
-    with tabs[5]:
+    with tabs[9]:
         st.caption(t("is_rules_note").format(date=is_rules_doc()["snapshot_date"]))
         rules = is_rules_frame()
         st.dataframe(rules.style.map(lambda v: "background-color: #FFEB9C" if str(v).startswith("to_verify") else
@@ -2108,7 +2325,7 @@ def render_intrastat_results(stored: dict, system_label: str) -> None:
                                      subset=["threshold_data_status"]), hide_index=True, width="stretch", height=320)
 
     files = stored.setdefault("files", {})
-    fkey = "excl" if st.session_state.get("is_excl") else "all"
+    fkey = ("excl" if st.session_state.get("is_excl") else "all") + "_" + st.session_state.get("lang", "en")
     if fkey not in files and len(result.lines) > IS_EAGER_REPORT_LINES:
         # Large files: building the formatted Excel takes a while, so only on request.
         st.caption(t("is_big_report").format(n=len(result.lines)))
@@ -2118,10 +2335,10 @@ def render_intrastat_results(stored: dict, system_label: str) -> None:
     if fkey not in files:
         from dataclasses import replace
 
-        res = result if fkey == "all" else replace(result, declaration=is_build_declaration(result.lines, result.findings, exclude_errors=True))
+        res = result if fkey.startswith("all") else replace(result, declaration=is_build_declaration(result.lines, result.findings, exclude_errors=True))
         try:
             with st.spinner(t("is_building_report")):
-                files[fkey] = (write_intrastat_report(res), is_declaration_csv(res.declaration))
+                files[fkey] = (write_intrastat_report(res, lang=st.session_state.get("lang", "en")), is_declaration_csv(res.declaration))
         except Exception as exc:  # friendly message instead of a stack trace
             st.error(f"{t('is_error')}: {exc}")
             return

@@ -43,7 +43,10 @@ def test_intrastat_sample_run():
     at = _run(at)
     assert not at.exception
     metrics = {m.label: m.value for m in at.metric}
-    assert metrics["Lines"] == "47" and int(metrics["ERROR"]) > 0 and int(metrics["Declaration lines"]) > 0
+    assert metrics["Lines"] == "58" and int(metrics["ERROR"]) > 0 and int(metrics["Declaration lines"]) > 0
+    assert int(metrics["Lines requiring Intrastat"].replace(",", "")) > 0
+    assert metrics["Coverage of required value"].endswith("%")
+    assert metrics["Invoices with kg difference"].startswith(("1", "2", "3", "4", "5"))
     labels = [b.label for b in at.get("download_button")] if hasattr(at, "get") else []
     assert any("Excel report" in str(x) for x in labels) or labels == []
 
@@ -57,7 +60,7 @@ def test_intrastat_presets_with_sample(preset):
     assert any("required fields found" in s.value.lower() for s in at.success), [e.value for e in at.error]
     at = _run(at)
     assert not at.exception
-    assert {m.label: m.value for m in at.metric}["Lines"] == "47"
+    assert {m.label: m.value for m in at.metric}["Lines"] == "58"
 
 
 def test_intrastat_results_in_polish():

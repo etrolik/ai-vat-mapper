@@ -7,8 +7,12 @@ All VAT IDs are fictional placeholders in a valid format. EXAMPLE DATA ONLY.
 from __future__ import annotations
 
 import csv
+import sys
 from collections import defaultdict
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 OUT = Path(__file__).resolve().parents[1] / "data" / "intrastat"
 COLS = ["company_code", "document_id", "line_no", "flow", "document_date", "reporting_country", "partner_country",
@@ -16,19 +20,34 @@ COLS = ["company_code", "document_id", "line_no", "flow", "document_date", "repo
         "nature_of_transaction", "delivery_terms", "mode_of_transport", "country_of_origin", "region", "material_id",
         "partner_id", "process", "same_legal_entity", "ship_from_country", "ship_to_country", "vat_tax_code", "esl_flag",
         "triangulation", "scenario", "is_example_data"]
+# v3.6.1: document keys, document type and unit-of-measure / weight data (filled automatically when not given)
+EXTRA = ["document_type", "invoice_number", "fi_document", "fiscal_year", "delivery_id", "delivery_item", "material_document",
+         "quantity", "quantity_uom", "base_uom", "uom_numerator", "uom_denominator", "net_weight_per_unit",
+         "gross_weight_per_unit", "weight_unit", "delivery_net_weight"]
+DOC_TYPE = {("OTC", "dispatch"): "Billing (F2)", ("STP", "arrival"): "Goods receipt (101)",
+            ("STO", "dispatch"): "Stock transfer out (641)", ("STO", "arrival"): "Stock transfer in (101)",
+            ("RET", "arrival"): "Customer return (651)", ("RET", "dispatch"): "Return to vendor (122)",
+            ("REP", "dispatch"): "Repair order", ("REP", "arrival"): "Repair order"}
 
 FR, IT, AT, NL, CZ, ES, LT, PLV, DEV = ("FR40123456789", "IT01234567890", "ATU12345678", "NL123456789B01", "CZ12345678",
                                        "ESB12345674", "LT123456789", "PL5260001234", "DE123456789")
 
 
 def line(cc, doc, ln, flow, date, rc, pc, vat, cn8, desc, kg, su, value, cur, nat="11", inco="DAP", mot="3", origin="DE",
-         mat="", partner="", process="OTC", same="", sf="", st="", taxcode="", esl="", tri="", scenario="clean", fx="", region=""):
+         mat="", partner="", process="OTC", same="", sf="", st="", taxcode="", esl="", tri="", scenario="clean", fx="", region="",
+         **extra):
     if not taxcode:
         taxcode = {"dispatch": "A1", "arrival": "E1"}.get(flow, "")
     if esl == "" and flow == "dispatch" and process in ("OTC", "STO"):
         esl = "Y"
-    return dict(zip(COLS, [cc, doc, ln, flow, date, rc, pc, vat, cn8, desc, kg, su, value, cur, fx, nat, inco, mot, origin,
-                           region, mat, partner, process, same, sf, st, taxcode, esl, tri, scenario, "YES"]))
+    row = dict(zip(COLS, [cc, doc, ln, flow, date, rc, pc, vat, cn8, desc, kg, su, value, cur, fx, nat, inco, mot, origin,
+                          region, mat, partner, process, same, sf, st, taxcode, esl, tri, scenario, "YES"]))
+    defaults = {"document_type": DOC_TYPE.get((process, flow), ""), "invoice_number": f"{rc}-2026-{doc[-4:]}",
+                "fi_document": f"14000{doc[-5:]}", "fiscal_year": "2026", "delivery_id": f"8{doc[-7:]}", "delivery_item": ln,
+                "material_document": f"49{doc[-8:]}"}
+    for k in EXTRA:
+        row[k] = extra.get(k, defaults.get(k, ""))
+    return row
 
 
 def build_lines() -> list[dict]:
@@ -89,7 +108,82 @@ def build_lines() -> list[dict]:
         line(p, "PL-FV-2003", "1", "dispatch", "2026-11-20", "PL", "CZ", CZ, "39269097", "Elementy z tworzyw", 900, "", 88000, "PLN", inco="", origin="PL", mat="M-440", partner="C-CZ05", scenario="DELIVERY_TERMS_MISSING on dispatch"),
         line(p, "PL-FV-2004", "1", "dispatch", "2026-11-24", "PL", "DE", DEV, "22011011", "Woda mineralna 1.5l", 30000, 28000, 52000, "PLN", inco="FCA", origin="PL", mat="M-450", partner="C-DE01"),
     ]
+    # ---- v3.6.1: document keys, flow derivation, services, net mass / units of measure ----
+    keys_a = dict(invoice_number="DE-2026-004711", fi_document="1400000150", delivery_id="80000150")
+    keys_b = dict(invoice_number="DE-2026-004712", fi_document="1400000140", delivery_id="80000140")
+    L += [
+        line(d, "9000150", "10", "dispatch", "2026-11-26", "DE", "FR", FR, "84713000", "Laptop 14in", 22, 10, 22000, "EUR", mat="M-100", partner="C-FR01",
+             quantity=10, quantity_uom="PC", base_uom="PC", net_weight_per_unit=2.2, gross_weight_per_unit=2.6, weight_unit="KG", delivery_net_weight=31,
+             delivery_item="10", scenario="KG_MATCH: invoice 9000150 / DE-2026-004711 (invoice no. differs from document no.), reported via invoice number + CN8", **keys_a),
+        line(d, "9000150", "20", "dispatch", "2026-11-26", "DE", "FR", FR, "85171300", "Smartphone 128GB", 9, 50, 22500, "EUR", origin="CN", mat="M-110", partner="C-FR01",
+             quantity=50, quantity_uom="PC", base_uom="PC", net_weight_per_unit=0.18, gross_weight_per_unit=0.25, weight_unit="KG", delivery_net_weight=31,
+             delivery_item="20", scenario="KG_MATCH: second CN8 on the same invoice", **keys_a),
+        line(d, "9000140", "10", "dispatch", "2026-11-27", "DE", "AT", AT, "84713000", "Laptop 14in (box of 4)", 5, 20, 19600, "EUR", mat="M-100", partner="C-AT01",
+             quantity=5, quantity_uom="BOX", base_uom="PC", uom_numerator=4, uom_denominator=1, net_weight_per_unit=2.2, gross_weight_per_unit=2.6, weight_unit="KG",
+             delivery_net_weight=190, delivery_item="10", scenario="MASS_UOM_CONVERSION: 5 BOX reported as 5 kg (4 PC per box, 2.2 kg each = 44 kg)", **keys_b),
+        line(d, "9000140", "20", "dispatch", "2026-11-27", "DE", "AT", AT, "85171300", "Smartphone 128GB", 18000, 100, 45000, "EUR", origin="CN", mat="M-110", partner="C-AT01",
+             quantity=100, quantity_uom="PC", base_uom="PC", net_weight_per_unit=180, gross_weight_per_unit=250, weight_unit="G", delivery_net_weight=190,
+             delivery_item="20", scenario="MASS_WEIGHT_UNIT: weight maintained in G, reported as kg (18 kg expected)", **keys_b),
+        line(d, "9000140", "30", "dispatch", "2026-11-27", "DE", "AT", AT, "85076000", "Li-ion battery pack", 38, 20, 3000, "EUR", origin="CN", mat="M-160", partner="C-AT01",
+             quantity=20, quantity_uom="PC", base_uom="PC", net_weight_per_unit=1.5, gross_weight_per_unit=1.9, weight_unit="KG", delivery_net_weight=190,
+             delivery_item="30", scenario="MASS_GROSS_USED: gross weight 38 kg reported instead of net 30 kg", **keys_b),
+        line(d, "9000140", "40", "dispatch", "2026-11-27", "DE", "AT", AT, "40111000", "Car tyre 205/55 R16", 68, "", 960, "EUR", mat="M-120", partner="C-AT01",
+             quantity=8, quantity_uom="PC", base_uom="PC", net_weight_per_unit=8.5, gross_weight_per_unit=9, weight_unit="KG", delivery_net_weight=190,
+             delivery_item="40", scenario="CMP_NOT_REPORTED: multi-CN8 invoice, this line is missing in the reported Intrastat lines", **keys_b),
+        line(d, "9000140", "50", "dispatch", "2026-11-27", "DE", "AT", AT, "84714100", "Mini PC (carton of 10)", 66, 3, 13500, "EUR", origin="CN", mat="M-170", partner="C-AT01",
+             quantity=3, quantity_uom="CAR", base_uom="PC", uom_numerator=10, uom_denominator=1, net_weight_per_unit=2.2, gross_weight_per_unit=3, weight_unit="LB",
+             delivery_net_weight=190, delivery_item="50", scenario="MASS_WEIGHT_UNIT + SUPP_UNIT_WRONG_UOM: lb reported as kg; 3 cartons reported as 3 p/st (30 expected)", **keys_b),
+        line(d, "9000141", "10", "", "2026-11-27", "DE", "FR", FR, "84713000", "Laptop 14in (purchase)", 4.4, 2, 5000, "EUR", mat="M-100", partner="V-FR01", process="",
+             document_type="Goods receipt (101)", quantity=2, quantity_uom="PC", base_uom="PC", net_weight_per_unit=2.2, weight_unit="KG",
+             scenario="FLOW_DERIVED: no flow in the file, arrival derived from the document type"),
+        line(d, "9000142", "10", "dispatch", "2026-11-27", "DE", "NL", NL, "84713000", "Laptop 14in", 2.2, 1, 2200, "EUR", mat="M-100", partner="V-NL01", process="",
+             document_type="Goods receipt (101)", fi_document="", scenario="FLOW_DOC_TYPE_MISMATCH + DOCKEY_LINK_MISSING: goods receipt extracted as dispatch, no accounting document"),
+        line(d, "9000143", "10", "dispatch", "2026-11-27", "DE", "FR", FR, "", "Installation service", "", "", 1200, "EUR", nat="", inco="", mot="", origin="", partner="C-FR01", process="",
+             document_type="Service", taxcode="A1", esl="N", scenario="SERVICE_LINE: service item in the Intrastat extract - not applicable"),
+        line(d, "9000151", "10", "dispatch", "2026-11-28", "DE", "AT", AT, "84713000", "Laptop 14in", 2.2, 1, 2200, "EUR", mat="M-100", partner="C-AT01",
+             invoice_number="DE-2026-004712", quantity=1, quantity_uom="PC", base_uom="PC", net_weight_per_unit=2.2, weight_unit="KG",
+             scenario="DOCKEY_AMBIGUOUS: invoice number DE-2026-004712 also used on billing document 9000140"),
+    ]
     return L
+
+
+REPORTED_COLS = ["document_id", "line_no", "invoice_number", "fi_document", "company_code", "fiscal_year", "delivery_id", "delivery_item",
+                 "material_document", "reporting_country", "flow", "partner_country", "cn8", "invoice_value", "net_mass_kg",
+                 "supplementary_qty", "period"]
+
+
+def build_reported(path_lines: Path) -> list[dict]:
+    """Reported Intrastat lines = the lines that require Intrastat, with deliberate completeness errors."""
+    from vat_mapper.intrastat.pipeline import SAMPLE_PRIOR_YEAR, run_intrastat
+    from vat_mapper.intrastat.schema import read_any
+
+    res = run_intrastat(read_any(str(path_lines)), prior_year=SAMPLE_PRIOR_YEAR)
+    raw = {(r["document_id"], r["line_no"]): r for r in csv.DictReader(l for l in open(path_lines, encoding="utf-8") if not l.startswith("#"))}
+    rows = []
+    req = res.lines[res.lines["intrastat_decision"].isin(["ARRIVAL_REQUIRED", "DISPATCH_REQUIRED"])]
+    keep = list(req[["document_id", "line_no"]].itertuples(index=False, name=None)) + [("9000114", "10")]  # domestic line reported by mistake
+    for doc, ln in keep:
+        if (doc, ln) == ("9000140", "40"):
+            continue  # missing line of the multi-CN8 invoice
+        r = raw[(doc, ln)]
+        row = {c: r.get(c, "") for c in REPORTED_COLS if c != "period"}
+        row["flow"] = r["flow"] or "arrival"
+        row["period"] = r["document_date"][:7]
+        if doc == "9000150":  # Intrastat tool knows only the printed invoice number
+            row.update(document_id="", line_no="", fi_document="", delivery_id="", delivery_item="", material_document="")
+        if doc == "9000119":  # reported from the delivery
+            row.update(document_id="", line_no="", invoice_number="", fi_document="", material_document="")
+        if doc == "9000107":
+            row["invoice_value"] = "301000"
+        if doc == "9000106":
+            row["cn8"] = "85171200"
+        if doc == "9000110":  # aggregated under a CN8 that is not on the invoice
+            row.update(line_no="", cn8="61099020", invoice_number="", fi_document="", delivery_id="", delivery_item="", material_document="")
+        rows.append(row)
+    rows.append({**{c: "" for c in REPORTED_COLS}, "document_id": "9000199", "line_no": "10", "invoice_number": "DE-2026-09999",
+                 "reporting_country": "DE", "flow": "dispatch", "partner_country": "FR", "cn8": "84713000", "invoice_value": "5000",
+                 "net_mass_kg": "4.4", "supplementary_qty": "2", "period": "2026-11"})
+    return rows
 
 
 def build_esl(lines: list[dict]) -> list[dict]:
@@ -154,7 +248,9 @@ def main() -> None:
     _write(OUT / "sample_intrastat_lines.csv", lines, note)
     _write(OUT / "sample_esl.csv", esl, note)
     _write(OUT / "sample_vat_return.csv", vat, note)
-    print(len(lines), "lines,", len(esl), "ESL rows,", len(vat), "VAT rows")
+    reported = build_reported(OUT / "sample_intrastat_lines.csv")
+    _write(OUT / "sample_reported_lines.csv", reported, note.replace("Built by", "Reported Intrastat lines (with deliberate gaps). Built by"))
+    print(len(lines), "lines,", len(esl), "ESL rows,", len(vat), "VAT rows,", len(reported), "reported lines")
 
 
 if __name__ == "__main__":

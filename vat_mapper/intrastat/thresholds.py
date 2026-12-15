@@ -5,6 +5,7 @@ from __future__ import annotations
 import pandas as pd
 
 from vat_mapper.intrastat.checks import add_national_value
+from vat_mapper.intrastat.declaration import eligible_mask
 from vat_mapper.intrastat.reference import country_rule
 
 COLUMNS = ["reporting_country", "flow", "currency", "threshold", "threshold_year", "threshold_data_status", "basis",
@@ -27,6 +28,7 @@ def check_thresholds(lines: pd.DataFrame, prior_year=None) -> pd.DataFrame:
     if lines is None or lines.empty:
         return pd.DataFrame(columns=COLUMNS)
     frame = add_national_value(lines)
+    frame = frame[eligible_mask(frame)]  # only intra-EU movements of goods count towards the threshold
     frame = frame[frame["flow"].isin(["arrival", "dispatch"]) & frame["period"].notna()]
     frame = frame[frame["value_nat"].fillna(0) > 0]
     rows = []

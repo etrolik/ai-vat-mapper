@@ -64,6 +64,14 @@ CHECKS: dict[str, tuple[str, str, str, str]] = {
     "ESL_FLAG_MISMATCH": ("Intra-EU dispatch (NoT 11) not flagged for EC Sales List", PROCESS, WARNING, "VAT tax code on the billing document is not an intra-EU supply code"),
     "VAT_CODE_MISSING": ("VAT tax code missing on the document", CUSTOMIZING, INFO, "Tax code determination; needed for ESL / VAT return reconciliation"),
     "RETURN_PROCESS_NOT": ("Return process line without NoT 21", PROCESS, WARNING, "Returns order (OTC) / return to vendor (STP) movement types should map to NoT 21"),
+    "FLOW_DOC_TYPE_MISMATCH": ("Flow in the file contradicts the document / transaction type", CUSTOMIZING, ERROR, "Flow determination in the extract: billing types / goods-issue movement types (SAP VBRK-FKART, MSEG-BWART 641/643, 122) = dispatch; goods receipts / customer returns (101, 651) = arrival; Oracle MOVEMENT_TYPE vs DOCUMENT_SOURCE_TYPE"),
+    "SERVICE_LINE": ("Service / non-goods line in the Intrastat extract", PROCESS, INFO, "Filter service items (no material, no commodity code) out of the Intrastat extract selection"),
+}
+
+# Polish titles and where-to-fix texts for the checks added in v3.6.1 (EN stays the primary language)
+CHECK_TEXT_PL: dict[str, tuple[str, str]] = {
+    "FLOW_DOC_TYPE_MISMATCH": ("Kierunek w pliku jest sprzeczny z typem dokumentu / transakcji", "Ustalanie kierunku w ekstrakcie: typy faktur / ruchy wydania (SAP VBRK-FKART, MSEG-BWART 641/643, 122) = wywóz; przyjęcia / zwroty od klientów (101, 651) = przywóz; Oracle MOVEMENT_TYPE vs DOCUMENT_SOURCE_TYPE"),
+    "SERVICE_LINE": ("Usługa / pozycja niebędąca towarem w ekstrakcie Intrastat", "Wyłącz usługi (bez materiału i kodu CN) z selekcji ekstraktu Intrastat"),
 }
 
 _COLUMNS = ["check_id", "title", "severity", "root_cause", "row_id", "document_id", "line_no", "reporting_country",
@@ -123,8 +131,15 @@ def validate_lines(lines: pd.DataFrame) -> pd.DataFrame:
         dispatch, arrival = flow == "dispatch", flow == "arrival"
         nat_ = str(row.nature_of_transaction or "")
 
+        if getattr(row, "doc_kind", "") == "service":
+            out.add("SERVICE_LINE", row, "document_type", getattr(row, "document_type", ""))
+            continue
         if flow not in ("arrival", "dispatch"):
             out.add("FLOW_INVALID", row, "flow", flow)
+        derived = getattr(row, "flow_derived", "")
+        if derived and getattr(row, "flow_source", "") == "file" and derived != flow:
+            src = {"document_type": "document type", "process": "process", "ship": "ship-from / ship-to"}.get(getattr(row, "flow_derived_from", ""), "")
+            out.add("FLOW_DOC_TYPE_MISMATCH", row, "flow", flow, f"Flow '{flow}' in the file, but the {src} indicates '{derived}'")
         if pd.isna(row.document_date):
             out.add("DATE_MISSING", row, "document_date")
 

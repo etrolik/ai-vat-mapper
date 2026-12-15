@@ -31,7 +31,8 @@ def eligible_mask(frame: pd.DataFrame) -> pd.Series:
               & (frame["ship_from_country"] != rc) & (frame["ship_to_country"] != rc))
     return (frame["flow"].isin(["arrival", "dispatch"]) & pc.isin(VALID_PARTNERS) & (pc != rc)
             & (frame["invoice_value"].fillna(0) >= 0) & moved & (frame["process"] != "REP")
-            & frame["document_date"].notna())
+            & frame["document_date"].notna()
+            & (frame["doc_kind"] != "service" if "doc_kind" in frame else True))
 
 
 def build_declaration(lines: pd.DataFrame, findings: pd.DataFrame | None = None, exclude_errors: bool = False) -> pd.DataFrame:
