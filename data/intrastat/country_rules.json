@@ -112,7 +112,8 @@
    "portal": {
     "name": "NRA Intrastat portal",
     "status": "to_verify",
-    "url": "https://nra.bg/wps/portal/nra/intrastat"
+    "url": "https://nra.bg/wps/portal/nra/intrastat",
+    "note": "nra.bg pages are behind a captcha for automated access (re-checked 2026-12-15) - to verify"
    },
    "partner_vat_id_required_dispatches": true,
    "country_of_origin_required_dispatches": true,
@@ -428,9 +429,10 @@
    "simplified": "Statistical value only from about EUR 49-50 million per flow (Deloitte 2026, secondary)",
    "next_year": null,
    "portal": {
-    "name": "IDEV (web form) / IDES",
-    "status": "to_verify",
-    "url": null
+    "name": "IDEV (online form) and .CORE (file upload), Destatis Erhebungsportal",
+    "status": "verified",
+    "url": "https://erhebungsportal.estatistik.de/Erhebungsportal/informationen/intrahandel-1276",
+    "checked_on": "2026-12-15"
    },
    "partner_vat_id_required_dispatches": true,
    "country_of_origin_required_dispatches": true,
@@ -469,9 +471,10 @@
    "simplified": null,
    "next_year": null,
    "portal": {
-    "name": "ELSTAT Intrastat portal (eurostat.statistics.gr)",
-    "status": "to_verify",
-    "url": "https://eurostat.statistics.gr"
+    "name": "ELSTAT Intrastat web submission (eurostat.statistics.gr)",
+    "status": "verified",
+    "url": "https://eurostat.statistics.gr/",
+    "checked_on": "2026-12-15"
    },
    "partner_vat_id_required_dispatches": true,
    "country_of_origin_required_dispatches": true,
@@ -759,7 +762,8 @@
      "type": "secondary",
      "note": "Deloitte Intrastat Guide 2026 (required-fields tables, portals, detailed/simplified tiers)"
     }
-   ]
+   ],
+   "verification_note": "Re-checked 2026-12-15: intrastat.nso.gov.mt and nso.gov.mt did not return readable threshold text (timeout / 403). Value from secondary sources only."
   },
   {
    "code": "NL",
@@ -816,9 +820,10 @@
    "simplified": "Detailed threshold (statistical value, delivery terms, mode of transport): arrivals PLN 105,000,000, dispatches PLN 148,000,000 (official)",
    "next_year": null,
    "portal": {
-    "name": "PUESC (Polish customs e-services)",
-    "status": "to_verify",
-    "url": "https://puesc.gov.pl"
+    "name": "PUESC (Platforma Usług Elektronicznej Skarbowo-Celnej) – service 'Złóż zgłoszenie INTRASTAT'",
+    "status": "verified",
+    "url": "https://puesc.gov.pl/uslugi/zloz-zgloszenie-intrastat",
+    "checked_on": "2026-12-15"
    },
    "partner_vat_id_required_dispatches": true,
    "country_of_origin_required_dispatches": true,
@@ -992,9 +997,15 @@
      "url": "https://www.icon.at/fileadmin/user_upload/Service_Lines/INDIRECT_TAX/Intrastat_Schwellenwerte_2026.pdf",
      "type": "secondary",
      "note": "ICON Wirtschaftstreuhand, Intrastat-Schwellenwerte Stand 2026"
+    },
+    {
+     "url": "https://www.fu.gov.si/poslovni_dogodki_podjetja/intrastat_porocanje/",
+     "type": "official",
+     "note": "FURS: obligation when previous- or current-year value exceeds the inclusion threshold given in the SURS instructions (number not on this page)"
     }
    ],
-   "fields_note": "Delivery terms and mode of transport in the detailed declaration only"
+   "fields_note": "Delivery terms and mode of transport in the detailed declaration only",
+   "verification_note": "Re-checked 2026-12-15: FURS page (fu.gov.si) confirms the obligation is based on the previous or current calendar year and refers to the SURS instructions for the value; the number itself was found only in secondary sources."
   },
   {
    "code": "ES",
@@ -1074,5 +1085,6 @@
     }
    ]
   }
- ]
+ ],
+ "portal_check_date": "2026-12-15"
 }

@@ -44,7 +44,7 @@ FIELDS: dict[str, tuple[str, str]] = {
 REQUIRED_FIELDS = ["document_id", "flow", "reporting_country", "partner_country", "cn8", "invoice_value"]
 
 ALIASES: dict[str, list[str]] = {
-    "document_id": ["document", "doc_id", "invoice_id", "invoice", "belnr", "vbeln", "billing_document", "trx_number", "beleg", "dokument"],
+    "document_id": ["document", "doc_id", "doc_no", "document_no", "document_number", "doc_number", "invoice_number", "invoice_id", "invoice", "belnr", "vbeln", "billing_document", "trx_number", "beleg", "dokument"],
     "line_no": ["line", "item", "posnr", "buzei", "line_number", "pozycja"],
     "flow": ["direction", "flow_type", "arrival_dispatch", "kierunek", "verkehrsrichtung"],
     "document_date": ["date", "posting_date", "budat", "fkdat", "invoice_date", "trx_date", "data"],
@@ -256,11 +256,20 @@ def read_any(path_or_buffer, sheet_name=0) -> pd.DataFrame:
                 continue
         if frame is None:
             raise ValueError("Could not read the file as CSV (tried utf-8, cp1250, latin-1).")
-    lookup = _lookup()
-    hits_header = sum(_key(c) in lookup for c in frame.columns)
-    if len(frame) and hits_header < 2:
+    known = set(_lookup())
+    try:  # ERP field names of the presets (SAP / Oracle) also count as headers
+        from vat_mapper.intrastat.erp_fields import INTRASTAT_PRESETS
+
+        for fields in INTRASTAT_PRESETS.values():
+            for f in fields.values():
+                known |= {_key(f.code)} | {_key(a) for a in f.aliases}
+    except ImportError:  # pragma: no cover
+        pass
+    hits_header = sum(_key(c) in known for c in frame.columns)
+    if len(frame):
         first = frame.iloc[0].tolist()
-        if sum(_key(v) in lookup for v in first) >= 2:
+        hits_first = sum(_key(v) in known for v in first if isinstance(v, str))
+        if hits_first >= 2 and hits_first > hits_header:
             frame.columns = [str(v) for v in first]
             frame = frame.iloc[1:].reset_index(drop=True)
     return frame

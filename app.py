@@ -11,6 +11,7 @@ This is a DEMO for learning. It is not tax advice.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import re
@@ -383,7 +384,7 @@ T["en"].update(
         "fc_detected": "The headers look like **{detected}**, not **{selected}**.",
         "fc_switch": "Switch to {detected}",
         "fc_download": "Download field check (Excel)",
-        "map_title": "Proposed column mapping – change the 'File column' where needed",
+        "colmap_title": "Proposed column mapping – change the 'File column' where needed",
         "map_help": "Matched by header synonyms (EN / PL / DE and SAP, Oracle, Dynamics, NetSuite, JDE-style names) and by the content of the first {n:,} rows (country codes, VAT number patterns, dates, amounts, rates, flags). Confidence: high ≥ 0.75, medium ≥ 0.5. Works without any API key.",
         "map_dl_json": "Download mapping (JSON)",
         "map_dl_xlsx": "Download mapping (Excel)",
@@ -432,7 +433,7 @@ T["pl"].update(
         "fc_detected": "Nagłówki wyglądają na **{detected}**, a nie **{selected}**.",
         "fc_switch": "Przełącz na {detected}",
         "fc_download": "Pobierz kontrolę pól (Excel)",
-        "map_title": "Proponowane mapowanie kolumn – zmień 'Kolumnę w pliku', jeśli trzeba",
+        "colmap_title": "Proponowane mapowanie kolumn – zmień 'Kolumnę w pliku', jeśli trzeba",
         "map_help": "Dopasowanie po synonimach nagłówków (EN / PL / DE oraz nazwy w stylu SAP, Oracle, Dynamics, NetSuite, JDE) i po zawartości pierwszych {n:,} wierszy (kody krajów, wzorce numerów VAT, daty, kwoty, stawki, flagi). Pewność: wysoka ≥ 0,75, średnia ≥ 0,5. Działa bez klucza API.",
         "map_dl_json": "Pobierz mapowanie (JSON)",
         "map_dl_xlsx": "Pobierz mapowanie (Excel)",
@@ -673,6 +674,16 @@ def render_dashboard() -> None:
                 go_regression()
                 st.rerun()
 
+    with st.container(border=True):
+        text_col, button_col = st.columns([5, 1], vertical_alignment="center")
+        with text_col:
+            st.markdown(f"**{t('is_nav_title')}**")
+            st.caption(t("is_nav_text"))
+        with button_col:
+            if st.button(t("is_open"), type="primary", key="open_intrastat", width="stretch"):
+                go_intrastat()
+                st.rerun()
+
     map_col, list_col = st.columns([3, 2], vertical_alignment="top")
     with map_col:
         st.subheader(t("map_title"))
@@ -858,7 +869,7 @@ def field_check_panel(prefix: str, kind: str, data: bytes, name: str, system_nam
             hints = {k: v for k, v in hints.items() if v in columns}
             hints_key = json.dumps(hints, sort_keys=True)
             proposals = proposals_cached(digest, str(sheet), kind, hints_key, frame, hints)
-            st.markdown(f"**{t('map_title')}**")
+            st.markdown(f"**{t('colmap_title')}**")
             st.caption(t("map_help").format(n=PROFILE_ROWS))
             if os.getenv("OPENAI_API_KEY"):
                 if st.button(t("ai_button") + (f" ({system_name})" if system_name else ""), key=f"{prefix}_ai_btn"):
@@ -1671,11 +1682,469 @@ def render_regression_results(result: dict, multi: bool) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Intrastat page (v3.6) - data quality, root causes, thresholds, reconciliation, declaration
+# ---------------------------------------------------------------------------
+T["en"].update(
+    {
+        "is_nav_title": "📦 New: Intrastat data quality & declaration (EU-27)",
+        "is_nav_text": "Check an Intrastat extract from SAP, Oracle or any system: root causes (material master, business partner, document, customizing, OTC vs STP process), thresholds, reconciliation with the EC Sales List and VAT return, and the aggregated declaration.",
+        "is_open": "Open Intrastat",
+        "is_title": "Intrastat – data quality, root causes and declaration (EU-27)",
+        "is_intro": "Upload an Intrastat line extract (or use the example data for company codes DE01 and PL01). The app maps your columns, checks every line against EU-27 rules (Reg. (EU) 2019/2152 and 2020/1197), names the root cause of each problem and where to fix it, checks the threshold obligation, reconciles with the EC Sales List and the VAT return, and builds the declaration lines.",
+        "is_step1": "1 · Source system",
+        "is_step2": "2 · Intrastat lines",
+        "is_step3": "3 · Optional: EC Sales List, VAT return, prior-year values",
+        "is_step4": "4 · Results",
+        "is_fields_title": "Intrastat field names per system (SAP: VBRK/VBRP, EIKP/EIPO, MARC · Oracle: MTL_MOVEMENT_STATISTICS)",
+        "is_upload": "Upload Intrastat lines (CSV or Excel)",
+        "is_sample_used": "No file uploaded – using the example data (fictional DE01 / PL01 extract with deliberate errors) in the field names of the selected system.",
+        "is_tpl": "Download input template (Excel, description row above field names)",
+        "is_too_many": "The file has {n:,} rows – the limit for one Intrastat run is {limit:,}. Split the file by month or company code.",
+        "is_too_big": "The file is larger than {mb} MB. Split it by month or company code.",
+        "is_fix_first": "Fix the missing required columns above (or map them) before the analysis can run.",
+        "is_esl": "EC Sales List (VIES recapitulative statement) – CSV/Excel with reporting_country, period, partner_vat_id, goods_value (services_value, triangulation_value optional)",
+        "is_vat": "VAT return – CSV/Excel with reporting_country, period, intra_eu_supplies_goods, intra_eu_acquisitions_goods",
+        "is_use_sample_recon": "Use the example ESL and VAT return",
+        "is_prior": "Prior-year values per reporting country and flow (national currency; leave empty if unknown)",
+        "is_run": "Run Intrastat analysis",
+        "is_running": "Checking lines, thresholds and reconciliations…",
+        "is_k_lines": "Lines",
+        "is_k_err": "ERROR",
+        "is_k_warn": "WARNING",
+        "is_k_decl": "Declaration lines",
+        "is_rc_title": "Root causes",
+        "is_tab_findings": "Findings",
+        "is_tab_thresholds": "Thresholds",
+        "is_tab_esl": "ESL reconciliation",
+        "is_tab_vat": "VAT return reconciliation",
+        "is_tab_decl": "Declaration",
+        "is_tab_rules": "Country rules",
+        "is_f_sev": "Severity",
+        "is_f_cause": "Root cause",
+        "is_f_country": "Reporting country",
+        "is_f_shown": "{n:,} of {total:,} findings shown",
+        "is_no_recon": "Upload an EC Sales List / VAT return in step 3 (or tick the example) to reconcile.",
+        "is_excl": "Exclude lines with ERROR findings from the declaration",
+        "is_decl_note": "Generic layout. National portal formats (IDEP/INSTAT XML, PUESC XML …) differ and are not produced here.",
+        "is_dl_report": "Download Excel report",
+        "is_big_report": "{n:,} lines – the formatted Excel report can take up to a minute to build.",
+        "is_prep_report": "Prepare Excel report and CSV",
+        "is_building_report": "Building the Excel report…",
+        "is_dl_csv": "Download declaration (CSV)",
+        "is_rules_note": "Thresholds 2026 in national currency. Status: verified on the authority's own page, selection by notification, or to verify (secondary sources only). Snapshot {date}.",
+        "is_error": "The analysis stopped with an error",
+        "is_msg_lang": "Finding texts are in English (standard Intrastat terminology).",
+    }
+)
+T["pl"].update(
+    {
+        "is_nav_title": "📦 Nowość: Intrastat – jakość danych i deklaracja (UE-27)",
+        "is_nav_text": "Sprawdź wyciąg Intrastat z SAP, Oracle lub dowolnego systemu: przyczyny błędów (kartoteka materiałowa, kontrahent, dokument, customizing, proces OTC vs STP), progi, uzgodnienie z informacją podsumowującą VIES i deklaracją VAT oraz zagregowana deklaracja.",
+        "is_open": "Otwórz Intrastat",
+        "is_title": "Intrastat – jakość danych, przyczyny błędów i deklaracja (UE-27)",
+        "is_intro": "Wgraj wyciąg pozycji Intrastat (albo użyj danych przykładowych dla spółek DE01 i PL01). Aplikacja dopasuje kolumny, sprawdzi każdą pozycję według zasad UE-27 (rozporządzenia (UE) 2019/2152 i 2020/1197), wskaże przyczynę każdego problemu i miejsce poprawki, sprawdzi obowiązek wg progów, uzgodni dane z VIES i deklaracją VAT oraz zbuduje pozycje deklaracji.",
+        "is_step1": "1 · System źródłowy",
+        "is_step2": "2 · Pozycje Intrastat",
+        "is_step3": "3 · Opcjonalnie: VIES, deklaracja VAT, wartości z poprzedniego roku",
+        "is_step4": "4 · Wyniki",
+        "is_fields_title": "Nazwy pól Intrastat w systemach (SAP: VBRK/VBRP, EIKP/EIPO, MARC · Oracle: MTL_MOVEMENT_STATISTICS)",
+        "is_upload": "Wgraj pozycje Intrastat (CSV lub Excel)",
+        "is_sample_used": "Nie wgrano pliku – używam danych przykładowych (fikcyjny wyciąg DE01 / PL01 z celowymi błędami) w nazwach pól wybranego systemu.",
+        "is_tpl": "Pobierz szablon danych (Excel, opisy nad nazwami pól)",
+        "is_too_many": "Plik ma {n:,} wierszy – limit dla jednej analizy Intrastat to {limit:,}. Podziel plik wg miesiąca lub spółki.",
+        "is_too_big": "Plik jest większy niż {mb} MB. Podziel go wg miesiąca lub spółki.",
+        "is_fix_first": "Uzupełnij (lub zmapuj) brakujące wymagane kolumny powyżej – dopiero wtedy można uruchomić analizę.",
+        "is_esl": "Informacja podsumowująca VIES – CSV/Excel z kolumnami reporting_country, period, partner_vat_id, goods_value (opcjonalnie services_value, triangulation_value)",
+        "is_vat": "Deklaracja VAT – CSV/Excel z kolumnami reporting_country, period, intra_eu_supplies_goods, intra_eu_acquisitions_goods",
+        "is_use_sample_recon": "Użyj przykładowej informacji VIES i deklaracji VAT",
+        "is_prior": "Wartości z poprzedniego roku wg kraju i kierunku (waluta krajowa; zostaw puste, jeśli nieznane)",
+        "is_run": "Uruchom analizę Intrastat",
+        "is_running": "Sprawdzam pozycje, progi i uzgodnienia…",
+        "is_k_lines": "Pozycje",
+        "is_k_err": "BŁĘDY",
+        "is_k_warn": "OSTRZEŻENIA",
+        "is_k_decl": "Pozycje deklaracji",
+        "is_rc_title": "Przyczyny błędów",
+        "is_tab_findings": "Ustalenia",
+        "is_tab_thresholds": "Progi",
+        "is_tab_esl": "Uzgodnienie z VIES",
+        "is_tab_vat": "Uzgodnienie z deklaracją VAT",
+        "is_tab_decl": "Deklaracja",
+        "is_tab_rules": "Zasady krajów",
+        "is_f_sev": "Waga",
+        "is_f_cause": "Przyczyna",
+        "is_f_country": "Kraj raportujący",
+        "is_f_shown": "Pokazano {n:,} z {total:,} ustaleń",
+        "is_no_recon": "Wgraj informację VIES / deklarację VAT w kroku 3 (albo zaznacz dane przykładowe), aby uzgodnić dane.",
+        "is_excl": "Pomiń w deklaracji pozycje z BŁĘDAMI",
+        "is_decl_note": "Układ ogólny. Formaty portali krajowych (IDEP/INSTAT XML, PUESC XML …) są różne i nie są tu generowane.",
+        "is_dl_report": "Pobierz raport Excel",
+        "is_big_report": "{n:,} pozycji – przygotowanie sformatowanego raportu Excel może potrwać do minuty.",
+        "is_prep_report": "Przygotuj raport Excel i CSV",
+        "is_building_report": "Tworzę raport Excel…",
+        "is_dl_csv": "Pobierz deklarację (CSV)",
+        "is_rules_note": "Progi 2026 w walucie krajowej. Status: potwierdzony na stronie urzędu, wybór przez zawiadomienie albo do weryfikacji (tylko źródła wtórne). Stan na {date}.",
+        "is_error": "Analiza zatrzymała się z błędem",
+        "is_msg_lang": "Teksty ustaleń są po angielsku (standardowa terminologia Intrastat).",
+    }
+)
+
+from vat_mapper.intrastat import (  # noqa: E402
+    ROOT_CAUSES as IS_ROOT_CAUSES,
+    build_declaration as is_build_declaration,
+    declaration_csv as is_declaration_csv,
+    run_intrastat,
+    write_intrastat_report,
+)
+from vat_mapper.intrastat import erp_fields as is_fields  # noqa: E402
+from vat_mapper.intrastat.pipeline import SAMPLE_ESL, SAMPLE_LINES, SAMPLE_PRIOR_YEAR, SAMPLE_VAT  # noqa: E402
+from vat_mapper.intrastat.reference import country_rules_doc as is_rules_doc  # noqa: E402
+from vat_mapper.intrastat.report import country_rules_frame as is_rules_frame  # noqa: E402
+from vat_mapper.intrastat.schema import read_any as is_read_any  # noqa: E402
+
+INTRASTAT_MAX_LINES = 50_000
+IS_EAGER_REPORT_LINES = 5_000  # above this the Excel report is built on request
+IS_CAUSE_PL = {
+    "Material master": "Kartoteka materiałowa", "Business partner master": "Kartoteka kontrahenta",
+    "Transactional document": "Dokument transakcyjny", "Customizing / mapping": "Customizing / mapowanie",
+    "Process (OTC vs STP)": "Proces (OTC vs STP)", "Threshold & obligation": "Próg i obowiązek",
+}
+IS_SEV_COLOUR = {"ERROR": "#FFC7CE", "WARNING": "#FFEB9C", "INFO": "#DDEBF7"}
+
+
+def go_intrastat() -> None:
+    st.session_state.view = "intrastat"
+
+
+def _is_reset() -> None:
+    st.session_state.pop("is_result", None)
+
+
+def is_cause_label(cause: str) -> str:
+    return IS_CAUSE_PL.get(cause, cause) if st.session_state.get("lang") == "pl" else cause
+
+
+class _NamedBytes(io.BytesIO):
+    def __init__(self, data: bytes, name: str):
+        super().__init__(data)
+        self.name = name
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def is_parse_cached(digest: str, name: str, _data: bytes) -> pd.DataFrame:
+    return is_read_any(_NamedBytes(_data, name))
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def is_sample_raw() -> pd.DataFrame:
+    return is_read_any(SAMPLE_LINES)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def is_proposals_cached(digest: str, _frame: pd.DataFrame, hints_key: str, _hints: dict):
+    return is_fields.propose_mapping(_frame, hints=_hints or None)
+
+
+def _is_read_upload(up, label: str) -> pd.DataFrame | None:
+    """Read an optional side file (ESL / VAT return); errors become a message."""
+    if up is None:
+        return None
+    data = up.getvalue()
+    if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
+        st.error(t("is_too_big").format(mb=MAX_UPLOAD_MB))
+        return None
+    try:
+        return is_parse_cached(hashlib.md5(data).hexdigest(), up.name, data)
+    except Exception as exc:  # friendly message instead of a stack trace
+        st.error(f"{t('read_error')} ({label}): {exc}")
+        return None
+
+
+def is_field_table() -> pd.DataFrame:
+    rows = []
+    lang = st.session_state.get("lang", "en")
+    for internal in is_fields.FIELDS:
+        if internal == "is_example_data":
+            continue
+        row = {"description": is_fields.describe(internal, lang), "generic": internal}
+        for key in ("sap_ecc", "sap_s4", "oracle_11i", "oracle_r12"):
+            f = is_fields.INTRASTAT_PRESETS[key].get(internal)
+            row[PRESET_LABELS[key]] = f"{f.code} ({f.source})" if f else "(" + internal + ")"
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def render_intrastat() -> None:
+    language_bar()
+    top, _ = st.columns([2, 5])
+    with top:
+        if st.button(t("back"), key="back_dash_is"):
+            go_dashboard()
+            st.rerun()
+    lang = st.session_state.get("lang", "en")
+    st.title("📦 " + t("is_title"))
+    render_disclaimer()
+    st.write(t("is_intro"))
+
+    # Step 1 - system
+    st.subheader(t("is_step1"))
+    c1, c2 = st.columns([3, 3])
+    with c1:
+        st.selectbox(t("sys_select"), PRESET_KEYS, format_func=preset_label, key="is_preset", on_change=_is_reset,
+                     help=t("sys_help"))
+    with c2:
+        st.text_input(t("sys_name"), key="is_sysname", placeholder=t("sys_name_ph"))
+    preset = st.session_state.get("is_preset", "generic")
+    system_name = st.session_state.get("is_sysname", "") or ""
+    with st.expander(t("is_fields_title")):
+        st.dataframe(is_field_table(), hide_index=True, width="stretch")
+        st.caption("(field) = no standard field in that system - the generic column name is kept. Simplified, documented subset.")
+
+    # Step 2 - lines
+    st.subheader(t("is_step2"))
+    sample_raw = is_sample_raw()
+    up = st.file_uploader(t("is_upload"), type=["csv", "txt", "xlsx", "xls"], key="is_upload", on_change=_is_reset)
+    st.caption(t("privacy") + f" (max {MAX_UPLOAD_MB} MB, {INTRASTAT_MAX_LINES:,} lines)")
+    tpl_preset = preset if preset in is_fields.INTRASTAT_PRESETS else "generic"
+    st.download_button(t("is_tpl"), data=is_fields.template_excel(tpl_preset, lang, example=is_fields.sample_for(tpl_preset, sample_raw)),
+                       file_name=f"intrastat_input_template_{tpl_preset}.xlsx",
+                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="is_dl_tpl")
+    using_sample = up is None
+    if using_sample:
+        st.info(t("is_sample_used"))
+        frame = is_fields.sample_for(tpl_preset, sample_raw)
+        digest = f"sample-{tpl_preset}"
+    else:
+        data = up.getvalue()
+        if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
+            st.error(t("is_too_big").format(mb=MAX_UPLOAD_MB))
+            return
+        digest = hashlib.md5(data).hexdigest()
+        try:
+            frame = is_parse_cached(digest, up.name, data)
+        except Exception as exc:  # friendly message instead of a stack trace
+            st.error(f"{t('read_error')}: {exc}")
+            return
+    if len(frame) > INTRASTAT_MAX_LINES:
+        st.error(t("is_too_many").format(n=len(frame), limit=INTRASTAT_MAX_LINES))
+        return
+    if frame.empty or not len(frame.columns):
+        st.error(f"{t('read_error')}: 0 rows")
+        return
+    st.caption(t("file_info").format(rows=len(frame), details=f"{len(frame.columns)} columns"))
+
+    columns = [str(c) for c in frame.columns]
+    frame.columns = columns
+    mapping = None
+    confidences = None
+    try:
+        if preset == OTHER_KEY:
+            proposals = is_proposals_cached(digest, frame, "", {})
+            st.markdown(f"**{t('colmap_title')}**")
+            st.caption(t("map_help").format(n=PROFILE_ROWS))
+            editor = pd.DataFrame([
+                {"description": is_fields.describe(p["internal_field"], lang), "internal_field": p["internal_field"],
+                 "required": p["required"], "file_column": p["file_column"],
+                 "confidence": f"{p['confidence']:.2f} ({confidence_label(p['confidence'])})" if p["file_column"] else "–",
+                 "reason": p["reason"]}
+                for p in proposals
+            ])
+            edited = st.data_editor(
+                editor,
+                column_config={
+                    "description": st.column_config.TextColumn(t("col_desc")),
+                    "internal_field": st.column_config.TextColumn(t("col_field")),
+                    "required": st.column_config.CheckboxColumn(t("col_req")),
+                    "file_column": st.column_config.SelectboxColumn(t("col_file"), options=[""] + columns, required=False),
+                    "confidence": st.column_config.TextColumn(t("col_conf")),
+                    "reason": st.column_config.TextColumn(t("col_reason"), width="large"),
+                },
+                disabled=["description", "internal_field", "required", "confidence", "reason"],
+                hide_index=True, width="stretch", key=f"is_editor_{digest[:12]}",
+            )
+            mapping = {r["internal_field"]: (r["file_column"] or "") for r in edited.to_dict("records")}
+            confidences = {p["internal_field"]: p["confidence"] for p in proposals if mapping.get(p["internal_field"]) == p["file_column"]}
+            confidences.update({k: 1.0 for k, v in mapping.items() if v and k not in confidences})
+        check = is_fields.field_check(columns, preset, mapping, lang=lang, confidences=confidences)
+    except Exception as exc:  # friendly message instead of a stack trace
+        st.error(f"{t('check_error')}: {exc}")
+        return
+
+    st.markdown(f"**{t('fc_title')}**")
+    detected = check["detected_preset"]
+    if preset != OTHER_KEY and detected != preset and not (preset == "oracle_r12" and detected == "oracle_11i") \
+            and not (preset == "sap_s4" and detected == "sap_ecc"):
+        st.warning(t("fc_detected").format(detected=preset_label(detected), selected=preset_label(preset)))
+        st.button(t("fc_switch").format(detected=preset_label(detected)), key="is_switch",
+                  on_click=_switch_preset, args=("is", detected))
+    rows = check["rows"].copy()
+    rows["status"] = rows["status"].map(lambda s: f"{STATUS_ICON.get(s, '')} {s}")
+    with st.expander(t("fc_title") + f" · {int((check['rows']['file_column'] != '').sum())}/{len(rows)}", expanded=not check["ok"]):
+        st.dataframe(rows, hide_index=True, width="stretch", column_config={
+            "description": st.column_config.TextColumn(t("col_desc")), "field_code": st.column_config.TextColumn(t("col_code")),
+            "internal_field": st.column_config.TextColumn(t("col_field")), "required": st.column_config.CheckboxColumn(t("col_req")),
+            "status": st.column_config.TextColumn(t("col_status")), "file_column": st.column_config.TextColumn(t("col_file")),
+            "note": st.column_config.TextColumn(t("col_note"), width="large"),
+        })
+        if check["extra_columns"]:
+            st.caption(f"{t('fc_extra')}: " + ", ".join(_code(c) for c in check["extra_columns"][:40]))
+    if not check["ok"]:
+        missing_rows = [r for r in check["rows"].to_dict("records") if r["status"] == MISSING_REQUIRED]
+        st.error(t("fc_missing") + "\n\n" + "\n".join(
+            f"- **{r['description']} ({r['field_code']})** – {check['missing_why'].get(r['internal_field'], '')}" for r in missing_rows))
+        st.info(t("is_fix_first"))
+        return
+    st.success(t("fc_ok"))
+
+    # Step 3 - optional side files and prior-year values
+    st.subheader(t("is_step3"))
+    use_sample_recon = st.checkbox(t("is_use_sample_recon"), value=using_sample, key=f"is_sample_recon_{using_sample}")
+    esl_up = st.file_uploader(t("is_esl"), type=["csv", "txt", "xlsx", "xls"], key="is_esl_up", on_change=_is_reset)
+    vat_up = st.file_uploader(t("is_vat"), type=["csv", "txt", "xlsx", "xls"], key="is_vat_up", on_change=_is_reset)
+    esl = _is_read_upload(esl_up, "ESL")
+    vat = _is_read_upload(vat_up, "VAT")
+    if use_sample_recon:
+        esl = esl if esl is not None else pd.read_csv(SAMPLE_ESL, dtype=str, comment="#")
+        vat = vat if vat is not None else pd.read_csv(SAMPLE_VAT, dtype=str, comment="#")
+    internal = is_fields.apply_mapping(frame, check["mapping"])
+    countries = sorted({str(c).strip().upper() for c in internal.get("reporting_country", pd.Series(dtype=str)).dropna()} - {""})[:27]
+    prior_default = pd.DataFrame([
+        {"reporting_country": c, "flow": f, "value": SAMPLE_PRIOR_YEAR.get((c, f)) if using_sample else None}
+        for c in countries for f in ("arrival", "dispatch")
+    ])
+    st.caption(t("is_prior"))
+    prior_edit = st.data_editor(prior_default, disabled=["reporting_country", "flow"], hide_index=True,
+                                key=f"is_prior_{digest[:12]}_{len(countries)}",
+                                column_config={"value": st.column_config.NumberColumn(min_value=0.0, format="%.0f")})
+    prior = {(r["reporting_country"], r["flow"]): float(r["value"]) for r in prior_edit.to_dict("records")
+             if r.get("value") is not None and not pd.isna(r["value"])}
+
+    # Run
+    run_key = hashlib.md5(json.dumps([digest, preset, check["mapping"], sorted(map(str, prior.items())),
+                                      None if esl is None else len(esl), None if vat is None else len(vat),
+                                      bool(use_sample_recon)], default=str).encode()).hexdigest()
+    if st.button(t("is_run"), type="primary", key="is_run_btn"):
+        with st.spinner(t("is_running")):
+            try:
+                result = run_intrastat(internal, esl, vat, prior_year=prior or None)
+                st.session_state.is_result = {"key": run_key, "result": result, "files": {}}
+            except Exception as exc:  # friendly message instead of a stack trace
+                st.error(f"{t('is_error')}: {exc}")
+                return
+    stored = st.session_state.get("is_result")
+    if not stored or stored.get("key") != run_key:
+        return
+    render_intrastat_results(stored, system_name or preset_label(preset))
+
+
+def render_intrastat_results(stored: dict, system_label: str) -> None:
+    result = stored["result"]
+    st.subheader(t("is_step4"))
+    for err in result.input_errors:
+        st.error(err)
+    for warn in result.input_warnings:
+        st.warning(warn)
+    if not result.ok and result.lines.empty:
+        return
+    f = result.findings
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric(t("is_k_lines"), f"{len(result.lines):,}")
+    k2.metric(t("is_k_err"), int((f["severity"] == "ERROR").sum()))
+    k3.metric(t("is_k_warn"), int((f["severity"] == "WARNING").sum()))
+    k4.metric(t("is_k_decl"), f"{len(result.declaration):,}")
+
+    st.markdown(f"**{t('is_rc_title')}**")
+    summary = result.root_cause_summary
+    cols = st.columns(len(summary))
+    for col, rec in zip(cols, summary.to_dict("records")):
+        with col:
+            with st.container(border=True):
+                st.markdown(f"**{is_cause_label(rec['root_cause'])}**")
+                if rec["root_cause"] == "Threshold & obligation":
+                    st.caption(rec["top_checks"])
+                else:
+                    st.markdown(f"<span style='color:#C00000;font-size:1.4rem;font-weight:600'>{rec['errors']}</span> "
+                                f"<span style='color:#7F6000'>· {rec['warnings']} ⚠</span>", unsafe_allow_html=True)
+                    st.caption(rec["top_checks"] or "–")
+
+    tabs = st.tabs([t("is_tab_findings"), t("is_tab_thresholds"), t("is_tab_esl"), t("is_tab_vat"), t("is_tab_decl"), t("is_tab_rules")])
+    with tabs[0]:
+        a, b, c = st.columns(3)
+        sev = a.multiselect(t("is_f_sev"), ["ERROR", "WARNING", "INFO"], default=["ERROR", "WARNING"], key="is_f_sev")
+        causes = b.multiselect(t("is_f_cause"), IS_ROOT_CAUSES, default=[], format_func=is_cause_label, key="is_f_cause")
+        ccs = c.multiselect(t("is_f_country"), sorted(set(f["reporting_country"]) - {""}), default=[], key="is_f_cc")
+        shown = f[f["severity"].isin(sev or ["ERROR", "WARNING", "INFO"])]
+        if causes:
+            shown = shown[shown["root_cause"].isin(causes)]
+        if ccs:
+            shown = shown[shown["reporting_country"].isin(ccs)]
+        st.caption(t("is_f_shown").format(n=min(len(shown), 5000), total=len(f)) + " · " + t("is_msg_lang"))
+        view = shown.head(5000)[["severity", "root_cause", "check_id", "document_id", "line_no", "reporting_country", "flow",
+                                 "field", "value", "message", "where_to_fix"]].copy()
+        view["root_cause"] = view["root_cause"].map(is_cause_label)
+        st.dataframe(view.style.map(lambda v: f"background-color: {IS_SEV_COLOUR.get(v, '')}" if v in IS_SEV_COLOUR else "",
+                                    subset=["severity"]), hide_index=True, width="stretch", height=380)
+    with tabs[1]:
+        st.dataframe(result.thresholds, hide_index=True, width="stretch")
+    for tab, frame in ((tabs[2], result.esl_recon), (tabs[3], result.vat_recon)):
+        with tab:
+            if frame is None:
+                st.info(t("is_no_recon"))
+            else:
+                st.dataframe(frame.style.map(lambda v: "background-color: #C6EFCE" if v == "Match" else
+                                             ("background-color: #FFC7CE" if v == "Difference" else ""), subset=["status"])
+                             .format(precision=2, thousands=" "),
+                             hide_index=True, width="stretch")
+    with tabs[4]:
+        exclude = st.toggle(t("is_excl"), value=False, key="is_excl")
+        decl = result.declaration if not exclude else is_build_declaration(result.lines, result.findings, exclude_errors=True)
+        st.caption(t("is_decl_note"))
+        st.dataframe(decl, hide_index=True, width="stretch", height=320)
+    with tabs[5]:
+        st.caption(t("is_rules_note").format(date=is_rules_doc()["snapshot_date"]))
+        rules = is_rules_frame()
+        st.dataframe(rules.style.map(lambda v: "background-color: #FFEB9C" if str(v).startswith("to_verify") else
+                                     ("background-color: #C6EFCE" if str(v).startswith("verified") else ""),
+                                     subset=["threshold_data_status"]), hide_index=True, width="stretch", height=320)
+
+    files = stored.setdefault("files", {})
+    fkey = "excl" if st.session_state.get("is_excl") else "all"
+    if fkey not in files and len(result.lines) > IS_EAGER_REPORT_LINES:
+        # Large files: building the formatted Excel takes a while, so only on request.
+        st.caption(t("is_big_report").format(n=len(result.lines)))
+        if not st.button(t("is_prep_report"), key=f"is_prep_{fkey}"):
+            st.caption(f"{system_label} · {t('footer')} · v{__version__}")
+            return
+    if fkey not in files:
+        from dataclasses import replace
+
+        res = result if fkey == "all" else replace(result, declaration=is_build_declaration(result.lines, result.findings, exclude_errors=True))
+        try:
+            with st.spinner(t("is_building_report")):
+                files[fkey] = (write_intrastat_report(res), is_declaration_csv(res.declaration))
+        except Exception as exc:  # friendly message instead of a stack trace
+            st.error(f"{t('is_error')}: {exc}")
+            return
+    xlsx, csv_bytes = files[fkey]
+    d1, d2, _ = st.columns([2, 2, 3])
+    with d1:
+        st.download_button(t("is_dl_report"), data=xlsx, file_name="intrastat_report.xlsx",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="is_dl_xlsx",
+                           width="stretch", type="primary")
+    with d2:
+        st.download_button(t("is_dl_csv"), data=csv_bytes, file_name="intrastat_declaration.csv", mime="text/csv",
+                           key="is_dl_csv", width="stretch")
+    st.caption(f"{system_label} · {t('footer')} · v{__version__}")
+
+
+# ---------------------------------------------------------------------------
 # Router
 # ---------------------------------------------------------------------------
 if st.session_state.view == "country" and st.session_state.country_code:
     render_country()
 elif st.session_state.view == "regression":
     render_regression()
+elif st.session_state.view == "intrastat":
+    render_intrastat()
 else:
     render_dashboard()

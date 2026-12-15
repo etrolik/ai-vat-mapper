@@ -43,6 +43,15 @@ write_intrastat_report(result, "report.xlsx")
 | `tools/build_intrastat_sample.py`, `tools/intrastat_demo.py` | sample builder and demo run |
 | `tests/test_intrastat.py` | 86 tests |
 
+## Web page (v3.6)
+
+`streamlit run app.py` → dashboard → **Open Intrastat**. Steps: (1) source system (Generic, SAP ECC, SAP S/4HANA, Oracle EBS 11i,
+Oracle R12 / Fusion, Other system with auto-mapping), (2) upload lines or use the example, field check, (3) optional
+EC Sales List, VAT return and prior-year values, (4) results: root-cause cards, filterable findings, thresholds,
+reconciliations, declaration preview (exclude-errors switch), country rules, Excel / CSV downloads.
+Limits: 50 MB per file, 50,000 lines per run; above 5,000 lines the Excel report is built on request.
+The ERP field names live in `vat_mapper/intrastat/erp_fields.py`.
+
 ## Root-cause categories
 
 Material master · Business partner master · Transactional document · Customizing / mapping · Process (OTC vs STP) · Threshold & obligation.
@@ -54,7 +63,7 @@ The `CHECKS` table in `checks.py` lists every check with its category and the ty
 `country_rules.json` holds a snapshot (2026-12-15) for reference year 2026. `threshold_status`:
 
 * `verified_official` – number read on the national authority's page or official act (25 countries incl. FR/NL notification),
-* `to_verify_secondary_only` – only professional sources found (Malta, Slovenia),
+* `to_verify_secondary_only` – only professional sources found (Malta, Slovenia; re-checked 2026-12-15: MT official pages did not load, SI FURS page confirms the rule but not the number),
 * delivery-terms / mode-of-transport collection comes from the Deloitte Intrastat Guide 2026 (secondary); `null` = to verify.
 
 Rules applied EU-wide since 2022 (Reg. (EU) 2019/2152, Impl. Reg. (EU) 2020/1197): partner VAT ID and country of
@@ -63,6 +72,9 @@ origin are mandatory on dispatches; the nature-of-transaction code has 2 digits;
 Special handling: EE and FI no longer collect arrivals; FR (EMEBI) and NL select reporters by notification; IT arrivals
 use a quarterly EUR 2m test and dispatches have no exemption; SE uses a rolling 12-month value; LT uses the previous year;
 MT applies one EUR 700 threshold; DE obligation also covers the following year. Croatia's 2027 thresholds are included.
+
+Portal names (re-checked 2026-12-15, `portal_check_date`): PL PUESC (*Złóż zgłoszenie INTRASTAT*), DE Destatis IDEV / .CORE
+and GR ELSTAT are verified on official pages; BG (nra.bg, captcha) is still to verify.
 
 ## Limits
 

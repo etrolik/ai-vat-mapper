@@ -12,6 +12,17 @@ Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who
 
 ![Country view](examples/app_country_screenshot.png)
 
+## New in v3.6: Intrastat – data quality, root causes and declaration (EU-27)
+
+A new page (dashboard → **Open Intrastat**) checks an Intrastat line extract from SAP ECC, SAP S/4HANA, Oracle EBS 11i, Oracle R12 / Fusion or any other system:
+
+* **Field mapping**: the same system selector as v3.5 with Intrastat field names (SAP VBRK/VBRP, EIKP/EIPO, MARC; Oracle MTL_MOVEMENT_STATISTICS), auto-mapping for other systems, a field check before the analysis and input templates with a readable description row above the field names.
+* **42 checks in 6 root causes** – material master (CN8, supplementary unit, origin), business partner master (VAT ID, country), transactional document, customizing / mapping (nature of transaction, mode of transport, Incoterms, XI/EL/GB), process (OTC vs STP, stock transfers) and threshold & obligation – with the place where to fix each problem.
+* **Thresholds** per country and flow (2026 snapshot, optional prior-year values), **reconciliation with the EC Sales List and the VAT return**, and an **aggregated declaration preview** (optionally without lines that have errors).
+* Excel report, declaration CSV and templates to download. Data stays in the session; works without an AI key. Details: [docs/INTRASTAT.md](docs/INTRASTAT.md).
+
+![Intrastat page](examples/app_intrastat_screenshot.png)
+
 ## New in v3.5: ERP field-mapping presets and universal import
 
 Recruiters and tax-technology teams think in SAP and Oracle field names, so both the Mapper and the regression page now speak them – in both directions.
