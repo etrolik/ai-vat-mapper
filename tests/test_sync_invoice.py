@@ -159,4 +159,4 @@ def test_excel_report_mentions_source(res, lang):
     wb = load_workbook(io.BytesIO(report.write_sync_report(res, lang)))
     about = " ".join(str(c.value) for c in wb["About"]["A"] if c.value)
     assert ("invoice-based" in about) if lang == "en" else ("z faktur" in about)
-    assert "v3.8.1" in about
+    assert "v3.9.0" in about

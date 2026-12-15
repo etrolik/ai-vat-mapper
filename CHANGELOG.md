@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.9.0 – Intrastat assessment: company-code comparison, gap list, effort estimate and remediation plan (2026-12-15)
+
+### Added
+- **Assessment page** (dashboard → *Open assessment*, EN / PL) and package vat_mapper/assess (schema, sample, engine, texts, report).
+- **Sample data**: one client, reference company code NL01 (Intrastat works) and problematic German company code DE01, Oct–Dec 2026 – OTC billing / delivery items (billing types F2, ZF2, F8, RE, G2; item categories TAN, ZTAN, NLN, REN, TAD), STP goods movements (101, 161; PO item categories standard / stock transport), Intrastat lines, material master per plant (CN8, net mass, supplementary unit, country of origin), partners with country and VAT ID, Incoterms, nature of transaction, mode of transport, region. Upload of the same five extracts with column mapping.
+- **Comparison**: KPIs per company code (relevant lines and value, value coverage, OTC / STP coverage, complete Intrastat lines), coverage by plant / billing or movement type / item category / tax code / shipping point / partner country with findings, nature-of-transaction defaults, completeness of master data, document fields and Intrastat lines.
+- **Gap list** with exactly one category per gap (Master data / Transactional data / Relevant fields / Customizing / Authorization): customizing gaps inferred from data (plant, billing / movement type, item category never reaching Intrastat, nature-of-transaction default), master data (CN8, net mass, supplementary unit, country of origin, partner VAT ID), transactional data (domestic tax code on cross-border goods, mode of transport, Incoterms, documents not selected), relevant fields (region, partner VAT ID, nature of transaction, mode of transport not transferred), authorization (whole-flow hypothesis and a generic checklist to verify). Evidence, documents, value, root cause, recommendation, side, priority, owner role.
+- **Effort estimate**: base effort per gap type × volume factor, rounded up to 0.5 day, editable; effort by category and phase; **remediation plan** Assessment → Fixes (parallel streams) → SIT → UAT → first legally compliant Intrastat declaration, timeline chart, editable assumptions.
+- **Exports**: *Assessment report* Excel (11 sheets incl. authorization checklist and assumptions & disclaimer), one-page summary as HTML and Markdown.
+- **Link to the VAT ↔ Intrastat sync**: the diagnosis of a company code (data loaded on the sync page or its sample) can be added to the gap list.
+- Sample result DE01: value coverage 65.1 % (NL01 100 %), 16 gaps (customizing 5, master data 5, transactional data 3, relevant fields 2, authorization 1), 32 person-days, about 6 weeks with default assumptions.
+- tests/test_assess.py (20 tests): schema, comparison, gap categorisation, sample gaps, unexplained lines and whole-flow hypothesis, sync link, effort rule, plan order, Excel / HTML / Markdown exports, EN / PL texts, rendered page with language switch.
+
+### Changed
+- Version 3.9.0 (footer, sync Excel *About* sheet now uses the package version). Tests 833 → 853.
+
+### Limitations
+- Works on extracted data only; customizing and authorization findings are hypotheses to verify in the system. National Intrastat specifics are simplified (demo lists of CN8 codes needing a supplementary unit and of countries asking for a region).
+
 ## 3.8.1 – i18n audit: no Polish under English (2026-12-15)
 
 Owner report: with English selected, explanations and descriptions sometimes appeared in Polish.

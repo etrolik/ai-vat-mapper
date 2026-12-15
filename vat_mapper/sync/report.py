@@ -6,6 +6,7 @@ import io
 
 import pandas as pd
 
+from vat_mapper import __version__
 from vat_mapper.i18n import tr_reasons
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
@@ -204,7 +205,7 @@ def write_sync_report(res: engine.SyncResult, lang: str = "en", log: pd.DataFram
     kp = pd.DataFrame([(labels.get(key, key), val) for key, val in k.items()], columns=["metric", "value"])
     period = f"{res.period[0]} - {res.period[1]}"
     about = pd.DataFrame({"description": [
-        {"en": "VAT register <-> Intrastat sync (ai-vat-mapper v3.8.1)", "pl": "Synchronizacja rejestr VAT <-> Intrastat (ai-vat-mapper v3.8.1)"}[lg],
+        {"en": f"VAT register <-> Intrastat sync (ai-vat-mapper v{__version__})", "pl": f"Synchronizacja rejestr VAT <-> Intrastat (ai-vat-mapper v{__version__})"}[lg],
         {"en": f"Analysis period: {period}", "pl": f"Okres analizy: {period}"}[lg],
         ({"en": "Intrastat source: invoice-based (SAP standard - invoiced billing documents VBRK / VBRP, MIRO for arrivals). VAT and Intrastat cover the same invoices in the same month; the difference per country x month x flow is split into explained causes, items to check and unexplained items.",
           "pl": "Źródło Intrastat: z faktur (standard SAP - zafakturowane dokumenty VBRK / VBRP, MIRO dla przywozów). VAT i Intrastat obejmują te same faktury w tym samym miesiącu; różnica w podziale kraj x miesiąc x kierunek jest rozbita na przyczyny wyjaśnione, pozycje do sprawdzenia i niewyjaśnione."}

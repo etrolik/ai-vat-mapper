@@ -298,6 +298,20 @@ Grudzień w danych przykładowych: VAT 1 186 622 → Intrastat 1 179 447 EUR, do
 
 **Jak to powiedzieć na rozmowie:** "Uzgodnienie VAT ↔ Intrastat nie kończy się na liście różnic: każda różnica dostaje przyczynę z danych (np. faktura z krajowym kodem VAT, zakład nieustawiony dla Intrastat, fracht w wartości statystycznej), decyzję, odpowiedzialnego i ślad w logu, który przechodzi na kolejny miesiąc – tak jak robiliśmy to w zespole Tax Technology przed zamknięciem miesiąca."
 
+## 3G. Wersja 3.9: ocena Intrastat – porównanie spółek, lista luk, pracochłonność i plan
+
+Typowe zlecenie freelance: *pilny problem z Intrastat w niemieckiej spółce*, zakres początkowy: **krótka ocena istniejącego rozwiązania, wskazanie luk lub przyczyn źródłowych, konkretna rekomendacja z szacunkiem pracochłonności wdrożenia i naprawy**. Strona *Ocena Intrastat* (dashboard → **Otwórz ocenę**) robi to na wyciągach danych.
+
+* **Dane** (moduł vat_mapper/assess): pięć wyciągów – sprzedaż OTC (faktury / dostawy), zakupy STP (zamówienia / przyjęcia / MIRO), linie Intrastat, kartoteka materiałów per zakład (CN8, masa netto, jednostka uzupełniająca, kraj pochodzenia) i partnerzy (kraj, NIP VAT UE). Dane przykładowe: NL01 (działa) i DE01 (problem), X–XII 2026. Własne pliki wgrywasz z mapowaniem kolumn.
+* **Porównanie**: co trafia do Intrastat w obu spółkach – pokrycie według zakładu, rodzaju faktury / ruchu, typu pozycji, kodu VAT, punktu wysyłki, kraju; rodzaj transakcji; kompletność pól.
+* **Lista luk** – każda luka w dokładnie jednej kategorii z ogłoszenia: *dane podstawowe, dane transakcyjne, pola istotne, customizing, uprawnienia*; z dowodami, dokumentami, wartością, przyczyną, rekomendacją, stroną OTC / STP, priorytetem, odpowiedzialnym i osobodniami. **Customizing to wniosek z danych** (np. *ZF2 nigdy nie trafia do Intrastat w DE01, a w NL01 tak → prawdopodobnie brak oznaczenia w customizingu; sprawdź w SPRO*) – demo nie czyta konfiguracji SAP. **Uprawnień nie da się wykryć z danych** – jest lista kontrolna do weryfikacji z SAP security.
+* **Pracochłonność i plan**: baza per typ luki × współczynnik wolumenu (do edycji), podział na kategorie i fazy, harmonogram: ocena → poprawki (równolegle) → SIT → UAT → pierwsza zgodna z przepisami deklaracja (korekty wcześniejszych miesięcy wg zasad krajowych).
+* **Eksport**: raport Excel i jednostronicowe podsumowanie (HTML / Markdown) do e-maila do klienta. Opcjonalnie dochodzą wnioski z synchronizacji VAT ↔ Intrastat.
+
+Wynik dla DE01 na danych przykładowych: 65 % wartości trafia do Intrastat (NL01: 100 %), 16 luk (customizing 5, dane podstawowe 5, dane transakcyjne 3, pola istotne 2, uprawnienia 1), ok. 32 osobodni i 6 tygodni przy domyślnych założeniach.
+
+**Jak to powiedzieć na rozmowie:** "Zanim zacznę zmieniać customizing, porównuję spółkę, w której Intrastat działa, z tą, w której nie działa: co z OTC i STP trafia do selekcji, czego brakuje w danych podstawowych i na dokumentach, które pola gubią się po drodze. Z tego powstaje lista hipotez do sprawdzenia w SPRO, lista kontrolna uprawnień i szacunek w osobodniach z planem SIT / UAT aż do pierwszej poprawnej deklaracji."
+
 ## 4. Kluczowe pojęcia AI (warto umieć je powiedzieć swoimi słowami)
 
 **Prompt.** To instrukcja dla modelu: kim ma być, czego nie wolno mu robić i w jakim formacie ma odpowiedzieć. W tym projekcie prompt mówi wprost: używaj tylko kodów z katalogu, obniż pewność gdy nie wiesz, nie zmyślaj przepisów.

@@ -754,6 +754,16 @@ def render_dashboard() -> None:
                 go_sync()
                 st.rerun()
 
+    with st.container(border=True):
+        text_col, button_col = st.columns([5, 1], vertical_alignment="center")
+        with text_col:
+            st.markdown(f"**{as_texts.ui('nav_title', st.session_state.lang)}**")
+            st.caption(as_texts.ui("nav_text", st.session_state.lang))
+        with button_col:
+            if st.button(as_texts.ui("open", st.session_state.lang), type="primary", key="open_assess", width="stretch"):
+                st.session_state.view = "assess"
+                st.rerun()
+
     map_col, list_col = st.columns([3, 2], vertical_alignment="top")
     with map_col:
         st.subheader(t("map_title"))
@@ -3190,6 +3200,7 @@ def render_sync() -> None:
     fp = "".join(str(int(pd.util.hash_pandas_object(f, index=False).sum())) for f in frames if f is not None)
     key = hashlib.sha1((json.dumps(maps, sort_keys=True) + str(s) + fp).encode()).hexdigest()
     st.session_state.sy_res_key = key
+    st.session_state.sy_last_res = res  # v3.9.0: the assessment page can add this diagnosis to its gap list
     mode = st.segmented_control(t("sy_mode"), ["dashboard", "simulation"], format_func=lambda x, lg=lang: T[lg][f"sy_mode_{x}"],
                                 default="dashboard", key="sy_mode", selection_mode="single") or "dashboard"
     if mode == "simulation":
@@ -3213,6 +3224,375 @@ def render_sync() -> None:
 
 
 # ---------------------------------------------------------------------------
+# v3.9.0: Intrastat assessment - company-code comparison, gap list, effort and plan
+# ---------------------------------------------------------------------------
+from datetime import date as _date, timedelta as _timedelta  # noqa: E402
+
+from vat_mapper.assess import engine as as_engine  # noqa: E402
+from vat_mapper.assess import report as as_report  # noqa: E402
+from vat_mapper.assess import sample as as_sample  # noqa: E402
+from vat_mapper.assess import schema as as_schema  # noqa: E402
+from vat_mapper.assess import texts as as_texts  # noqa: E402
+
+AS_CAT_COLOUR = {k: "#" + v for k, v in as_report.CAT_COLOUR.items()}
+AS_FINDING_COLOUR = {k: "#" + v for k, v in as_report.FINDING_COLOUR.items()}
+
+
+def go_assess() -> None:
+    st.session_state.view = "assess"
+
+
+def as_lang() -> str:
+    return st.session_state.get("lang", "en")
+
+
+def as_t(key: str, **kw) -> str:
+    return as_texts.ui(key, as_lang(), **kw)
+
+
+@st.cache_data(show_spinner=False)
+def as_sample_raw() -> dict:
+    return as_sample.load()
+
+
+@st.cache_data(show_spinner=False, max_entries=6)
+def as_compute(key: str, _frames: dict, ref: str, prob: str, home_json: str):
+    return as_engine.assess(_frames, ref, prob, json.loads(home_json))
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def as_sync_diag(key: str, _res) -> pd.DataFrame:
+    return sy_diag.diagnose(_res)
+
+
+@st.cache_resource(show_spinner=False)
+def as_sync_sample_res():
+    """The VAT <-> Intrastat sync on its own sample (used when the sync page has not been run in this session)."""
+    v, i, f = sy_sample.load("invoice")
+    V = sy_schema.apply(v, sy_schema.propose(list(v.columns), "vat"), "vat")
+    I = sy_schema.apply(i, sy_schema.propose(list(i.columns), "intrastat"), "intrastat")
+    F = sy_schema.apply(f, sy_schema.propose(list(f.columns), "docflow"), "docflow")
+    return sy_engine.reconcile(V, I, F, period=sy_sample.PERIOD, exempt={("CZ01", "A")}, source="invoice")
+
+
+def as_inputs():
+    """Data source and column mapping -> (canonical frames, cache key) or None."""
+    lang = as_lang()
+    src = st.radio(as_t("data"), ["sample", "upload"], format_func=lambda s, lg=lang: as_texts.ui("src_" + s, lg), horizontal=True, key="as_src")
+    if src == "sample":
+        st.info(as_t("sample_info"))
+        raw = as_sample_raw()
+    else:
+        st.caption(as_t("upload_help"))
+        raw = {}
+        cols = st.columns(5)
+        for col, kind in zip(cols, as_schema.KINDS):
+            with col:
+                up = st.file_uploader(as_t("kind_" + kind), type=["csv", "txt", "xlsx", "xls"], key=f"as_up_{kind}")
+                if up is not None:
+                    data = up.getvalue()
+                    try:
+                        raw[kind] = sy_read(hashlib.sha1(data).hexdigest(), up.name, data)
+                        st.caption(t("sy_rows").format(n=len(raw[kind])))
+                    except Exception as exc:  # friendly message
+                        st.error(f"{t('read_error')}: {exc}")
+        if "intrastat" not in raw or not ({"otc", "stp"} & set(raw)):
+            st.warning(as_t("upload_missing"))
+            return None
+    frames, maps, blocked = {}, {}, False
+    for kind in as_schema.KINDS:
+        df = raw.get(kind)
+        if df is None:
+            frames[kind] = as_schema.apply(pd.DataFrame(), {}, kind)
+            continue
+        cols = [str(c) for c in df.columns]
+        mapping = as_schema.propose(cols, kind)
+        if src == "upload":
+            with st.expander(as_t("mapping", kind=as_t("kind_" + kind)), expanded=bool(as_schema.missing(mapping, kind))):
+                grid = st.columns(3)
+                for n, (f, spec) in enumerate(as_schema.SCHEMAS[kind].items()):
+                    opts = [""] + cols
+                    cur = mapping.get(f, "")
+                    mapping[f] = grid[n % 3].selectbox(as_schema.field_label(kind, f, lang) + (" *" if spec[3] else ""), opts,
+                                                       index=opts.index(cur) if cur in opts else 0, key=f"as_map_{kind}_{f}",
+                                                       format_func=lambda c: c or "—")
+                miss = as_schema.missing(mapping, kind)
+                if miss:
+                    st.error(as_t("missing_fields", fields=", ".join(as_schema.field_label(kind, m, lang) for m in miss)))
+                    blocked = True
+        frames[kind] = as_schema.apply(df, mapping, kind)
+        maps[kind] = mapping
+    if blocked:
+        return None
+    fp = "".join(str(int(pd.util.hash_pandas_object(f, index=False).sum())) for f in frames.values() if len(f))
+    return frames, hashlib.sha1((src + json.dumps(maps, sort_keys=True) + fp).encode()).hexdigest()
+
+
+def as_select(label: str, codes: list, labels: list, key: str, multi: bool = False):
+    """Selectbox / multiselect over display labels that keeps the selection (by code) across a language switch."""
+    ss, shadow = st.session_state, f"_as_code_{key}"
+    cur = ss.get(key)
+    if multi:
+        if cur is None or not all(c in labels for c in cur):
+            ss[key] = [labels[codes.index(c)] for c in ss.get(shadow, codes) if c in codes]
+        v = st.multiselect(label, labels, key=key)
+        out = [codes[labels.index(x)] for x in v]
+    else:
+        if cur not in labels:
+            if ss.get(shadow) in codes:
+                ss[key] = labels[codes.index(ss[shadow])]
+            else:
+                ss.pop(key, None)
+        v = st.selectbox(label, labels, key=key)
+        out = codes[labels.index(v)]
+    ss[shadow] = out
+    return out
+
+
+def as_cov_style(df: pd.DataFrame, col: str):
+    inv = {as_texts.finding_text(k, as_lang()): v for k, v in AS_FINDING_COLOUR.items()}
+    fmt = {c: (lambda v: f"{v:,.1f}") for c in df.columns if str(c).endswith("%")}
+    fmt.update({c: (lambda v: f"{v:,.0f}") for c in df.columns if str(c).endswith("EUR")})
+    return df.style.map(lambda v: f"background-color: {inv.get(v, '')}" if v in inv else "", subset=[col]).format(fmt)
+
+
+def as_comparison(a) -> None:
+    lang = as_lang()
+    st.subheader(as_t("cmp_head", ref=a.ref, prob=a.prob))
+    st.caption(as_t("cmp_caption"))
+    k = a.kpis.set_index("company_code")
+    for cc in (a.ref, a.prob):
+        if cc not in k.index:
+            continue
+        r = k.loc[cc]
+        tag = as_t("ref") if cc == a.ref else as_t("prob")
+        st.markdown(f"**{cc}** · {tag} · {r['home']}")
+        c = st.columns(5)
+        c[0].metric(as_t("kpi_cand"), f"{int(r['lines'])}")
+        c[1].metric(as_t("kpi_value"), as_texts.eur(r["value"], lang))
+        c[2].metric(as_t("kpi_cov"), f"{as_texts.days(r['value_cov'], lang)} %",
+                    delta=None if cc == a.ref else f"{as_texts.days(round(r['value_cov'] - k.loc[a.ref, 'value_cov'], 1), lang)} pp")
+        c[3].metric(as_t("kpi_otc_stp"), f"{as_texts.days(r['otc_cov'], lang)} % / {as_texts.days(r['stp_cov'], lang)} %")
+        c[4].metric(as_t("kpi_complete"), f"{as_texts.days(r['complete_pct'], lang)} %")
+    st.info("🔎 " + as_t("inferred_note"))
+    dims = as_engine.DIMENSIONS
+    dim = as_select(as_t("dim"), dims, [as_texts.DIM_TEXT[lang][d] for d in dims], "as_dim")
+    cf = as_report.coverage_frame(a, dim, lang)
+    st.dataframe(as_cov_style(cf, as_t("col_finding")), hide_index=True, width="stretch")
+    c = a.coverage[dim]
+    if len(c):
+        lab = c["side"] + " · " + c["value"].replace("", "-")
+        fig = go.Figure()
+        fig.add_bar(x=lab, y=c["ref_cov"].where(c["ref_lines"] > 0), name=f"{a.ref} ({as_t('lbl_ref')})", marker_color="#5B9BD5")
+        fig.add_bar(x=lab, y=c["prob_cov"].where(c["prob_lines"] > 0), name=f"{a.prob} ({as_t('lbl_prob')})", marker_color="#ED7D31")
+        fig.update_layout(barmode="group", height=330, margin=dict(l=10, r=10, t=40, b=10), title=as_t("cov_chart", dim=as_texts.DIM_TEXT[lang][dim]),
+                          yaxis_title="%", yaxis_range=[0, 105], legend=dict(orientation="h", y=-0.2))
+        st.plotly_chart(fig, width="stretch", key="as_cov_chart")
+    st.markdown(f"**{as_t('fields_head')}**")
+    st.dataframe(as_report.fields_frame(a, lang), hide_index=True, width="stretch")
+    st.markdown(f"**{as_t('nature_head')}**")
+    st.dataframe(as_report.nature_frame(a, lang), hide_index=True, width="stretch")
+
+
+def as_gap_list(a, gaps, effort) -> None:
+    lang = as_lang()
+    st.subheader(as_t("gaps_head", prob=a.prob))
+    st.caption(as_t("gaps_caption"))
+    cols = st.columns(len(as_engine.CATEGORIES))
+    for col, c in zip(cols, as_engine.CATEGORIES):
+        n = sum(1 for g in gaps if g["category"] == c)
+        d = float(effort.loc[effort["category"] == c, "days"].sum())
+        col.metric(as_texts.CAT_TEXT[lang][c], str(n))
+        col.caption(f"{as_texts.days(d, lang)} {as_t('days_unit')}")
+    cc = as_engine.CATEGORIES
+    cats = as_select(as_t("filter_cat"), cc, [as_texts.CAT_TEXT[lang][c] for c in cc], "as_cat_filter", multi=True)
+    shown = [g for g in gaps if g["category"] in cats]
+    gf = as_texts.gaps_frame(shown, effort, lang, a.ref, a.prob, with_text=False)
+    if len(gf):
+        inv = {as_texts.CAT_TEXT[lang][k]: v for k, v in AS_CAT_COLOUR.items()}
+        sty = gf.style.map(lambda v: f"background-color: {inv.get(v, '')}" if v in inv else "", subset=[as_t("col_category")]).format(
+            {as_t("col_amount"): lambda v: f"{v:,.0f}", as_t("col_effort"): lambda v: f"{v:g}"})
+        st.dataframe(sty, hide_index=True, width="stretch", height=min(40 + 35 * len(gf), 600))
+    if not shown:
+        return
+    ids = [g["id"] for g in shown]
+    titles = {g["id"]: as_texts.render_gap(g, lang, a.ref, a.prob)["title"] for g in shown}
+    gid = as_select(as_t("gap_pick"), ids, [f"{i} · {titles[i]}" for i in ids], "as_gap_pick")
+    g = next(x for x in shown if x["id"] == gid)
+    r = as_texts.render_gap(g, lang, a.ref, a.prob)
+    eff = dict(zip(effort["id"], effort["days"]))
+    head = (f"**{as_texts.CAT_TEXT[lang][g['category']]}** · {as_texts.SIDE_TEXT[lang].get(g['side'], g['side'])} · {as_t('col_priority')}: "
+            f"{as_texts.PRIORITY_TEXT[lang][g['priority']]} · {as_t('col_effort')}: {as_texts.days(eff.get(gid, 0), lang)} · "
+            f"{as_t('col_owner')}: {as_texts.OWNER_TEXT[lang].get(g['owner'], g['owner'])}")
+    box = st.warning if g["inferred"] else st.info
+    box(head + (f" · ⚠️ {as_t('inferred_flag')}" if g["inferred"] else ""))
+    st.markdown(f"**{as_t('evidence')}:** {r['evidence']}")
+    st.markdown(f"**{as_t('root_cause')}:** {r['root_cause']}")
+    st.markdown(f"**{as_t('recommendation')}:** {r['recommendation']}")
+    if g["docs"]:
+        st.caption(f"{as_t('documents')} ({len(g['docs'])}): " + ", ".join(g["docs"][:30]) + (" …" if len(g["docs"]) > 30 else ""))
+
+
+def as_effort_inputs():
+    lang = as_lang()
+    with st.expander(as_t("base_edit") + " · " + as_t("vol_edit") + " · " + as_t("plan_params"), expanded=False):
+        c1, c2 = st.columns([3, 2])
+        with c1:
+            bdf = pd.DataFrame({"rule": list(as_engine.RULES), "label": [as_texts.rule_label(r, lang) for r in as_engine.RULES],
+                                "category": [as_texts.CAT_TEXT[lang][as_engine.RULES[r][0]] for r in as_engine.RULES],
+                                "base": [as_engine.RULES[r][1] for r in as_engine.RULES]})
+            ed = st.data_editor(bdf, hide_index=True, key="as_base_ed", width="stretch", disabled=["rule", "label", "category"],
+                                column_config={"rule": None, "label": st.column_config.TextColumn(as_t("col_rule")),
+                                               "category": st.column_config.TextColumn(as_t("col_category")),
+                                               "base": st.column_config.NumberColumn(as_t("col_base"), min_value=0.0, max_value=50.0, step=0.5)})
+            base = {r: float(b) for r, b in zip(ed["rule"], ed["base"]) if pd.notna(b)}
+        with c2:
+            vdf = pd.DataFrame({"up_to": [u if not pd.isna(u) and u != float("inf") else 999999 for u, _ in as_engine.DEFAULT_VOLUME],
+                                "factor": [f for _, f in as_engine.DEFAULT_VOLUME]})
+            ved = st.data_editor(vdf, hide_index=True, key="as_vol_ed", width="stretch",
+                                 column_config={"up_to": st.column_config.NumberColumn(as_t("col_up_to"), min_value=1, step=1),
+                                                "factor": st.column_config.NumberColumn(as_t("col_factor"), min_value=0.1, max_value=10.0, step=0.25)})
+            vol = sorted((float(u), float(f)) for u, f in zip(ved["up_to"], ved["factor"]) if pd.notna(u) and pd.notna(f))
+            vol = vol[:-1] + [(float("inf"), vol[-1][1])] if vol else None
+            p = as_engine.DEFAULT_PLAN
+            g1, g2 = st.columns(2)
+            params = dict(
+                assess_days=g1.number_input(as_t("assess_days"), 0.0, 60.0, float(p["assess_days"]), 0.5, key="as_p_assess"),
+                fte=g2.number_input(as_t("fte"), 0.5, 10.0, float(p["fte"]), 0.5, key="as_p_fte"),
+                sit_pct=g1.number_input(as_t("sit_pct"), 0.0, 200.0, float(p["sit_pct"]), 5.0, key="as_p_sit"),
+                sit_min=g2.number_input(as_t("sit_min"), 0.0, 60.0, float(p["sit_min"]), 0.5, key="as_p_sitmin"),
+                uat_pct=g1.number_input(as_t("uat_pct"), 0.0, 200.0, float(p["uat_pct"]), 5.0, key="as_p_uat"),
+                uat_min=g2.number_input(as_t("uat_min"), 0.0, 60.0, float(p["uat_min"]), 0.5, key="as_p_uatmin"),
+                golive_days=g1.number_input(as_t("golive_days"), 0.0, 30.0, float(p["golive_days"]), 0.5, key="as_p_golive"),
+                correction_days_per_month=g2.number_input(as_t("corr_days"), 0.0, 10.0, float(p["correction_days_per_month"]), 0.5, key="as_p_corr"))
+            nxt_monday = _date.today() + _timedelta(days=(7 - _date.today().weekday()) % 7 or 7)
+            start = st.date_input(as_t("start"), value=nxt_monday, key="as_p_start")
+    return base, vol, params, start
+
+
+def as_effort_plan(a, gaps, effort, plan) -> None:
+    lang = as_lang()
+    st.subheader(as_t("effort_head"))
+    st.caption(as_t("effort_caption"))
+    tt = as_report.totals(plan)
+    c = st.columns(4)
+    c[0].metric(as_t("total_effort"), f"{as_texts.days(tt['total'], lang)} {as_t('days_unit')}")
+    c[1].metric(as_t("fixes_label"), f"{as_texts.days(tt['fixes'], lang)} {as_t('days_unit')}")
+    c[2].metric("SIT + UAT", f"{as_texts.days(tt['testing'], lang)} {as_t('days_unit')}")
+    c[3].metric(as_t("duration"), as_t("weeks", n=tt["weeks"]))
+    left, right = st.columns([2, 3])
+    with left:
+        cat = as_report.by_category(gaps, effort, lang)
+        fig = px.bar(cat, x=as_t("col_effort_days"), y=as_t("col_category"), orientation="h", text=as_t("col_effort_days"),
+                     color=as_t("col_category"), color_discrete_sequence=[AS_CAT_COLOUR[k] for k in as_engine.CATEGORIES])
+        fig.update_traces(marker_line_color="#555", marker_line_width=0.5)
+        fig.update_layout(height=320, showlegend=False, margin=dict(l=10, r=10, t=40, b=10), title=as_t("by_cat"))
+        st.plotly_chart(fig, width="stretch", key="as_cat_chart")
+    with right:
+        pf = plan.copy()
+        pf["label"] = pf["phase"].map(lambda p: as_texts.PHASE_TEXT[lang][p])
+        pf["finish"] = pd.to_datetime(pf["end"]) + pd.Timedelta(days=1)
+        pf["start_dt"] = pd.to_datetime(pf["start"])
+        pf["days_txt"] = pf["effort_days"].map(lambda d: f"{as_texts.days(d, lang)} {as_t('days_unit')}")
+        fig = px.timeline(pf, x_start="start_dt", x_end="finish", y="label", text="days_txt", color="phase",
+                          color_discrete_map={"ASSESS": "#7F7F7F", "FIX_CUST": "#ED7D31", "FIX_MD": "#5B9BD5", "FIX_DATA": "#70AD47",
+                                              "SIT": "#FFC000", "UAT": "#A5A5A5", "GOLIVE": "#1F4E78"})
+        fig.update_yaxes(autorange="reversed", title=None)
+        fig.update_layout(height=320, showlegend=False, margin=dict(l=10, r=10, t=40, b=10), title=as_t("timeline"), xaxis_title=None)
+        st.plotly_chart(fig, width="stretch", key="as_gantt")
+    st.markdown(f"**{as_t('by_phase')}**")
+    st.dataframe(as_report.plan_frame(plan, lang), hide_index=True, width="stretch")
+    with st.expander(as_t("effort_per_gap")):
+        st.dataframe(as_report.effort_frame(gaps, effort, lang, a.ref, a.prob), hide_index=True, width="stretch")
+
+
+def render_assess() -> None:
+    language_bar()
+    top, _ = st.columns([2, 5])
+    with top:
+        if st.button(t("back"), key="back_dash_as"):
+            go_dashboard()
+            st.rerun()
+    lang = as_lang()
+    st.title("🧭 " + as_t("title"))
+    render_disclaimer()
+    st.write(as_t("intro"))
+    got = as_inputs()
+    if got is None:
+        st.caption(f"{t('footer')} · v{__version__}")
+        return
+    frames, key = got
+    codes = as_engine.company_codes(frames)
+    if len(codes) < 2:
+        st.warning(as_t("same_cc"))
+        st.caption(f"{t('footer')} · v{__version__}")
+        return
+    c1, c2, c3, c4 = st.columns(4)
+    ref = c1.selectbox(as_t("ref"), codes, index=codes.index(as_sample.REFERENCE) if as_sample.REFERENCE in codes else 0, key="as_ref")
+    prob = c2.selectbox(as_t("prob"), codes, index=codes.index(as_sample.PROBLEM) if as_sample.PROBLEM in codes else min(1, len(codes) - 1), key="as_prob")
+    home = {ref: c3.text_input(as_t("home", cc=ref), value=as_engine.home_country(ref), max_chars=2, key=f"as_home_{ref}").upper(),
+            prob: c4.text_input(as_t("home", cc=prob), value=as_engine.home_country(prob), max_chars=2, key=f"as_home_{prob}").upper()}
+    if ref == prob:
+        st.warning(as_t("same_cc"))
+        st.caption(f"{t('footer')} · v{__version__}")
+        return
+    try:
+        a = as_compute(key, frames, ref, prob, json.dumps(home, sort_keys=True))
+    except Exception as exc:  # friendly message instead of a stack trace
+        st.error(f"{as_t('error')}: {exc}")
+        st.caption(f"{t('footer')} · v{__version__}")
+        return
+    gaps = [dict(g) for g in a.gaps]
+    with st.container(border=True):
+        sc1, sc2 = st.columns([2, 3])
+        use_sync = sc1.checkbox(as_t("sync_add"), key="as_sync", help=as_t("sync_help"))
+        if use_sync:
+            res = st.session_state.get("sy_last_res")
+            skey = st.session_state.get("sy_res_key", "") if res is not None else "sample"
+            if res is None:
+                res = as_sync_sample_res()
+            d = as_sync_diag(skey, res)
+            sccs = sorted(set(d["company_code"].astype(str))) if len(d) else []
+            if sccs:
+                scc = sc2.selectbox(as_t("sync_cc"), sccs, index=sccs.index(prob) if prob in sccs else 0, key="as_sync_cc")
+                extra = as_engine.gaps_from_sync(d, scc)
+                if extra:
+                    gaps = as_engine.sort_gaps(gaps + extra)
+                    sc2.caption(as_t("sync_added", n=len(extra), cc=scc))
+                else:
+                    sc2.caption(as_t("sync_none"))
+    tabs = st.tabs([as_t("tab_cmp"), as_t("tab_gaps"), as_t("tab_effort"), as_t("tab_auth"), as_t("tab_export")])
+    with tabs[2]:
+        base, vol, params, start = as_effort_inputs()
+    effort = as_engine.estimate(gaps, base, vol)
+    plan = as_engine.plan(effort, len(a.months), start, params)
+    with tabs[0]:
+        as_comparison(a)
+    with tabs[1]:
+        as_gap_list(a, gaps, effort)
+    with tabs[2]:
+        as_effort_plan(a, gaps, effort, plan)
+    with tabs[3]:
+        st.subheader(as_t("auth_head"))
+        st.caption(as_t("auth_caption"))
+        st.dataframe(as_texts.checklist_frame(lang, ref, prob), hide_index=True, width="stretch")
+    with tabs[4]:
+        st.subheader(as_t("export_head"))
+        st.caption(as_t("export_caption"))
+        for line in as_report.recommendation(a, gaps, effort, plan, lang):
+            st.markdown(f"- {line}")
+        xl = as_report.write_assessment_report(a, gaps, effort, plan, lang, base, vol, params)
+        e1, e2, e3 = st.columns(3)
+        e1.download_button(as_t("dl_xlsx"), data=xl, file_name=f"intrastat_assessment_{prob}.xlsx", key="as_dl_xlsx", type="primary",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width="stretch")
+        e2.download_button(as_t("dl_html"), data=as_report.summary_html(a, gaps, effort, plan, lang).encode("utf-8"),
+                           file_name=f"intrastat_assessment_{prob}.html", mime="text/html", key="as_dl_html", width="stretch")
+        e3.download_button(as_t("dl_md"), data=as_report.summary_markdown(a, gaps, effort, plan, lang).encode("utf-8"),
+                           file_name=f"intrastat_assessment_{prob}.md", mime="text/markdown", key="as_dl_md", width="stretch")
+    st.caption(f"{t('footer')} · v{__version__}")
+
+
+# ---------------------------------------------------------------------------
 # Router
 # ---------------------------------------------------------------------------
 if st.session_state.view == "country" and st.session_state.country_code:
@@ -3223,5 +3603,7 @@ elif st.session_state.view == "intrastat":
     render_intrastat()
 elif st.session_state.view == "sync":
     render_sync()
+elif st.session_state.view == "assess":
+    render_assess()
 else:
     render_dashboard()

@@ -12,6 +12,23 @@ Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who
 
 ![Country view](examples/app_country_screenshot.png)
 
+## New in v3.9: Intrastat assessment – company-code comparison, gap list, effort and remediation plan
+
+Built for the typical *urgent Intrastat issue in one company code* engagement: **short assessment of the existing solution → gaps / root causes → concrete recommendation with an implementation and remediation effort estimate**. Dashboard → **Open assessment**.
+
+* **Company-code comparison** on extracted data: a working **reference** company code (sample: NL01) vs the **problematic** one (sample: German company code DE01), both OTC (billing / delivery) and STP (PO / goods receipt / MIRO), Intrastat lines, material master per plant (CN8, net mass, supplementary unit, country of origin) and partners (country, VAT ID). Upload your own five extracts with column mapping (SAP technical names or aliases).
+* **What reaches Intrastat, side by side**: coverage by plant, billing type / movement type, item category, tax code, shipping point and partner country; nature-of-transaction defaults; completeness of master data, document fields (Incoterms, mode of transport, region) and Intrastat lines.
+* **Gap list** – every gap in exactly one category of the scope: *Master data / Transactional data / Relevant fields / Customizing / Authorization*, with evidence, affected documents and value, root cause, recommendation, OTC / STP side, priority, owner role and effort in person-days. **Customizing findings are inferred from data** (e.g. *billing type ZF2 never reaches Intrastat in DE01 although it does in NL01 → likely not flagged Intrastat-relevant; verify in SPRO*) – the demo never reads SAP configuration. **Authorizations cannot be detected from data**: a generic checklist (selection / declaration apps, organizational levels, job user, file download, change rights, SoD) is included as *to verify*.
+* **Effort and plan**: transparent rule-based estimate (base effort per gap type × volume factor, rounded up to half a day – all editable), effort by category and phase, and a timeline: Assessment → Fixes (customizing & authorizations / master data / transactional data & fields, in parallel) → SIT → UAT → first legally compliant Intrastat declaration (with corrections of earlier months per the national rules).
+* **Exports**: *Assessment report* Excel (summary, comparison, coverage, field completeness, nature of transaction, gap list, effort, plan, authorization checklist, affected documents, assumptions & disclaimer) and a **one-page summary** (HTML / Markdown) to adapt for a client e-mail. Optional: add the diagnosis of the VAT ↔ Intrastat sync for a company code to the gap list.
+* Sample result for DE01: 65 % of the Intrastat-relevant value reaches Intrastat (NL01: 100 %), 16 gaps (customizing 5, master data 5, transactional data 3, relevant fields 2, authorization 1), estimate 32 person-days in about 6 weeks with the default assumptions.
+
+Honest scope: a demo on extracted data. Customizing and authorization conclusions are hypotheses to verify in the system; the effort estimate is a starting point for an offer, not a quote.
+
+![Assessment – gap list](examples/app_assessment_gaps_screenshot.png)
+
+![Assessment – effort and plan](examples/app_assessment_plan_screenshot.png)
+
 ## New in v3.8: automatic diagnosis of every VAT ↔ Intrastat difference
 
 No difference ends as a bare "unexplained": every item to check or unexplained gets a **data-driven diagnosis** with a decision and what to do.
