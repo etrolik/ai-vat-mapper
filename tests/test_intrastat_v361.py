@@ -21,7 +21,7 @@ from vat_mapper.intrastat.schema import normalize_lines
 
 BASE = {
     "document_id": "D1", "line_no": "10", "flow": "dispatch", "document_date": "2026-11-05", "reporting_country": "DE",
-    "partner_country": "FR", "partner_vat_id": "FR40123456789", "cn8": "84713000", "description": "Laptop",
+    "partner_country": "FR", "partner_vat_id": "FR11123456782", "cn8": "84713000", "description": "Laptop",
     "net_mass_kg": "22", "supplementary_qty": "10", "invoice_value": "9800", "currency": "EUR",
     "nature_of_transaction": "11", "delivery_terms": "DAP", "mode_of_transport": "3", "country_of_origin": "CN",
     "material_id": "M-1", "partner_id": "C-1", "process": "OTC", "vat_tax_code": "A1", "esl_flag": "Y",
@@ -105,7 +105,7 @@ def test_not_applicable(override, reason):
 
 
 def test_required_dispatch_and_el_partner():
-    r = run({}, {"partner_country": "EL", "partner_vat_id": "EL123456789"})
+    r = run({}, {"partner_country": "EL", "partner_vat_id": "EL123456783"})
     assert decision_of(r, 0) == ("DISPATCH_REQUIRED", "REQUIRED")
     assert decision_of(r, 1)[0] == "DISPATCH_REQUIRED"
     assert r.lines.iloc[0]["decision_text"] == "Intrastat required – Dispatch (sale of goods to another EU country)"
@@ -174,7 +174,7 @@ def test_new_checks_have_polish_texts():
     from vat_mapper.intrastat.checks import CHECK_TEXT_PL
     for spec in list(mass.MASS_CHECKS.values()) + list(cmp.CMP_CHECKS.values()):
         assert spec[1] and spec[5] and spec[1] != spec[0] and spec[5] != spec[4]
-    assert set(CHECK_TEXT_PL) == {"FLOW_DOC_TYPE_MISMATCH", "SERVICE_LINE"}
+    assert {"FLOW_DOC_TYPE_MISMATCH", "SERVICE_LINE"} <= set(CHECK_TEXT_PL)  # v3.10.0 added the CN8 / VAT ID checks
 
 
 def _app_update_keys(lang: str) -> list[str]:

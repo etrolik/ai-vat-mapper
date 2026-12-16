@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from vat_mapper.cn.nomenclature import supplementary_unit
 from vat_mapper.intrastat.reference import cn8_sample
 
 WEIGHT_TO_KG = {"KG": 1.0, "KGM": 1.0, "G": 0.001, "GRM": 0.001, "GR": 0.001, "MG": 1e-6, "LB": 0.45359237, "LBS": 0.45359237,
@@ -230,7 +231,9 @@ def mass_findings(lines: pd.DataFrame) -> list[dict]:
             msg = (f"Reported {rep:g} kg, expected {exp:g} kg ({row['mass_diff_kg']:+g} kg)" if (exp is not None and not pd.isna(exp) and rep is not None and not pd.isna(rep))
                    else f"Reported {rep} kg; quantity {row.get('quantity')} {row.get('quantity_uom') or ''} without usable conversion / net weight")
             found.append(_finding(CAUSE_CHECK[cause], row, "net_mass_kg", rep, msg))
-        unit = (sample.get(str(row.get("cn8") or "")) or {}).get("supplementary_unit", "")
+        unit = supplementary_unit(row.get("cn8"))
+        if unit is None:
+            unit = (sample.get(str(row.get("cn8") or "")) or {}).get("supplementary_unit", "")
         q_uom = str(row.get("quantity_uom") or "").upper()
         supp, qty, qb = row.get("supplementary_qty"), row.get("quantity"), row.get("qty_base")
         if (unit and unit not in ("-", "") and q_uom in PACK_UNITS and supp is not None and not pd.isna(supp)

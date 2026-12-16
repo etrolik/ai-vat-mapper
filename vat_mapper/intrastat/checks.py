@@ -10,6 +10,7 @@ from vat_mapper.intrastat.reference import (
     EU27, INCOTERMS, LEGACY_INCOTERMS, NATURE_CODES, TRANSPORT_CODES, UNKNOWN_VAT_ID, VALID_PARTNERS,
     check_vat_id, cn8_sample, country_rule, national_currency, vat_prefix,
 )
+from vat_mapper.cn import nomenclature as cnn
 
 ERROR, WARNING, INFO = "ERROR", "WARNING", "INFO"
 MATERIAL = "Material master"
@@ -24,7 +25,11 @@ ROOT_CAUSES = [MATERIAL, PARTNER, DOCUMENT, CUSTOMIZING, PROCESS, THRESHOLD]
 CHECKS: dict[str, tuple[str, str, str, str]] = {
     "CN8_MISSING": ("CN8 commodity code missing", MATERIAL, ERROR, "Material master: foreign trade data (SAP: commodity code / STAWN)"),
     "CN8_FORMAT": ("CN8 code not 8 digits", MATERIAL, ERROR, "Material master: commodity code maintained with wrong length or chapter only"),
-    "CN8_NOT_IN_SAMPLE": ("CN8 not in bundled sample (format checked only)", MATERIAL, INFO, "Check against the current year's Combined Nomenclature"),
+    "CN8_NOT_IN_SAMPLE": ("CN year of the reference period not bundled (format checked only)", MATERIAL, INFO, "Check against the Combined Nomenclature of the reference year"),
+    "CN8_NOT_IN_CN": ("CN8 code does not exist in the Combined Nomenclature of the reference year", MATERIAL, ERROR, "Material master commodity code (SAP: MARC-STAWN / foreign trade data per plant; Oracle: item category set / commodity code) - maintain a valid CN8 of the reference year"),
+    "CN8_EXPIRED": ("CN8 code expired at the annual CN change (deleted from the CN of the reference year)", MATERIAL, ERROR, "Material master commodity code (SAP: MARC-STAWN; Oracle: commodity code) - replace with the successor code from the CN correlation table before the January declaration"),
+    "CN8_NOT_YET_VALID": ("CN8 code of next year's CN used in an earlier reference period", MATERIAL, ERROR, "Material master commodity code changed too early (SAP: MARC-STAWN; Oracle: commodity code) - use the code valid in the reference period"),
+    "CN8_CHANGES_NEXT_YEAR": ("CN8 code is deleted in next year's CN - maintain the successor before January", MATERIAL, INFO, "Material master commodity code (SAP: MARC-STAWN; Oracle: commodity code) - plan the update with the CN correlation table"),
     "CN8_INCONSISTENT": ("Same material reported with different CN8 codes", MATERIAL, WARNING, "Material master per plant / company code holds different commodity codes"),
     "SUPP_UNIT_MISSING": ("Supplementary unit quantity missing where CN8 requires it", MATERIAL, ERROR, "Material master: alternative unit of measure / supplementary unit conversion"),
     "SUPP_UNIT_NOT_EXPECTED": ("Supplementary quantity reported for CN8 without supplementary unit", MATERIAL, INFO, "Remove supplementary quantity or check CN8"),
@@ -32,6 +37,9 @@ CHECKS: dict[str, tuple[str, str, str, str]] = {
     "NET_MASS_OUTLIER": ("Implausible kg per unit vs other lines with the same CN8", MATERIAL, WARNING, "Material master weight unit (g vs kg) or unit-of-measure conversion"),
     "VAT_ID_MISSING": ("Partner VAT ID missing on dispatch", PARTNER, ERROR, "Customer master VAT registration number (SAP: STCEG) or ship-to VAT ID"),
     "VAT_ID_FORMAT": ("Partner VAT ID has invalid format", PARTNER, ERROR, "Customer/vendor master VAT registration number"),
+    "VAT_ID_CHECKSUM": ("Partner VAT ID fails the national check digit (likely typo)", PARTNER, ERROR, "Customer / vendor master VAT registration number (SAP: KNA1-STCEG / LFA1-STCEG or ship-to; Oracle: party tax profile registration number) - correct the typo"),
+    "VAT_ID_VIES_INVALID": ("Partner VAT ID not valid in VIES", PARTNER, ERROR, "Customer master VAT registration number (SAP: KNA1-STCEG / ship-to; Oracle: party tax profile) - obtain the customer's valid EU VAT ID; without it the zero rate of the intra-EU supply and the EC Sales List line are at risk (vendors: LFA1-STCEG)"),
+    "VAT_ID_VIES_UNAVAILABLE": ("VIES could not confirm the partner VAT ID (service unavailable) - re-check later", PARTNER, INFO, "Repeat the VIES check; keep the format / check-digit result until then"),
     "VAT_ID_COUNTRY": ("Partner VAT ID prefix differs from partner country", PARTNER, WARNING, "Check ship-to vs sold-to; partner country = destination of goods, VAT ID = acquirer's ID"),
     "VAT_ID_UNKNOWN": ("Partner VAT ID reported as unknown (QV999999999999)", PARTNER, INFO, "Use only when the acquirer's VAT ID is genuinely unknown"),
     "PARTNER_SAME_AS_REPORTING": ("Partner country equals reporting country", DOCUMENT, ERROR, "Domestic movement or wrong ship-to / plant country on the document"),
@@ -72,6 +80,14 @@ CHECKS: dict[str, tuple[str, str, str, str]] = {
 CHECK_TEXT_PL: dict[str, tuple[str, str]] = {
     "FLOW_DOC_TYPE_MISMATCH": ("Kierunek w pliku jest sprzeczny z typem dokumentu / transakcji", "Ustalanie kierunku w ekstrakcie: typy faktur / ruchy wydania (SAP VBRK-FKART, MSEG-BWART 641/643, 122) = wywóz; przyjęcia / zwroty od klientów (101, 651) = przywóz; Oracle MOVEMENT_TYPE vs DOCUMENT_SOURCE_TYPE"),
     "SERVICE_LINE": ("Usługa / pozycja niebędąca towarem w ekstrakcie Intrastat", "Wyłącz usługi (bez materiału i kodu CN) z selekcji ekstraktu Intrastat"),
+    "CN8_NOT_IN_SAMPLE": ("Rok CN okresu sprawozdawczego nie jest dołączony (sprawdzono tylko format)", "Sprawdź kod w Nomenklaturze Scalonej roku okresu sprawozdawczego"),
+    "CN8_NOT_IN_CN": ("Kod CN8 nie istnieje w Nomenklaturze Scalonej roku okresu sprawozdawczego", "Kod towaru w kartotece materiałowej (SAP: MARC-STAWN / dane handlu zagranicznego per zakład; Oracle: zestaw kategorii / kod towaru) - wprowadź prawidłowy kod CN8 z danego roku"),
+    "CN8_EXPIRED": ("Kod CN8 wygasł przy corocznej zmianie CN (usunięty z CN roku okresu sprawozdawczego)", "Kod towaru w kartotece materiałowej (SAP: MARC-STAWN; Oracle: kod towaru) - zastąp kodem następczym z tabeli korelacji CN przed deklaracją za styczeń"),
+    "CN8_NOT_YET_VALID": ("Kod CN8 z przyszłorocznej CN użyty we wcześniejszym okresie", "Kod towaru w kartotece materiałowej zmieniony za wcześnie (SAP: MARC-STAWN; Oracle: kod towaru) - użyj kodu obowiązującego w okresie sprawozdawczym"),
+    "CN8_CHANGES_NEXT_YEAR": ("Kod CN8 zostanie usunięty z CN w przyszłym roku - wprowadź kod następczy przed styczniem", "Kod towaru w kartotece materiałowej (SAP: MARC-STAWN; Oracle: kod towaru) - zaplanuj zmianę wg tabeli korelacji CN"),
+    "VAT_ID_CHECKSUM": ("NIP VAT UE partnera ma błędną cyfrę kontrolną (prawdopodobnie literówka)", "Numer VAT w kartotece klienta / dostawcy (SAP: KNA1-STCEG / LFA1-STCEG lub odbiorca; Oracle: profil podatkowy strony) - popraw literówkę"),
+    "VAT_ID_VIES_INVALID": ("NIP VAT UE partnera nieaktywny w VIES", "Numer VAT w kartotece klienta (SAP: KNA1-STCEG / odbiorca; Oracle: profil podatkowy strony) - uzyskaj ważny numer VAT UE nabywcy; bez niego stawka 0% WDT i pozycja w informacji podsumowującej są zagrożone (dostawcy: LFA1-STCEG)"),
+    "VAT_ID_VIES_UNAVAILABLE": ("VIES nie potwierdził numeru (usługa niedostępna) - sprawdź ponownie później", "Powtórz sprawdzenie w VIES; do tego czasu obowiązuje wynik kontroli formatu i cyfry kontrolnej"),
 }
 
 _COLUMNS = ["check_id", "title", "severity", "root_cause", "row_id", "document_id", "line_no", "reporting_country",
@@ -117,13 +133,30 @@ def add_national_value(lines: pd.DataFrame) -> pd.DataFrame:
     return frame
 
 
-def validate_lines(lines: pd.DataFrame) -> pd.DataFrame:
-    """Run every line-level check. lines = normalize_lines(...).frame. Returns a findings DataFrame."""
+def _vies_status(vies: dict | None, vat: str) -> tuple[str, str]:
+    """(status, request_date) of a VIES result given as ViesResult or dict; ("", "") when not checked."""
+    if not vies:
+        return "", ""
+    res = vies.get(vat)
+    if res is None:
+        return "", ""
+    get = res.get if isinstance(res, dict) else (lambda k, d="": getattr(res, k, d))
+    return str(get("status", "") or ""), str(get("request_date", "") or "")
+
+
+def _fmt_codes(pairs) -> str:
+    return ", ".join(c + (" (partly)" if p else "") for c, p in pairs) or "see the CN correlation table"
+
+
+def validate_lines(lines: pd.DataFrame, vies: dict | None = None) -> pd.DataFrame:
+    """Run every line-level check. lines = normalize_lines(...).frame. Returns a findings DataFrame.
+    vies: optional {normalised VAT ID: ViesResult or dict(status=VALID/INVALID/ERROR, request_date=...)} from vat_mapper.vatid.vies."""
+    from vat_mapper.vatid.checksum import CHECKSUM_ERROR, validate as vat_offline  # lazy: vatid imports intrastat.reference
+
     out = _Collector()
     if lines is None or lines.empty:
         return out.frame()
     frame = add_national_value(lines)
-    sample = cn8_sample()
 
     for row in frame.itertuples(index=False):
         flow, rc, pc = row.flow, row.reporting_country, row.partner_country
@@ -151,11 +184,23 @@ def validate_lines(lines: pd.DataFrame) -> pd.DataFrame:
         elif not re.fullmatch(r"\d{8}", cn):
             out.add("CN8_FORMAT", row, "cn8", cn, f"CN8 '{cn}' must have exactly 8 digits")
         else:
-            ref = sample.get(cn)
-            if ref is None:
-                out.add("CN8_NOT_IN_SAMPLE", row, "cn8", cn)
-            elif not negative:
-                unit = ref.get("supplementary_unit") or ""
+            year = int(row.document_date.year) if not pd.isna(row.document_date) else 2026
+            res = cnn.check_code(cn, year)
+            unit = None
+            if res.status == cnn.YEAR_NOT_BUNDLED:
+                out.add("CN8_NOT_IN_SAMPLE", row, "cn8", cn, f"CN {year} is not bundled (CN {'/'.join(map(str, cnn.BUNDLED_YEARS))} are); CN8 {cn} format checked only")
+            elif res.status == cnn.NOT_IN_CN:
+                hint = f"; codes with the same HS6: {', '.join(res.similar[:5])}" if res.similar else f"; no CN {year} code starts with {cn[:6]}"
+                out.add("CN8_NOT_IN_CN", row, "cn8", cn, f"CN8 {cn} does not exist in CN {year}{hint}")
+            elif res.status == cnn.EXPIRED:
+                out.add("CN8_EXPIRED", row, "cn8", cn, f"CN8 {cn} was deleted from CN {year}; successor(s): {_fmt_codes(res.successors)}")
+            elif res.status == cnn.NOT_YET_VALID:
+                out.add("CN8_NOT_YET_VALID", row, "cn8", cn, f"CN8 {cn} exists only from CN {year + 1}; in {year} use: {_fmt_codes(res.predecessors)}")
+            else:
+                unit = res.su
+                if res.next_year_successors:
+                    out.add("CN8_CHANGES_NEXT_YEAR", row, "cn8", cn, f"CN8 {cn} is deleted in CN {year + 1}; successor(s): {_fmt_codes(res.next_year_successors)}")
+            if unit is not None and not negative:
                 qty = row.supplementary_qty
                 if unit and (qty is None or pd.isna(qty) or qty <= 0):
                     out.add("SUPP_UNIT_MISSING", row, "supplementary_qty", qty, f"CN8 {cn} requires supplementary unit '{unit}'")
@@ -185,8 +230,21 @@ def validate_lines(lines: pd.DataFrame) -> pd.DataFrame:
             ok, reason = check_vat_id(vat)
             if not ok:
                 out.add("VAT_ID_FORMAT", row, "partner_vat_id", vat, f"VAT ID {vat}: {reason}", ERROR if dispatch else WARNING)
-            elif dispatch and pc in VALID_PARTNERS and vat[:2] != vat_prefix(pc):
-                out.add("VAT_ID_COUNTRY", row, "partner_vat_id", vat, f"VAT prefix {vat[:2]} vs partner country {pc}")
+            else:
+                if dispatch and pc in VALID_PARTNERS and vat[:2] != vat_prefix(pc):
+                    out.add("VAT_ID_COUNTRY", row, "partner_vat_id", vat, f"VAT prefix {vat[:2]} vs partner country {pc}")
+                off = vat_offline(vat)
+                if off.status == CHECKSUM_ERROR:
+                    out.add("VAT_ID_CHECKSUM", row, "partner_vat_id", vat, f"VAT ID {vat}: the {off.country} check digit does not match (typo?)",
+                            ERROR if dispatch else WARNING)
+                else:
+                    v_status, v_date = _vies_status(vies, off.vat_id)
+                    if v_status == "INVALID":
+                        out.add("VAT_ID_VIES_INVALID", row, "partner_vat_id", vat,
+                                f"VIES: {vat} is not valid (checked {v_date[:10] or 'now'})" + ("" if dispatch else " - informative on arrivals"),
+                                ERROR if dispatch else WARNING)
+                    elif v_status == "ERROR":
+                        out.add("VAT_ID_VIES_UNAVAILABLE", row, "partner_vat_id", vat)
 
         origin = row.country_of_origin
         if _blank(origin):

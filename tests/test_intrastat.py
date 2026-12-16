@@ -20,7 +20,7 @@ from vat_mapper.intrastat.schema import read_any, to_number
 
 BASE = {
     "document_id": "D1", "line_no": "10", "flow": "dispatch", "document_date": "2026-11-05", "reporting_country": "DE",
-    "partner_country": "FR", "partner_vat_id": "FR40123456789", "cn8": "84713000", "description": "Laptop",
+    "partner_country": "FR", "partner_vat_id": "FR11123456782", "cn8": "84713000", "description": "Laptop",
     "net_mass_kg": "22", "supplementary_qty": "10", "invoice_value": "9800", "currency": "EUR",
     "nature_of_transaction": "11", "delivery_terms": "DAP", "mode_of_transport": "3", "country_of_origin": "CN",
     "material_id": "M-1", "partner_id": "C-1", "process": "OTC", "vat_tax_code": "A1", "esl_flag": "Y",
@@ -73,8 +73,8 @@ def test_reference_codes():
 
 
 @pytest.mark.parametrize("vat,ok", [
-    ("FR40123456789", True), ("ATU12345678", True), ("NL123456789B01", True), ("EL123456789", True),
-    ("PL5260001234", True), ("XI123456789", True), ("QV999999999999", True), ("FR123", False),
+    ("FR11123456782", True), ("ATU12345675", True), ("NL123456782B01", True), ("EL123456783", True),
+    ("PL5260001200", True), ("XI123456782", True), ("QV999999999999", True), ("FR123", False),
     ("GR123456789", False), ("DE12345678", False), ("", False), ("SE556677889901", True),
 ])
 def test_vat_id_format(vat, ok):
@@ -100,12 +100,12 @@ def test_none_and_empty_input_do_not_crash():
 
 def test_aliases_and_number_formats():
     raw = pd.DataFrame({"BELNR": ["1"], "Direction": ["V"], "BUDAT": ["2026-11-02"], "Reporting_Country": ["de"],
-                        "Kraj partnera": ["fr"], "STCEG": ["FR 40 123 456 789"], "STAWN": ["8471 30 00"],
+                        "Kraj partnera": ["fr"], "STCEG": ["FR 11 123 456 782"], "STAWN": ["8471 30 00"],
                         "Net weight": ["1.234,5"], "NETWR": ["1 000,50"], "WAERS": ["eur"]})
     norm = normalize_lines(raw)
     assert norm.ok, norm.errors
     row = norm.frame.iloc[0]
-    assert row.flow == "dispatch" and row.reporting_country == "DE" and row.partner_vat_id == "FR40123456789"
+    assert row.flow == "dispatch" and row.reporting_country == "DE" and row.partner_vat_id == "FR11123456782"
     assert row.cn8 == "84713000" and row.net_mass_kg == pytest.approx(1234.5) and row.invoice_value == pytest.approx(1000.5)
 
 
@@ -130,17 +130,22 @@ def test_read_any_semicolon_and_description_row():
 CASES = [
     ("CN8_MISSING", {"cn8": ""}),
     ("CN8_FORMAT", {"cn8": "847130"}),
-    ("CN8_NOT_IN_SAMPLE", {"cn8": "73181595", "supplementary_qty": ""}),
+    ("CN8_NOT_IN_SAMPLE", {"cn8": "73181595", "supplementary_qty": "", "document_date": "2025-06-30"}),  # CN 2025 not bundled
+    ("CN8_NOT_IN_CN", {"cn8": "73181599", "supplementary_qty": ""}),
+    ("CN8_EXPIRED", {"cn8": "28419085", "supplementary_qty": ""}),
+    ("CN8_NOT_YET_VALID", {"cn8": "02013010", "supplementary_qty": ""}),
+    ("CN8_CHANGES_NEXT_YEAR", {"cn8": "02013000", "supplementary_qty": ""}),
+    ("VAT_ID_CHECKSUM", {"partner_vat_id": "FR12123456782"}),
     ("SUPP_UNIT_MISSING", {"supplementary_qty": ""}),
     ("SUPP_UNIT_NOT_EXPECTED", {"cn8": "72083900", "supplementary_qty": "5"}),
     ("NET_MASS_MISSING", {"net_mass_kg": "0"}),
     ("VAT_ID_MISSING", {"partner_vat_id": ""}),
     ("VAT_ID_FORMAT", {"partner_vat_id": "FR123"}),
-    ("VAT_ID_COUNTRY", {"partner_vat_id": "DE123456789"}),
+    ("VAT_ID_COUNTRY", {"partner_vat_id": "DE123456788"}),
     ("VAT_ID_UNKNOWN", {"partner_vat_id": "QV999999999999"}),
-    ("PARTNER_SAME_AS_REPORTING", {"partner_country": "DE", "partner_vat_id": "DE123456789"}),
+    ("PARTNER_SAME_AS_REPORTING", {"partner_country": "DE", "partner_vat_id": "DE123456788"}),
     ("PARTNER_NOT_EU", {"partner_country": "GB"}),
-    ("PARTNER_CODE_EL", {"partner_country": "EL", "partner_vat_id": "EL123456789"}),
+    ("PARTNER_CODE_EL", {"partner_country": "EL", "partner_vat_id": "EL123456783"}),
     ("ORIGIN_MISSING_DISPATCH", {"country_of_origin": ""}),
     ("ORIGIN_MISSING_ARRIVAL", {"flow": "arrival", "country_of_origin": "", "process": "STP"}),
     ("ORIGIN_FORMAT", {"country_of_origin": "CHN"}),
@@ -181,7 +186,8 @@ def test_line_check(check_id, override):
 
 
 def test_every_check_is_tested():
-    tested = {c[0] for c in CASES} | {"DUPLICATE_LINE", "NET_MASS_OUTLIER", "CN8_INCONSISTENT"}
+    tested = {c[0] for c in CASES} | {"DUPLICATE_LINE", "NET_MASS_OUTLIER", "CN8_INCONSISTENT",
+                                      "VAT_ID_VIES_INVALID", "VAT_ID_VIES_UNAVAILABLE"}  # VIES: tests/test_vatid.py
     assert tested == set(CHECKS)
 
 
@@ -237,13 +243,13 @@ def test_threshold_prior_year_and_below():
 
 
 def test_threshold_special_countries():
-    ee = check_thresholds(lines({"reporting_country": "EE", "partner_country": "FI", "partner_vat_id": "FI12345678", "flow": "arrival"}))
+    ee = check_thresholds(lines({"reporting_country": "EE", "partner_country": "FI", "partner_vat_id": "FI12345671", "flow": "arrival"}))
     assert ee.iloc[0].obligation == "Not collected"
-    fr = check_thresholds(lines({"reporting_country": "FR", "partner_country": "DE", "partner_vat_id": "DE123456789"}))
+    fr = check_thresholds(lines({"reporting_country": "FR", "partner_country": "DE", "partner_vat_id": "DE123456788"}))
     assert fr.iloc[0].obligation == "Selection by notification"
-    it = check_thresholds(lines({"reporting_country": "IT", "partner_country": "DE", "partner_vat_id": "DE123456789"}))
+    it = check_thresholds(lines({"reporting_country": "IT", "partner_country": "DE", "partner_vat_id": "DE123456788"}))
     assert it.iloc[0].obligation.startswith("Obligated (no exemption")
-    lt = check_thresholds(lines({"reporting_country": "LT", "partner_country": "DE", "partner_vat_id": "DE123456789", "invoice_value": "500000"}))
+    lt = check_thresholds(lines({"reporting_country": "LT", "partner_country": "DE", "partner_vat_id": "DE123456788", "invoice_value": "500000"}))
     assert lt.iloc[0].obligation.startswith("Obligated next year")
     pl = check_thresholds(lines({"reporting_country": "PL", "currency": "EUR", "fx_rate": "4.25", "invoice_value": "700000"}))
     assert pl.iloc[0].cumulative_value == pytest.approx(2_975_000) and pl.iloc[0].currency == "PLN"
@@ -251,18 +257,18 @@ def test_threshold_special_countries():
 
 # ---------------------------------------------------------------- reconciliation
 def test_esl_match_and_differences():
-    frame = lines({"partner_vat_id": "FR40123456789"},
-                  {"partner_vat_id": "FR40123456789", "document_id": "C1", "invoice_value": "-800"},
-                  {"partner_country": "IT", "partner_vat_id": "IT01234567890", "nature_of_transaction": "41"})
+    frame = lines({"partner_vat_id": "FR11123456782"},
+                  {"partner_vat_id": "FR11123456782", "document_id": "C1", "invoice_value": "-800"},
+                  {"partner_country": "IT", "partner_vat_id": "IT01234560157", "nature_of_transaction": "41"})
     esl = pd.DataFrame({"reporting_country": ["DE", "DE"], "period": ["2026-11", "2026-11"],
-                        "partner_vat_id": ["FR40123456789", "BE0123456789"], "goods_value": ["9000", "0"],
+                        "partner_vat_id": ["FR11123456782", "BE0123456749"], "goods_value": ["9000", "0"],
                         "services_value": ["0", "5000"]})
     rec = reconcile_esl(frame, esl).set_index("partner_vat_id")
-    assert rec.loc["FR40123456789", "difference"] == pytest.approx(800)
-    assert "Credit notes" in rec.loc["FR40123456789", "likely_reasons"]
-    assert "services" in rec.loc["BE0123456789", "likely_reasons"]
-    assert "processing" in rec.loc["IT01234567890", "likely_reasons"]
-    esl_ok = pd.DataFrame({"reporting_country": ["DE"], "period": ["2026-11"], "partner_vat_id": ["FR40123456789"], "goods_value": ["9800,00"]})
+    assert rec.loc["FR11123456782", "difference"] == pytest.approx(800)
+    assert "Credit notes" in rec.loc["FR11123456782", "likely_reasons"]
+    assert "services" in rec.loc["BE0123456749", "likely_reasons"]
+    assert "processing" in rec.loc["IT01234560157", "likely_reasons"]
+    esl_ok = pd.DataFrame({"reporting_country": ["DE"], "period": ["2026-11"], "partner_vat_id": ["FR11123456782"], "goods_value": ["9800,00"]})
     assert reconcile_esl(lines(), esl_ok).iloc[0].status == "Match"
 
 
@@ -286,7 +292,7 @@ def test_vat_return_reconciliation():
 def test_declaration_aggregation_and_exclusions():
     frame = lines({}, {"document_id": "D9", "net_mass_kg": "11", "supplementary_qty": "5", "invoice_value": "4900"},
                   {"partner_country": "GB"}, {"process": "REP"}, {"ship_from_country": "FR", "ship_to_country": "IT"},
-                  {"flow": "arrival", "partner_vat_id": "FR40123456789", "process": "STP"})
+                  {"flow": "arrival", "partner_vat_id": "FR11123456782", "process": "STP"})
     decl = build_declaration(frame, validate_lines(frame))
     disp = decl[decl["flow"] == "dispatch"]
     assert len(disp) == 1

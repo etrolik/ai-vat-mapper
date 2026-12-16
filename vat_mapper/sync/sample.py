@@ -26,11 +26,11 @@ MATERIALS = [  # MATNR, CN8, price EUR per unit, net kg per unit
     ("SEA-0120", "40169300", 2.4, 0.05),
 ]
 CUSTOMERS = {
-    "DE": [("100201", "DE811234567"), ("100202", "DE297654321")], "FR": [("100301", "FR40303265045")],
-    "CZ": [("100401", "CZ27082440")], "NL": [("100501", "NL853746333B01")], "IT": [("100601", "IT01234567897")],
+    "DE": [("100201", "DE811234565"), ("100202", "DE297654327")], "FR": [("100301", "FR40303265045")],
+    "CZ": [("100401", "CZ27082440")], "NL": [("100501", "NL853746333B01")], "IT": [("100601", "IT01234560108")],
     "SK": [("100701", "SK2020317068")], "AT": [("100801", "ATU13585627")],
 }
-VENDORS = {"DE": ("200201", "DE143593636"), "NL": ("200501", "NL004495445B01"), "IT": ("200601", "IT00743110157"),
+VENDORS = {"DE": ("200201", "DE143593638"), "NL": ("200501", "NL004495445B01"), "IT": ("200601", "IT00743110157"),
            "SK": ("200701", "SK2020216748")}
 VAT_COLS = ["BUKRS", "BELNR", "GJAHR", "BUZEI", "BLART", "BUDAT", "XBLNR", "VBELN", "EBELN", "FKART", "MWSKZ", "LAND1",
             "STCEG", "PARTNER", "HWBAS", "SCENARIO"]
@@ -194,7 +194,7 @@ def build(seed: int = 7) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
                 "Only in Intrastat - own-goods transfer to own warehouse in DE (deemed supply not in VAT register)")
     vl = b.nxt("vl")
     b.int_lines("PL01", vl, b.nxt("gi"), "641", "2026-12-14", b.items(1, target=8200.0), "D", "SK", "Matched - own-goods transfer with internal VAT document")
-    b.vat_line("PL01", b.nxt("sa"), "2026-12-14", vl, "", "", "", "SA", "E1", "SK", "PL01-SK", "SK4120098765", 8200.0,
+    b.vat_line("PL01", b.nxt("sa"), "2026-12-14", vl, "", "", "", "SA", "E1", "SK", "PL01-SK", "SK4120098763", 8200.0,
                "Matched - own-goods transfer with internal VAT document")
     so, vl = "10" + b.nxt("inv").zfill(6), b.nxt("vl")
     b.link(so, "C", vl, "J")
@@ -358,7 +358,7 @@ def build_invoice(seed: int = 7) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFra
     pf = b.nxt("vf")
     _inv_lines(b, "PL01", pf, "F8", "2026-12-14", b.items(1, target=8200.0), "D", "SK",
                "Matched - own-goods transfer: pro-forma F8 + internal VAT document", bwart="641", deliveries=[b.nxt("vl")])
-    b.vat_line("PL01", b.nxt("sa"), "2026-12-14", pf, "", "", "", "SA", "E1", "SK", "PL01-SK", "SK4120098765", 8200.0,
+    b.vat_line("PL01", b.nxt("sa"), "2026-12-14", pf, "", "", "", "SA", "E1", "SK", "PL01-SK", "SK4120098763", 8200.0,
                "Matched - own-goods transfer: pro-forma F8 + internal VAT document")
     # below threshold
     for cc, d in (("DE", "2026-10-12"), ("SK", "2026-11-05"), ("DE", "2026-12-09")):

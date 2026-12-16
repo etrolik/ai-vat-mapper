@@ -161,8 +161,8 @@ def _matches_any(text: str, patterns: list[str]) -> bool:
 def _has_vat_id(value: str) -> bool:
     """A very light check: the ID looks like it starts with a country code.
 
-    This is *not* a VIES validation. A real implementation would call the
-    EU VIES service (and keep the consultation evidence).
+    This is *not* a VIES validation. The VAT ID check (v3.10, vat_mapper.vatid) adds the national
+    check digits and a live VIES call with the consultation evidence; the mapper keeps this light check.
     """
 
     cleaned = re.sub(r"[\s\.-]", "", value or "").upper()

@@ -1,0 +1,28 @@
+eurostat_code,cn_abbrev,abbrev_pl,label_en,label_pl,unece_code
+PST,p/st,szt.,number of items,liczba sztuk,H87
+1000_PST,1000 p/st,1000 szt.,thousand items,tysiąc sztuk,MIL
+100_PST,100 p/st,100 szt.,hundred items,sto sztuk,CEN
+PA,pa,pa,pairs,pary,PR
+M2,m2,m²,square metres,metry kwadratowe,MTK
+M3,m3,m³,cubic metres,metry sześcienne,MTQ
+1000_M3,1000 m3,1000 m³,thousand cubic metres,tysiące metrów sześciennych,R9
+M,m,m,metres,metry,MTR
+L,l,l,litres,litry,LTR
+L_ALC_100PCT,l alc. 100%,l alk. 100%,litres of pure (100 %) alcohol,litry czystego (100 %) alkoholu,LPA
+G,g,g,grams,gramy,GRM
+CK,c/k,ct,carats (1 metric carat = 2 × 10⁻⁴ kg),karaty (1 karat metryczny = 2 × 10⁻⁴ kg),CTM
+CEEL,ce/el,ogn.,number of cells,liczba ogniw,NCL
+CTL,ct/l,t ład.,carrying capacity in tonnes,ładowność w tonach,CCT
+TJ,TJ,TJ,terajoules (gross calorific value),teradżule (ciepło spalania),
+1000_KWH,1000 kWh,1000 kWh,thousand kilowatt hours,tysiące kilowatogodzin,MWH
+GI_FS,gi F/S,g izot. rozszcz.,grams of fissile isotopes,gramy izotopów rozszczepialnych,GFI
+KG_90PCT_SDT,kg 90% sdt,kg 90% s.m.,kilograms of substance 90 % dry,kilogramy substancji 90 % suchej,KSD
+KG_N,kg N,kg N,kilograms of nitrogen,kilogramy azotu,KNI
+KG_P2O5,kg P2O5,kg P2O5,kilograms of diphosphorus pentaoxide,kilogramy pentatlenku difosforu,KPP
+KG_K2O,kg K2O,kg K2O,kilograms of potassium oxide,kilogramy tlenku potasu,KPO
+KG_NAOH,kg NaOH,kg NaOH,kilograms of sodium hydroxide,kilogramy wodorotlenku sodu,KSH
+KG_KOH,kg KOH,kg KOH,kilograms of potassium hydroxide,kilogramy wodorotlenku potasu,KPH
+KG_H2O2,kg H2O2,kg H2O2,kilograms of hydrogen peroxide,kilogramy nadtlenku wodoru,KHY
+KG_MET_AM,kg met.am.,kg metyloamin,kilograms of methylamines,kilogramy metyloamin,KMA
+KG_U,kg U,kg U,kilograms of uranium,kilogramy uranu,KUR
+KG_NET_EDA,kg/net eda,kg netto po ods.,kilograms drained net weight,kilogramy masy netto po odsączeniu,KDW

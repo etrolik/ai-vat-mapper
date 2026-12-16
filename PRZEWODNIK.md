@@ -298,6 +298,16 @@ Grudzień w danych przykładowych: VAT 1 186 622 → Intrastat 1 179 447 EUR, do
 
 **Jak to powiedzieć na rozmowie:** "Uzgodnienie VAT ↔ Intrastat nie kończy się na liście różnic: każda różnica dostaje przyczynę z danych (np. faktura z krajowym kodem VAT, zakład nieustawiony dla Intrastat, fracht w wartości statystycznej), decyzję, odpowiedzialnego i ślad w logu, który przechodzi na kolejny miesiąc – tak jak robiliśmy to w zespole Tax Technology przed zamknięciem miesiąca."
 
+## 3H. Wersja 3.10: weryfikacja numerów VAT (VIES) i kodów CN8
+
+Dwie nowe strony na dashboardzie.
+
+**Weryfikacja numerów VAT UE (VIES).** Najpierw kontrola offline: format VIES i krajowa cyfra kontrolna (27 państw + XI). Błędna cyfra kontrolna to prawie zawsze literówka w kartotece klienta lub dostawcy (SAP KNA1-STCEG / LFA1-STCEG). Potem sprawdzenie online w oficjalnym REST API VIES Komisji Europejskiej. Jeśli podasz własny numer VAT jako pytającego, VIES zwróci numer potwierdzenia, który zapisujesz w Excelu jako dowód do WDT. Kod: `vat_mapper/vatid/checksum.py` (algorytmy), `vat_mapper/vatid/vies.py` (klient z ponawianiem, pamięcią podręczną i trybem offline). Testy nigdy nie łączą się z siecią: transport HTTP jest podmieniany (`tests/test_vatid.py`). Test na żywo uruchamiasz ręcznie: `VIES_LIVE=1 pytest tests/test_vies_live.py -q`.
+
+**Kontrola kodów CN8.** Pełna Nomenklatura Scalona 2026 (9 791 kodów, oficjalne opisy po angielsku i po polsku, jednostki uzupełniające) i CN 2027 z tabelami korelacji. Dla kodu sprawdzasz: czy istnieje w CN roku okresu sprawozdawczego, czy wymaga jednostki uzupełniającej, czy wygasł (i jaki jest kod następczy) oraz czy zmieni się od stycznia. Źródła danych są opisane w `data/cn/SOURCES.md`, a skrypt `tools/build_cn_data.py` odtwarza pliki z oficjalnych plików Eurostatu i fińskiej służby celnej.
+
+Oba moduły są też podpięte do kontroli Intrastat: nowe kontrole `VAT_ID_CHECKSUM`, `VAT_ID_VIES_INVALID`, `CN8_NOT_IN_CN`, `CN8_EXPIRED`, `CN8_NOT_YET_VALID` i `CN8_CHANGES_NEXT_YEAR`.
+
 ## 3G. Wersja 3.9: ocena Intrastat – porównanie spółek, lista luk, pracochłonność i plan
 
 Typowe zlecenie freelance: *pilny problem z Intrastat w niemieckiej spółce*, zakres początkowy: **krótka ocena istniejącego rozwiązania, wskazanie luk lub przyczyn źródłowych, konkretna rekomendacja z szacunkiem pracochłonności wdrożenia i naprawy**. Strona *Ocena Intrastat* (dashboard → **Otwórz ocenę**) robi to na wyciągach danych.

@@ -12,6 +12,16 @@ Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who
 
 ![Country view](examples/app_country_screenshot.png)
 
+## New in v3.10: VAT ID check (VIES) and CN8 check against the Combined Nomenclature 2026
+
+Two checks that every Intrastat / VAT team runs and that usually break a declaration: **is the customer's VAT ID real and active**, and **does the commodity code exist in this year's CN**. Dashboard → **Open VAT ID check** / **Open CN8 check**.
+
+* **VAT ID check (VIES)** – offline first: the VIES format of each country **plus the national check-digit algorithm** for all 27 Member States and XI (CZ: 9-digit pre-1954 birth numbers and LV personal codes have no check digit and are format-checked only). The result separates a **format error**, a **check-digit error (almost always a typo in the master data)** and a **valid format**. Then a **live batch check in the official EC VIES REST API** (`POST https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number`, endpoint and response verified 2026-12-16): valid / not valid, name, address, request date and – when your own VAT ID is given as requester – the **consultation number** (request identifier) as evidence for intra-EU supplies. Numbers that fail the offline check are not sent. Throttling, retry with exponential back-off for `MS_UNAVAILABLE` / `MS_MAX_CONCURRENT_REQ` / HTTP 429 / 5xx / timeouts, a cache of definitive answers and an offline fallback – the page never crashes when VIES is down. Sources: paste, upload (column auto-detected), the partner VAT IDs of the Intrastat extract or of the VAT register (sync sample). Colour-coded results and an **Excel export with an Evidence sheet**.
+* **Intrastat hook**: new checks `VAT_ID_CHECKSUM` (error on dispatches) and – when *Check partner VAT IDs in VIES* is ticked on the Intrastat page – `VAT_ID_VIES_INVALID` (error on dispatches, warning on arrivals) and `VAT_ID_VIES_UNAVAILABLE`, with root cause *Business partner master* and the fix (SAP KNA1-STCEG / LFA1-STCEG or ship-to, Oracle party tax profile).
+* **CN8 check** against the **full official CN 2026** (9 791 subheadings, official English and Polish texts and supplementary units from Eurostat) and **CN 2027** (9 809 subheadings), with the CN 2025 → 2026 and 2026 → 2027 **correlation tables** (sources and dates: [data/cn/SOURCES.md](data/cn/SOURCES.md)). Per code: exists in the CN of the reference period's year; **supplementary unit required → is the quantity present** (and reported although not required); **expired at the annual CN change → successor code(s)**; code of next year's CN used too early; valid now but **deleted next year → successors to maintain before January**; codes with the same HS6 for typos; official description in the UI language. Lookup by code or words, bulk check (paste, upload with code / quantity / date columns, or the Intrastat extract) and Excel export.
+* **Intrastat hook**: the CN8 checks now use the full CN instead of the 22-code sample – `CN8_NOT_IN_CN`, `CN8_EXPIRED`, `CN8_NOT_YET_VALID`, `CN8_CHANGES_NEXT_YEAR` – and the supplementary-unit checks use the real CN unit – root cause *Material master* (SAP MARC-STAWN, Oracle commodity code).
+* The example extracts now use fictitious VAT IDs **with correct check digits** (only the last digit changed), so the existing scenarios are unchanged.
+
 ## New in v3.9: Intrastat assessment – company-code comparison, gap list, effort and remediation plan
 
 Built for the typical *urgent Intrastat issue in one company code* engagement: **short assessment of the existing solution → gaps / root causes → concrete recommendation with an implementation and remediation effort estimate**. Dashboard → **Open assessment**.
@@ -344,6 +354,8 @@ ai-vat-mapper/
 │   ├── erp_presets.py         # v3.5: SAP ECC / S/4HANA / Oracle 11i / R12-Fusion field mappings, description rows, field check
 │   ├── automap.py             # v3.5: smart auto-mapping for any system (header synonyms + data profiling), mapping files
 │   ├── tabular.py             # v3.5: robust CSV / Excel reading (encodings, delimiters, header rows, numbers, dates)
+│   ├── vatid/                 # v3.10: VAT ID check digits (checksum.py), VIES REST client (vies.py), texts, Excel
+│   ├── cn/                    # v3.10: CN 2026 / 2027 lookup and checks (nomenclature.py), texts, Excel
 │   └── pipeline.py            # wires the layers together
 ├── countries/                 # one folder per country = the "tax content"
 │   ├── PL/ DE/ IE/            # hand-built, detailed (verified return boxes)
@@ -351,14 +363,16 @@ ai-vat-mapper/
 │   └── _sources/              # TEDB snapshot 2026-12-06 + 2025-2026 changes (evidence)
 ├── tools/
 │   ├── tedb_fetch.py          # downloads rates from the official TEDB web service
-│   └── build_eu_modules.py    # generates the 24 modules from the TEDB data
+│   ├── build_eu_modules.py    # generates the 24 modules from the TEDB data
+│   └── build_cn_data.py       # v3.10: builds data/cn from the official Eurostat / Finnish Customs CN files
 ├── data/
 │   ├── sample_invoices.csv        # PL – 21 fictional lines (unchanged from v1)
 │   ├── sample_invoices_de.csv     # DE entity – 22 fictional lines
 │   ├── sample_invoices_ie.csv     # IE entity – 25 fictional lines
 │   ├── sample_invoices_generic.csv # 24 fictional lines for ANY country (HOME / EU_OTHER placeholders)
 │   ├── sample_tax_engine_results.csv # v3.4: simulated tax-engine export for the EU-27 scenario pack (with deliberate errors)
-│   └── sample_*_{sap_ecc,sap_s4,oracle_11i,oracle_fusion,dynamics_like}.csv # v3.5: the same samples in ERP / unusual field names
+│   ├── sample_*_{sap_ecc,sap_s4,oracle_11i,oracle_fusion,dynamics_like}.csv # v3.5: the same samples in ERP / unusual field names
+│   └── cn/                        # v3.10: CN 2026 / 2027, correlation tables, supplementary units (SOURCES.md)
 ├── examples/                  # pre-generated reports (mock mode) + screenshots of the dashboard and country view
 ├── tests/                     # pytest: core, country modules, EU-27 consistency, Streamlit smoke test
 ├── PRZEWODNIK.md              # step-by-step learning guide (Polish)
@@ -402,7 +416,7 @@ The bespoke PL/DE/IE samples are in the national language. PL/DE keywords theref
 pytest -q
 ```
 
-504 tests. They cover the main VAT treatments, the validation guardrails (unknown code, rate mismatch, rule conflict, low confidence, a code from another country's catalog), data integrity of every country module (catalog rates ⊆ declared rates, documented source), date-dependent rates, local reverse-charge rules, a regression test that Poland's results are unchanged from version 1, and a smoke test of the Streamlit app. For each of the 27 countries, parametrized tests also check:
+999 tests (one optional live VIES smoke test is skipped unless `VIES_LIVE=1`). They cover the main VAT treatments, the validation guardrails (unknown code, rate mismatch, rule conflict, low confidence, a code from another country's catalog), data integrity of every country module (catalog rates ⊆ declared rates, documented source), date-dependent rates, local reverse-charge rules, a regression test that Poland's results are unchanged from version 1, and a smoke test of the Streamlit app. For each of the 27 countries, parametrized tests also check:
 * the config schema and the return-box flag
 * for the 20 generated countries with verified boxes: an official source (form, version, URL, check date) and every catalog code mapped to the recorded box
 * catalog codes, rates and the required treatments
@@ -428,7 +442,8 @@ These describe the project accurately. Do not claim a production VAT engine, cou
 ## Important limits
 
 - Rules are simplified and assume one invoice line and a reporting entity in the selected country.
-- There is no VIES call, no triangulation / chain-transaction logic, no full OSS calculation, and no customs import declaration flow.
+- The tax-code mapper itself does not call VIES (use the *VAT ID check (VIES)* page, v3.10); there is no triangulation / chain-transaction logic in the mapper, no full OSS calculation, and no customs import declaration flow.
+- The CN8 check covers CN 2026 and CN 2027 only; a code that exists in the CN can still be the wrong classification (binding classification: BTI).
 - Rates, return boxes and keyword rules in the country modules are **example data for a portfolio project**, were checked on 2026-12-06 and **must be checked before any real use**. The DE Kennzahlen change with each year's form. Return boxes are verified for 26 countries and generic for Malta.
 - Keyword hints for the 24 generated modules are English (derived from TEDB category names). Product-level (CN code) rate splits are flagged, not decided.
 - Messages and justifications are written in Polish (the project's learner); making them multilingual is a good exercise.

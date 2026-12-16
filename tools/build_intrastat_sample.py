@@ -29,8 +29,8 @@ DOC_TYPE = {("OTC", "dispatch"): "Billing (F2)", ("STP", "arrival"): "Goods rece
             ("RET", "arrival"): "Customer return (651)", ("RET", "dispatch"): "Return to vendor (122)",
             ("REP", "dispatch"): "Repair order", ("REP", "arrival"): "Repair order"}
 
-FR, IT, AT, NL, CZ, ES, LT, PLV, DEV = ("FR40123456789", "IT01234567890", "ATU12345678", "NL123456789B01", "CZ12345678",
-                                       "ESB12345674", "LT123456789", "PL5260001234", "DE123456789")
+FR, IT, AT, NL, CZ, ES, LT, PLV, DEV = ("FR11123456782", "IT01234560157", "ATU12345675", "NL123456782B01", "CZ12345679",
+                                       "ESB12345674", "LT123456715", "PL5260001200", "DE123456788")
 
 
 def line(cc, doc, ln, flow, date, rc, pc, vat, cn8, desc, kg, su, value, cur, nat="11", inco="DAP", mot="3", origin="DE",
@@ -68,11 +68,11 @@ def build_lines() -> list[dict]:
         line(d, "9000111", "10", "dispatch", "2026-11-17", "DE", "AT", AT, "61091000", "T-shirt cotton", 80, 400, 4800, "EUR", origin="", mat="M-130", partner="C-AT01", scenario="ORIGIN_MISSING_DISPATCH: material master without country of origin"),
         line(d, "9000112", "10", "dispatch", "2026-11-18", "DE", "NL", NL, "", "Spare parts kit", 15, "", 2300, "EUR", mat="M-140", partner="C-NL01", scenario="CN8_MISSING: material without commodity code"),
         line(d, "9000113", "10", "dispatch", "2026-11-19", "DE", "IT", IT, "847130", "Laptop 14in (old plant)", 22, 10, 9800, "EUR", mat="M-101", partner="C-IT01", scenario="CN8_FORMAT: only HS6 maintained in material master"),
-        line(d, "9000127", "10", "dispatch", "2026-11-19", "DE", "AT", "DE987654321", "84181020", "Fridge-freezer 360 l", 1450, 20, 13900, "EUR", origin="TR", mat="M-190", partner="C-AT02", scenario="VAT_ID_COUNTRY: sold-to German VAT ID, goods delivered to AT"),
-        line(d, "9000128", "10", "dispatch", "2026-11-19", "DE", "BE", "BE0123456789", "84181020", "Fridge-freezer 360 l", 725, 10, 6950, "EUR", mot="", origin="TR", mat="M-190", partner="C-BE01", scenario="TRANSPORT_MISSING: shipping type not mapped to mode of transport"),
+        line(d, "9000127", "10", "dispatch", "2026-11-19", "DE", "AT", "DE987654328", "84181020", "Fridge-freezer 360 l", 1450, 20, 13900, "EUR", origin="TR", mat="M-190", partner="C-AT02", scenario="VAT_ID_COUNTRY: sold-to German VAT ID, goods delivered to AT"),
+        line(d, "9000128", "10", "dispatch", "2026-11-19", "DE", "BE", "BE0123456749", "84181020", "Fridge-freezer 360 l", 725, 10, 6950, "EUR", mot="", origin="TR", mat="M-190", partner="C-BE01", scenario="TRANSPORT_MISSING: shipping type not mapped to mode of transport"),
         line(d, "9000114", "10", "dispatch", "2026-11-20", "DE", "DE", DEV, "84713000", "Laptop 14in", 22, 10, 9800, "EUR", mat="M-100", partner="C-DE05", scenario="PARTNER_SAME_AS_REPORTING: domestic delivery in extract"),
         line(d, "9000115", "10", "dispatch", "2026-11-20", "DE", "GB", "GB123456789", "84713000", "Laptop 14in", 22, 10, 9800, "EUR", mat="M-100", partner="C-GB01", scenario="PARTNER_NOT_EU: GB is extra-EU (customs)"),
-        line(d, "9000116", "10", "dispatch", "2026-11-21", "DE", "EL", "EL123456789", "22030001", "Beer 0.5l bottles", 9000, 12000, 15600, "EUR", mat="M-150", partner="C-GR01", scenario="PARTNER_CODE_EL: VAT prefix used as country code"),
+        line(d, "9000116", "10", "dispatch", "2026-11-21", "DE", "EL", "EL123456783", "22030001", "Beer 0.5l bottles", 9000, 12000, 15600, "EUR", mat="M-150", partner="C-GR01", scenario="PARTNER_CODE_EL: VAT prefix used as country code"),
         line(d, "9000117", "10", "dispatch", "2026-11-23", "DE", "FR", FR, "84713000", "Laptop 14in", 44, 20, 19600, "EUR", nat="1", mat="M-100", partner="C-FR01", scenario="NOT_INVALID: legacy 1-digit nature of transaction"),
         line(d, "9000118", "10", "dispatch", "2026-11-24", "DE", "IT", IT, "84713000", "Laptop 14in", 22, 10, 9800, "EUR", nat="21", mat="M-100", partner="C-IT01", scenario="NOT_FLOW_MISMATCH: sales order item category mapped to 21"),
         line(d, "9000119", "10", "dispatch", "2026-11-24", "DE", "CZ", CZ, "40111000", "Car tyre 205/55 R16", 850, 100, 62000, "EUR", mot="6", mat="M-120", partner="C-CZ01", scenario="TRANSPORT_INVALID: code 6 not used"),
@@ -87,7 +87,7 @@ def build_lines() -> list[dict]:
         line(d, "9000126", "10", "dispatch", "2026-11-30", "DE", "NL", NL, "85171300", "Smartphone 128GB", 18, 100, 45000, "EUR", origin="CN", mat="M-100", partner="C-NL01", scenario="CN8_INCONSISTENT: material M-100 carries two commodity codes"),
         # stock transfers
         line(d, "4500900", "10", "dispatch", "2026-11-09", "DE", "PL", PLV, "40111000", "Car tyre - STO to PL01", 2125, 250, 0, "EUR", mat="M-120", partner="PL01", process="STO", same="N", scenario="STO between company codes DE01->PL01 without transfer price (STO_ZERO_VALUE)"),
-        line(d, "4500901", "10", "dispatch", "2026-11-11", "DE", "AT", "ATU99999999", "84713000", "Laptop - transfer to own AT warehouse", 66, 30, 29400, "EUR", mat="M-100", partner="WH-AT", process="STO", same="Y", scenario="STO_INTRA_ENTITY_11: own-goods transfer coded 11"),
+        line(d, "4500901", "10", "dispatch", "2026-11-11", "DE", "AT", "ATU99999993", "84713000", "Laptop - transfer to own AT warehouse", 66, 30, 29400, "EUR", mat="M-100", partner="WH-AT", process="STO", same="Y", scenario="STO_INTRA_ENTITY_11: own-goods transfer coded 11"),
         line(d, "4500902", "10", "dispatch", "2026-11-12", "DE", "CZ", CZ, "40111000", "Car tyre - STO to CZ toll manufacturer", 850, 100, 56000, "EUR", nat="", mat="M-120", partner="V-CZ77", process="STO", same="Y", scenario="STO_NOT: nature of transaction not determined"),
         line(d, "4500903", "10", "dispatch", "2026-10-15", "DE", "CZ", CZ, "72083900", "Steel coil sent for processing", 18000, "", 14400, "EUR", nat="41", mat="M-180", partner="V-CZ77", process="STO", same="Y", esl="N", scenario="Processing (subcontracting) - in Intrastat, not in ESL"),
         # DE arrivals (STP)
@@ -200,7 +200,7 @@ def build_esl(lines: list[dict]) -> list[dict]:
                 value = value * 0.86  # USD posted at the VAT rate in the ledger
             else:
                 value = value * float(r["fx_rate"])
-        vat = r["partner_vat_id"] or "PL5260009999"
+        vat = r["partner_vat_id"] or "PL5260009992"
         agg[(r["reporting_country"], r["document_date"][:7], vat)] += value
     agg[("DE", "2026-11", FR)] -= 4900.0  # credit note reduces ESL
     rows = [{"reporting_country": k[0], "period": k[1], "partner_vat_id": k[2], "goods_value": round(v, 2),
@@ -209,9 +209,9 @@ def build_esl(lines: list[dict]) -> list[dict]:
         if row["partner_vat_id"] == IT and row["period"] == "2026-11" and row["reporting_country"] == "DE":
             row["triangulation_value"] = 9800.0
             row["goods_value"] -= 9800.0
-    rows.append({"reporting_country": "DE", "period": "2026-11", "partner_vat_id": "BE0123456789", "goods_value": 0,
+    rows.append({"reporting_country": "DE", "period": "2026-11", "partner_vat_id": "BE0123456749", "goods_value": 0,
                  "services_value": 12500.0, "triangulation_value": 0})
-    rows.append({"reporting_country": "PL", "period": "2026-11", "partner_vat_id": "SK1234567890", "goods_value": 18400.0,
+    rows.append({"reporting_country": "PL", "period": "2026-11", "partner_vat_id": "SK1234567895", "goods_value": 18400.0,
                  "services_value": 0, "triangulation_value": 0})
     rows = [r for r in rows if not (r["reporting_country"] == "PL" and r["partner_vat_id"] == CZ)]  # missing ESL line
     return rows

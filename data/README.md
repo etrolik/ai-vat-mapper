@@ -19,3 +19,7 @@ Invoice-based Intrastat source (default, SAP standard): `sample_vat_register.csv
 `sample_intrastat_report.csv` (from billing documents VBRK / VBRP, MIRO for arrivals) and `sample_doc_flow.csv`
 (VBFA-like). Goods-movement based source: the same names with the suffix `_goods` (Intrastat from LIKP / LIPS / MKPF /
 MSEG). The `SCENARIO` column labels each row and is ignored by the engine.
+
+## data/cn (v3.10.0)
+
+Official Combined Nomenclature data (CN 2026 with EN / PL texts, CN 2027, correlation tables, supplementary units) used by the CN8 check. Sources, URLs and download date: [cn/SOURCES.md](cn/SOURCES.md). The Intrastat and sync example files use fictitious VAT IDs with correct check digits (v3.10.0).

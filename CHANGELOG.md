@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.10.0 – VAT ID check (VIES) and CN8 check against the Combined Nomenclature 2026 (2026-12-16)
+
+### Added
+- **VAT ID check (VIES)** page (dashboard → *Open VAT ID check*, EN / PL) and package vat_mapper/vatid:
+  - checksum.py – VIES format + national check-digit algorithms for AT BE BG CY CZ DE DK EE EL ES FI FR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK and XI (partial: CZ 9-digit pre-1954 birth numbers, LV personal codes = format only). Status FORMAT_ERROR / CHECKSUM_ERROR (likely typo) / VALID_FORMAT. Cross-checked against python-stdnum on 40 000 random numbers per country during development (not a dependency).
+  - vies.py – client for the official EC VIES REST API (POST /check-vat-number, GET /check-status; verified live 2026-12-16): valid / invalid, name, address, request date, consultation number (with requester VAT ID); error states (MS_UNAVAILABLE, MS_MAX_CONCURRENT_REQ, GLOBAL_MAX_CONCURRENT_REQ, INVALID_INPUT, INVALID_REQUESTER_INFO, HTTP 429 / 5xx, timeouts, network); throttling, retry with exponential back-off, TTL cache of definitive answers, injectable transport, offline fallback; never raises.
+  - Sources: paste, upload, Intrastat extract, VAT register of the sync sample; colour-coded results; Excel with Results / Evidence / About sheets.
+- **CN8 check** page (dashboard → *Open CN8 check*, EN / PL) and package vat_mapper/cn: lookup by code or words, bulk check (paste, upload with code / quantity / date columns, Intrastat extract), Excel export. Statuses VALID / EXPIRED (with successors) / NOT_YET_VALID (with predecessors) / NOT_IN_CN (with same-HS6 codes) / FORMAT / YEAR_NOT_BUNDLED, supplementary-unit check, deletion in next year's CN.
+- **data/cn**: full CN 2026 (9 791 codes, EN + PL official texts, supplementary units – Eurostat SKOS), CN 2027 (9 809 codes – Finnish Customs), correlation tables 2025→2026 and 2026→2027, supplementary-unit legend; tools/build_cn_data.py and data/cn/SOURCES.md (URLs, download date 2026-12-16).
+- **Intrastat checks**: VAT_ID_CHECKSUM, VAT_ID_VIES_INVALID, VAT_ID_VIES_UNAVAILABLE (optional live VIES check on the Intrastat page, run_intrastat(..., vies=...)), CN8_NOT_IN_CN, CN8_EXPIRED, CN8_NOT_YET_VALID, CN8_CHANGES_NEXT_YEAR, with Polish titles and fixes. The supplementary-unit checks (also SUPP_UNIT_WRONG_UOM) use the CN unit of the code.
+- Tests: tests/test_vatid.py, tests/test_cn.py, tests/test_app_v310.py (VIES network always mocked), tests/test_vies_live.py (optional live smoke test, VIES_LIVE=1).
+
+### Changed
+- CN8_NOT_IN_SAMPLE is now emitted only when the reference year's CN is not bundled (title adjusted); the 22-code sample is no longer used by the checks.
+- Example data (Intrastat lines, ESL, sync VAT register, assessment sample) use fictitious VAT IDs with correct check digits (last digit changed); tests updated accordingly.
+- Version 3.10.0. Tests 853 → 999 (998 run by default + 1 optional live VIES test).
+
 ## 3.9.0 – Intrastat assessment: company-code comparison, gap list, effort estimate and remediation plan (2026-12-15)
 
 ### Added

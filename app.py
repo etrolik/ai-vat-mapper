@@ -764,6 +764,19 @@ def render_dashboard() -> None:
                 st.session_state.view = "assess"
                 st.rerun()
 
+    from vat_mapper.cn import texts as _cn_texts
+    from vat_mapper.vatid import texts as _vi_texts
+    for _mod, _view, _key in ((_vi_texts, "vies", "open_vies"), (_cn_texts, "cn", "open_cn")):
+        with st.container(border=True):
+            text_col, button_col = st.columns([5, 1], vertical_alignment="center")
+            with text_col:
+                st.markdown(f"**{_mod.ui('nav_title', st.session_state.lang)}**")
+                st.caption(_mod.ui("nav_text", st.session_state.lang))
+            with button_col:
+                if st.button(_mod.ui("open", st.session_state.lang), type="primary", key=_key, width="stretch"):
+                    st.session_state.view = _view
+                    st.rerun()
+
     map_col, list_col = st.columns([3, 2], vertical_alignment="top")
     with map_col:
         st.subheader(t("map_title"))
@@ -2208,16 +2221,34 @@ def render_intrastat() -> None:
     prior = {(r["reporting_country"], r["flow"]): float(r["value"]) for r in prior_edit.to_dict("records")
              if r.get("value") is not None and not pd.isna(r["value"])}
 
+    # v3.10.0: optional live VIES check of the partner VAT IDs
+    from vat_mapper.vatid import texts as _vi_texts
+    vc1, vc2 = st.columns([2, 1])
+    vies_on = vc1.checkbox(_vi_texts.ui("is_vies_on", lang), value=False, help=_vi_texts.ui("is_vies_help", lang), key="is_vies_on")
+    vies_req = vc2.text_input(_vi_texts.ui("requester", lang), value="", max_chars=20, key="is_vies_req",
+                              help=_vi_texts.ui("requester_help", lang)) if vies_on else ""
+
     # Run
     run_key = hashlib.md5(json.dumps([digest, preset, check["mapping"], sorted(map(str, prior.items())),
                                       None if esl is None else len(esl), None if vat is None else len(vat),
                                       bool(use_sample_recon), None if reported is None else len(reported),
-                                      tol_m_abs, tol_m_pct, tol_i_abs, tol_i_pct], default=str).encode()).hexdigest()
+                                      tol_m_abs, tol_m_pct, tol_i_abs, tol_i_pct, vies_on, vies_req], default=str).encode()).hexdigest()
     if st.button(t("is_run"), type="primary", key="is_run_btn"):
+        vies_map = None
+        if vies_on:
+            vat_ids = [v for v in internal.get("partner_vat_id", pd.Series(dtype=str)).fillna("").astype(str) if v.strip()]
+            vies_res = run_vies_batch(list(dict.fromkeys(vat_ids)), vies_req.strip(), True)
+            vies_map = {r.vat_id: r.to_dict() for r in vies_res}
+            cnt = {s_: sum(1 for r in vies_res if r.status == s_) for s_ in ("VALID", "INVALID", "ERROR", "SKIPPED")}
+            st.session_state.is_vies_summary = {"valid": cnt["VALID"], "invalid": cnt["INVALID"], "error": cnt["ERROR"],
+                                                "skipped": cnt["SKIPPED"]}
+        else:
+            st.session_state.pop("is_vies_summary", None)
         with st.spinner(t("is_running")):
             try:
                 result = run_intrastat(internal, esl, vat, prior_year=prior or None, reported=reported,
-                                       mass_abs_kg=tol_m_abs, mass_pct=tol_m_pct, invoice_abs_kg=tol_i_abs, invoice_pct=tol_i_pct)
+                                       mass_abs_kg=tol_m_abs, mass_pct=tol_m_pct, invoice_abs_kg=tol_i_abs, invoice_pct=tol_i_pct,
+                                       vies=vies_map)
                 st.session_state.is_result = {"key": run_key, "result": result, "files": {}}
             except Exception as exc:  # friendly message instead of a stack trace
                 st.error(f"{t('is_error')}: {exc}")
@@ -2225,6 +2256,8 @@ def render_intrastat() -> None:
     stored = st.session_state.get("is_result")
     if not stored or stored.get("key") != run_key:
         return
+    if vies_on and st.session_state.get("is_vies_summary"):
+        st.info(_vi_texts.ui("is_vies_done", lang, **st.session_state.is_vies_summary))
     render_intrastat_results(stored, system_name or preset_label(preset))
 
 
@@ -3593,6 +3626,267 @@ def render_assess() -> None:
 
 
 # ---------------------------------------------------------------------------
+# VAT ID check (VIES) and CN8 check (v3.10.0)
+# ---------------------------------------------------------------------------
+from vat_mapper.cn import nomenclature as cn_nom  # noqa: E402
+from vat_mapper.cn import report as cn_report  # noqa: E402
+from vat_mapper.cn import texts as cn_texts  # noqa: E402
+from vat_mapper.vatid import report as vi_report  # noqa: E402
+from vat_mapper.vatid import texts as vi_texts  # noqa: E402
+from vat_mapper.vatid.vies import MAX_BATCH as VI_MAX, ViesClient, offline_only  # noqa: E402
+
+VI_PASTE_DEFAULT = "PL5260250995\nIE6388047V\nLU26375245\nPL5260250996\nDE123456788\nFR123"
+CN_PASTE_DEFAULT = "84713000;25\n8471 30 00\n85171300\n28419085\n02013010\n73181599\n847130\n72083900;5"
+
+
+def vi_t(key: str, **kw) -> str:
+    return vi_texts.ui(key, st.session_state.get("lang", "en"), **kw)
+
+
+def cn_t(key: str, **kw) -> str:
+    return cn_texts.ui(key, st.session_state.get("lang", "en"), **kw)
+
+
+@st.cache_resource(show_spinner=False)
+def vies_client() -> ViesClient:
+    """One client per server process: its cache and throttle are shared by all sessions."""
+    return ViesClient()
+
+
+def go_vies() -> None:
+    st.session_state.view = "vies"
+
+
+def go_cn() -> None:
+    st.session_state.view = "cn"
+
+
+def _table_upload(label: str, key: str) -> pd.DataFrame | None:
+    up = st.file_uploader(label, type=["csv", "txt", "xlsx", "xls"], key=key)
+    if up is None:
+        return None
+    try:
+        if up.name.lower().endswith((".xlsx", ".xls")):
+            return pd.read_excel(up, dtype=str).fillna("")
+        return is_read_any(io.BytesIO(up.getvalue())).astype(str).replace("nan", "")
+    except Exception as exc:  # friendly message instead of a stack trace
+        st.error(f"{vi_t('error')}: {exc}")
+        return None
+
+
+def _intrastat_lines_for_tools() -> tuple[pd.DataFrame, bool]:
+    """Lines of the Intrastat run on the Intrastat page, else the normalised example extract. -> (frame, from_run)."""
+    stored = st.session_state.get("is_result")
+    if stored and stored.get("result") is not None and not stored["result"].lines.empty:
+        return stored["result"].lines, True
+    from vat_mapper.intrastat.schema import normalize_lines
+    return normalize_lines(is_sample_raw()).frame, False
+
+
+def run_vies_batch(ids: list[str], requester: str, live: bool) -> list:
+    """Live VIES check with a progress bar; offline result only when live is off. Never raises."""
+    if not live:
+        return offline_only(ids)
+    bar = st.progress(0.0, text=vi_t("running", done=0, total=len(ids)))
+
+    def progress(done: int, total: int) -> None:
+        bar.progress(done / max(total, 1), text=vi_t("running", done=done, total=total))
+
+    try:
+        out = vies_client().check_many(ids, requester=requester, progress=progress, limit=VI_MAX)
+    except Exception:  # noqa: BLE001 - the client never raises; this is a last safety net
+        out = offline_only(ids)
+    bar.empty()
+    return out
+
+
+def render_vies() -> None:
+    language_bar()
+    top, _ = st.columns([2, 5])
+    with top:
+        if st.button(t("back"), key="back_dash_vi"):
+            go_dashboard()
+            st.rerun()
+    lang = st.session_state.get("lang", "en")
+    st.title("🔎 " + vi_t("title"))
+    render_disclaimer()
+    st.write(vi_t("intro"))
+    src = st.radio(vi_t("src"), ["paste", "upload", "intrastat", "sync"], horizontal=True, key="vi_src",
+                   format_func=lambda s, lg=lang: vi_texts.ui("src_" + s, lg))
+    ids: list[str] = []
+    if src == "paste":
+        text = st.text_area(vi_t("paste_label"), value=VI_PASTE_DEFAULT, height=150, key="vi_paste")
+        ids = [x.strip() for x in re.split(r"[\n;,\t]+", text or "") if x.strip()]
+    elif src == "upload":
+        frame = _table_upload(vi_t("upload_label"), "vi_upload")
+        st.caption(t("privacy"))
+        if frame is not None and not frame.empty:
+            cols = list(frame.columns)
+            score = {c: frame[c].astype(str).str.replace(r"[\s.\-]", "", regex=True).str.match(r"^[A-Z]{2}[0-9A-Z+*]{2,12}$").mean() for c in cols}
+            best = max(cols, key=lambda c: score[c])
+            col = st.selectbox(vi_t("col_pick"), cols, index=cols.index(best), key="vi_col")
+            ids = [v for v in frame[col].astype(str) if v.strip()]
+    elif src == "intrastat":
+        lines, from_run = _intrastat_lines_for_tools()
+        ids = [v for v in lines.get("partner_vat_id", pd.Series(dtype=str)).fillna("").astype(str) if v.strip()]
+        st.info(vi_t("from_intrastat_run" if from_run else "from_intrastat_sample", n=len(set(ids))))
+        if not from_run:
+            st.caption(vi_t("sample_note"))
+    else:
+        vat_reg = sy_sample_raw("invoice")[0]
+        ids = [v for v in vat_reg.get("STCEG", pd.Series(dtype=str)).fillna("").astype(str) if v.strip()]
+        st.info(vi_t("from_sync", n=len(set(ids))))
+        st.caption(vi_t("sample_note"))
+    unique = list(dict.fromkeys(ids))
+    st.caption(vi_t("n_ids", n=len(unique)) if unique else vi_t("none"))
+    c1, c2 = st.columns([1, 2])
+    live = c1.toggle(vi_t("live"), value=True, help=vi_t("live_help"), key="vi_live")
+    requester = c2.text_input(vi_t("requester"), value="", max_chars=20, help=vi_t("requester_help"), key="vi_req")
+    st.caption(vi_t("limit", n=VI_MAX))
+    b1, b2 = st.columns([1, 1])
+    run = b1.button(vi_t("run"), type="primary", key="vi_run", disabled=not unique)
+    if b2.button(vi_t("status_btn"), key="vi_status"):
+        stat = vies_client().status()
+        if stat.get("error"):
+            st.warning(vi_t("status_down", err=stat["error"]))
+        else:
+            st.success(vi_t("status_ok"))
+            st.dataframe(pd.DataFrame(sorted(stat["countries"].items()), columns=[vi_t("c_country"), "VIES"]), hide_index=True)
+    key = hashlib.md5(json.dumps([unique[:VI_MAX], requester.strip().upper(), live]).encode()).hexdigest()
+    if run and unique:
+        results = run_vies_batch(unique[:VI_MAX], requester.strip(), live)
+        st.session_state.vi_result = {"key": key, "results": [r.to_dict() for r in results]}
+    stored = st.session_state.get("vi_result")
+    if not stored or stored.get("key") != key:
+        st.caption(f"{t('footer')} · v{__version__}")
+        return
+    results = stored["results"]
+    st.subheader(vi_t("results"))
+    k = vi_report.kpis(results)
+    m = st.columns(6)
+    for col, (kk, label) in zip(m, (("total", "k_total"), ("valid", "k_valid"), ("invalid", "k_invalid"), ("typo", "k_typo"),
+                                    ("format", "k_format"), ("error", "k_error"))):
+        col.metric(vi_t(label), k[kk])
+    if k["error"] and live:
+        st.warning(vi_t("offline_fallback", n=k["error"]))
+    view = vi_report.localized_frame(results, lang)
+    statuses = view.pop("_status")
+    status_col = vi_t("c_status")
+    colours = {label: vi_texts.COLOUR[code] for code, label in vi_texts.STATUS[vi_texts.L(lang)].items()}
+    st.dataframe(view.style.map(lambda v: f"background-color: {colours[v]}" if v in colours else "", subset=[status_col]),
+                 hide_index=True, width="stretch", height=min(420, 40 + 35 * len(view)))
+    del statuses
+    st.download_button(vi_t("dl_xlsx"), data=vi_report.write_excel(results, lang), file_name="vat_id_check_vies.xlsx",
+                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="vi_dl", type="primary")
+    st.caption(vi_t("evidence_note"))
+    st.caption(vi_t("disclaimer"))
+    st.caption(f"{t('footer')} · v{__version__}")
+
+
+def _cn_status_box(res, lang: str) -> None:
+    label = cn_texts.STATUS[cn_texts.L(lang)][res.status]
+    (st.success if res.status == "VALID" else st.warning if res.status == "YEAR_NOT_BUNDLED" else st.error)(f"**{res.code}** · CN {res.year}: {label}")
+    desc = res.desc(cn_texts.L(lang))
+    if desc:
+        st.markdown(f"**{cn_t('desc')}:** {desc}")
+    if res.status in ("VALID", "NOT_YET_VALID", "EXPIRED"):
+        st.markdown(f"**{cn_t('su')}:** {cn_nom.unit_label(res.su, cn_texts.L(lang)) if res.su else cn_t('su_none')}")
+    fmt = lambda pairs: ", ".join(c + (" (ex)" if p else "") for c, p in pairs)  # noqa: E731
+    if res.successors:
+        st.markdown(f"**{cn_t('successors')}:** {fmt(res.successors)}")
+    if res.predecessors:
+        st.markdown(f"**{cn_t('predecessors', year=res.year)}:** {fmt(res.predecessors)}")
+    if res.next_year_successors:
+        st.info(f"{cn_t('next_year', year=res.year + 1)}: {fmt(res.next_year_successors)}")
+    if res.similar:
+        st.markdown(f"**{cn_t('similar')}:** {', '.join(res.similar)}")
+
+
+def render_cn() -> None:
+    language_bar()
+    top, _ = st.columns([2, 5])
+    with top:
+        if st.button(t("back"), key="back_dash_cn"):
+            go_dashboard()
+            st.rerun()
+    lang = st.session_state.get("lang", "en")
+    lg = cn_texts.L(lang)
+    st.title("🏷️ " + cn_t("title"))
+    render_disclaimer()
+    st.write(cn_t("intro", n26=f"{len(cn_nom.codes(2026)):,}".replace(",", " "), n27=f"{len(cn_nom.codes(2027)):,}".replace(",", " ")))
+    tab_lookup, tab_bulk = st.tabs([cn_t("tab_lookup"), cn_t("tab_bulk")])
+    with tab_lookup:
+        c1, c2 = st.columns([1, 3])
+        year = c1.selectbox(cn_t("year"), list(cn_nom.BUNDLED_YEARS), index=0, key="cn_year")
+        query = c2.text_input(cn_t("query"), value="8471 30 00", help=cn_t("query_help"), key="cn_query")
+        code = cn_nom.normalize_code(query)
+        if len(code) == 8 and code.isdigit():
+            _cn_status_box(cn_nom.check_code(code, year), lg)
+        elif query.strip():
+            hits = cn_nom.find(query, year, lg)
+            if hits.empty:
+                st.info(cn_t("no_match"))
+            else:
+                st.caption(cn_t("matches", n=len(hits)))
+                st.dataframe(hits.rename(columns={"cn8": cn_t("c_cn8"), "su": cn_t("c_su"), "desc": cn_t("c_desc")}),
+                             hide_index=True, width="stretch")
+    with tab_bulk:
+        src = st.radio(cn_t("src"), ["paste", "upload", "intrastat"], horizontal=True, key="cn_src",
+                       format_func=lambda s, lg=lg: cn_texts.ui("src_" + s, lg))
+        year_b = st.selectbox(cn_t("year"), list(cn_nom.BUNDLED_YEARS), index=0, key="cn_year_b")
+        frame, kw = None, {}
+        if src == "paste":
+            text = st.text_area(cn_t("paste_label"), value=CN_PASTE_DEFAULT, height=170, key="cn_paste")
+            rows = [ln.split(";", 1) for ln in (text or "").splitlines() if ln.strip()]
+            frame = pd.DataFrame({"cn8": [r[0].strip() for r in rows], "qty": [r[1].strip() if len(r) > 1 else "" for r in rows]})
+            kw = {"qty_col": "qty"} if (frame["qty"] != "").any() else {}
+        elif src == "upload":
+            up = _table_upload(cn_t("upload_label"), "cn_upload")
+            st.caption(t("privacy"))
+            if up is not None and not up.empty:
+                cols = list(up.columns)
+                guess = next((c for c in cols if str(c).lower() in ("cn8", "stawn", "commodity_code", "cn", "kod_cn")), cols[0])
+                cc1, cc2, cc3 = st.columns(3)
+                code_col = cc1.selectbox(cn_t("col_code"), cols, index=cols.index(guess), key="cn_col_code")
+                none = cn_t("none_col")
+                qty_col = cc2.selectbox(cn_t("col_qty"), [none] + cols, key="cn_col_qty")
+                date_col = cc3.selectbox(cn_t("col_date"), [none] + cols, key="cn_col_date")
+                frame = up.rename(columns={code_col: "cn8"}) if code_col != "cn8" else up
+                kw = {k: v for k, v in (("qty_col", qty_col), ("date_col", date_col)) if v != none}
+        else:
+            lines, from_run = _intrastat_lines_for_tools()
+            frame = pd.DataFrame({"cn8": lines["cn8"].fillna("").astype(str),
+                                  "qty": lines["supplementary_qty"].map(lambda v: "" if v is None or pd.isna(v) else f"{v:g}"),
+                                  "date": lines["document_date"].astype(str)})
+            kw = {"qty_col": "qty", "date_col": "date"}
+            st.info(cn_t("from_intrastat_run" if from_run else "from_intrastat_sample", n=len(frame)))
+        key = None if frame is None else hashlib.md5((frame.to_csv(index=False) + json.dumps([kw, year_b])).encode()).hexdigest()
+        if st.button(cn_t("run"), type="primary", key="cn_run", disabled=frame is None or frame.empty):
+            try:
+                st.session_state.cn_result = {"key": key, "checked": cn_nom.check_frame(frame, "cn8", year=year_b, **kw)}
+            except Exception as exc:  # friendly message instead of a stack trace
+                st.error(f"{cn_t('error')}: {exc}")
+        stored = st.session_state.get("cn_result")
+        if stored and stored.get("key") == key:
+            checked = stored["checked"]
+            st.subheader(cn_t("results"))
+            k = cn_report.kpis(checked)
+            m = st.columns(4)
+            for col, (kk, label) in zip(m, (("total", "k_total"), ("valid", "k_valid"), ("problem", "k_problem"), ("supp", "k_supp"))):
+                col.metric(cn_t(label), k[kk])
+            view = cn_report.localized_frame(checked, lg)
+            view.pop("_status")
+            colours = {label: cn_texts.COLOUR[code] for code, label in cn_texts.STATUS[lg].items()}
+            st.dataframe(view.style.map(lambda v: f"background-color: {colours[v]}" if v in colours else "", subset=[cn_t("c_status")]),
+                         hide_index=True, width="stretch", height=min(460, 40 + 35 * len(view)))
+            st.download_button(cn_t("dl_xlsx"), data=cn_report.write_excel(checked, lg), file_name="cn8_check.xlsx",
+                               mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="cn_dl", type="primary")
+            st.caption(cn_t("cause_note"))
+    st.caption(cn_t("source_note"))
+    st.caption(f"{t('footer')} · v{__version__}")
+
+
+# ---------------------------------------------------------------------------
 # Router
 # ---------------------------------------------------------------------------
 if st.session_state.view == "country" and st.session_state.country_code:
@@ -3605,5 +3899,9 @@ elif st.session_state.view == "sync":
     render_sync()
 elif st.session_state.view == "assess":
     render_assess()
+elif st.session_state.view == "vies":
+    render_vies()
+elif st.session_state.view == "cn":
+    render_cn()
 else:
     render_dashboard()

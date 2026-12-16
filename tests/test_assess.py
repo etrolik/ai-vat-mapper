@@ -13,6 +13,7 @@ from vat_mapper.assess import engine as E
 from vat_mapper.assess import report as R
 from vat_mapper.assess import sample, schema
 from vat_mapper.assess import texts as T
+from vat_mapper import __version__
 
 from tests.i18n_scan import collect, polish_hits
 
@@ -275,7 +276,7 @@ def test_app_assessment_english_switch_and_sync():
     assert not at.exception
     assert _polish(collect(at)) == []
     assert any("Gap list for DE01" in s.value for s in at.subheader)
-    assert any("v3.9.0" in c.value for c in at.caption)
+    assert any(f"v{__version__}" in c.value for c in at.caption)
     sb = at.selectbox(key="as_gap_pick")
     for o in list(sb.options)[:6]:
         at = sb.set_value(o).run()

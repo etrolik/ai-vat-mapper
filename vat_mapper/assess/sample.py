@@ -47,18 +47,18 @@ GOODS = [m[0] for m in MATERIALS]
 DE10_GAPS = {"cn8": {"M-1009", "M-1012"}, "net_mass": {"M-1011"}, "supp_unit": {"M-1007"}, "origin": {"M-1003", "M-1008"}}
 
 PARTNERS = [  # partner, role, country, VAT ID, name
-    ("C-FR01", "customer", "FR", "FR40123456789", "Atelier Lumière SARL"), ("C-FR02", "customer", "FR", "", "Mécanique Durand"),
-    ("C-IT01", "customer", "IT", "IT01234567890", "Officine Rossi Srl"), ("C-IT02", "customer", "IT", "", "Idraulica Bianchi"),
-    ("C-PL01", "customer", "PL", "PL5250001234", "Hydro-Tech Sp. z o.o."), ("C-AT01", "customer", "AT", "ATU12345678", "Alpen Antriebe GmbH"),
-    ("C-BE01", "customer", "BE", "BE0412345678", "Flandria Tools NV"), ("C-DE01", "customer", "DE", "DE123456789", "Nordmaschinen GmbH"),
-    ("C-NL01", "customer", "NL", "NL001234567B01", "Polder Pompen BV"), ("C-DE09", "customer", "DE", "DE987654321", "Inland Handel GmbH"),
-    ("C-NL09", "customer", "NL", "NL009876543B01", "Binnenland BV"), ("C-NL10", "customer", "NL", "NL001111111B01", "Demo Group NL01 (intercompany)"),
-    ("C-DE10", "customer", "DE", "DE111111111", "Demo Group DE01 (intercompany)"),
-    ("V-SE01", "vendor", "SE", "SE556012345601", "Nordic Bearings AB"), ("V-IT01", "vendor", "IT", "IT09876543210", "Valvole Milano SpA"),
-    ("V-PL01", "vendor", "PL", "PL7770001234", "Kable Polska S.A."), ("V-CZ01", "vendor", "CZ", "CZ12345678", "Strojírny Brno s.r.o."),
-    ("V-BE01", "vendor", "BE", "BE0498765432", "Antwerp Oils NV"), ("V-AT01", "vendor", "AT", "ATU87654321", "Steiermark Stahl AG"),
-    ("V-DE09", "vendor", "DE", "DE222222222", "Lokal Lieferant GmbH"), ("V-NL09", "vendor", "NL", "NL002222222B01", "Lokale Leverancier BV"),
-    ("V-NL10", "vendor", "NL", "NL001111111B01", "Demo Group NL01 (intercompany)"), ("V-DE10", "vendor", "DE", "DE111111111", "Demo Group DE01 (intercompany)"),
+    ("C-FR01", "customer", "FR", "FR11123456782", "Atelier Lumière SARL"), ("C-FR02", "customer", "FR", "", "Mécanique Durand"),
+    ("C-IT01", "customer", "IT", "IT01234560157", "Officine Rossi Srl"), ("C-IT02", "customer", "IT", "", "Idraulica Bianchi"),
+    ("C-PL01", "customer", "PL", "PL5250001233", "Hydro-Tech Sp. z o.o."), ("C-AT01", "customer", "AT", "ATU12345675", "Alpen Antriebe GmbH"),
+    ("C-BE01", "customer", "BE", "BE0412345614", "Flandria Tools NV"), ("C-DE01", "customer", "DE", "DE123456788", "Nordmaschinen GmbH"),
+    ("C-NL01", "customer", "NL", "NL001234560B01", "Polder Pompen BV"), ("C-DE09", "customer", "DE", "DE987654328", "Inland Handel GmbH"),
+    ("C-NL09", "customer", "NL", "NL009876546B01", "Binnenland BV"), ("C-NL10", "customer", "NL", "NL001111115B01", "Demo Group NL01 (intercompany)"),
+    ("C-DE10", "customer", "DE", "DE111111117", "Demo Group DE01 (intercompany)"),
+    ("V-SE01", "vendor", "SE", "SE556012345601", "Nordic Bearings AB"), ("V-IT01", "vendor", "IT", "IT09876540155", "Valvole Milano SpA"),
+    ("V-PL01", "vendor", "PL", "PL7770001200", "Kable Polska S.A."), ("V-CZ01", "vendor", "CZ", "CZ12345679", "Strojírny Brno s.r.o."),
+    ("V-BE01", "vendor", "BE", "BE0498765486", "Antwerp Oils NV"), ("V-AT01", "vendor", "AT", "ATU87654324", "Steiermark Stahl AG"),
+    ("V-DE09", "vendor", "DE", "DE222222220", "Lokal Lieferant GmbH"), ("V-NL09", "vendor", "NL", "NL002222292B01", "Lokale Leverancier BV"),
+    ("V-NL10", "vendor", "NL", "NL001111115B01", "Demo Group NL01 (intercompany)"), ("V-DE10", "vendor", "DE", "DE111111117", "Demo Group DE01 (intercompany)"),
 ]
 PARTNER = {p[0]: p for p in PARTNERS}
 EU_CUSTOMERS = {"NL01": ["C-DE01", "C-FR01", "C-BE01", "C-PL01", "C-IT01", "C-AT01"],

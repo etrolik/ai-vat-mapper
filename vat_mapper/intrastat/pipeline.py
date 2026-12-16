@@ -63,7 +63,7 @@ class IntrastatResult:
 def run_intrastat(raw: pd.DataFrame, esl: pd.DataFrame | None = None, vat_return: pd.DataFrame | None = None,
                   prior_year=None, exclude_errors: bool = False, reported: pd.DataFrame | None = None,
                   mass_abs_kg: float = DEFAULT_ABS_KG, mass_pct: float = DEFAULT_PCT,
-                  invoice_abs_kg: float = 1.0, invoice_pct: float = 2.0) -> IntrastatResult:
+                  invoice_abs_kg: float = 1.0, invoice_pct: float = 2.0, vies: dict | None = None) -> IntrastatResult:
     """Run normalisation, flow derivation, checks, net-mass derivation, thresholds, per-line decision, reconciliations
     (ESL, VAT return, reported Intrastat lines) and aggregation. Never raises on bad input data: missing required
     columns are returned in input_errors with empty results."""
@@ -74,7 +74,7 @@ def run_intrastat(raw: pd.DataFrame, esl: pd.DataFrame | None = None, vat_return
                                build_declaration(empty), None, None, norm.errors, norm.warnings,
                                decision_summary(empty), mass_summary(empty), {})
     lines = derive_mass(norm.frame, mass_abs_kg, mass_pct)
-    findings = validate_lines(lines)
+    findings = validate_lines(lines, vies)
     extra = mass_findings(lines)
     errors, warnings = list(norm.errors), list(norm.warnings)
     esl_recon = vat_recon = None
