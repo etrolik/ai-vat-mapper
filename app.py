@@ -106,11 +106,14 @@ T = {
             "indicative. Rates and return boxes must be checked against current law before any real use."
         ),
         "what_it_does": (
-            "This tool helps you see which VAT tax code and return box an invoice line would map to "
-            "in each EU country. You pick the country of the reporting business, add a few invoice "
-            "lines (or use the built-in sample), and the app applies EU place-of-supply rules, suggests "
-            "a code and rate, and checks the result against that country's catalog. Nothing is filed "
-            "with a tax authority – it is a portfolio demonstration on example data."
+            "This tool shows how indirect-tax data can be mapped and checked across the EU. It maps "
+            "invoice lines to a VAT tax code and return box for each of the 27 EU Member States and "
+            "runs regression tests that compare a tax engine's results with the expected VAT treatment. "
+            "Its Intrastat module validates declaration lines, reconciles them with the VAT register "
+            "and assesses a company code against a reference one. It also checks VAT IDs offline and "
+            "in the official EC VIES service, and CN8 commodity codes against the Combined "
+            "Nomenclature 2026 and 2027. Nothing is filed with a tax authority – it is a portfolio "
+            "demonstration on example data."
         ),
         "kpi_countries": "Countries",
         "kpi_verified": "Verified return forms",
@@ -193,11 +196,14 @@ T = {
             "orientacyjne. Stawki i pola deklaracji trzeba sprawdzić z aktualnymi przepisami przed realnym użyciem."
         ),
         "what_it_does": (
-            "To narzędzie pokazuje, jaki kod VAT i jakie pole deklaracji pasowałyby do linii faktury "
-            "w wybranym kraju UE. Wybierasz kraj raportującej firmy, dodajesz kilka linii (albo korzystasz "
-            "z gotowego przykładu), a aplikacja stosuje unijne zasady miejsca świadczenia, proponuje kod "
-            "i stawkę oraz sprawdza wynik wobec katalogu tego kraju. Nic nie jest wysyłane do urzędu – "
-            "to demonstracja portfolio na danych przykładowych."
+            "To narzędzie pokazuje, jak w UE można mapować i sprawdzać dane dotyczące podatków pośrednich. "
+            "Przypisuje linie faktur do kodu VAT i pola deklaracji w każdym z 27 państw członkowskich UE "
+            "oraz przeprowadza testy regresyjne, które porównują wyniki silnika podatkowego z oczekiwanym "
+            "traktowaniem VAT. Moduł Intrastat sprawdza pozycje deklaracji, uzgadnia je z rejestrem VAT "
+            "i ocenia kod spółki na tle kodu referencyjnego. Aplikacja sprawdza też numery VAT offline "
+            "i w oficjalnej usłudze VIES Komisji Europejskiej oraz kody towarów CN8 według Nomenklatury "
+            "Scalonej 2026 i 2027. Nic nie jest wysyłane do urzędu – to demonstracja portfolio na danych "
+            "przykładowych."
         ),
         "kpi_countries": "Kraje",
         "kpi_verified": "Zweryfikowane formularze",

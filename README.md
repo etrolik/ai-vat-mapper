@@ -6,6 +6,8 @@ The project has **one common EU core** and **27 country modules defined as confi
 
 This is a **portfolio / training** project. It is **not tax advice**, it does not file a return, and the bundled invoices and tax-code catalogs are **fictional / indicative example data**.
 
+Beyond VAT tax-code and return-box mapping, the demo now covers **tax engine regression testing**, **Intrastat** (line validation, VAT–Intrastat reconciliation and a company-code assessment), a **VAT ID check** (national check digits plus a live batch check in the official EC **VIES** service) and a **CN8 check** against the official **Combined Nomenclature** 2026 and 2027.
+
 Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who already knows VAT engines (ONESOURCE, Vertex, SAP tax codes, JPK, KSeF) and wants a concrete, honest way to talk about *AI-assisted tax automation*.
 
 ![Streamlit dashboard](examples/app_screenshot.png)
