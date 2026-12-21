@@ -37,7 +37,7 @@ def test_sync_dashboard_sample():
     assert m["Unexplained difference"].endswith("EUR")
     assert len(at.get("plotly_chart")) >= 5
     assert any(b.key == "sy_dl" for b in at.get("download_button"))
-    assert any("v3.10.0" in c.value for c in at.caption)
+    assert any("v3.11.0" in c.value for c in at.caption)
 
 
 def test_sync_filters_dispatch_only():
