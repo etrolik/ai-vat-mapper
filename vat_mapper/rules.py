@@ -161,8 +161,9 @@ def _matches_any(text: str, patterns: list[str]) -> bool:
 def _has_vat_id(value: str) -> bool:
     """A very light check: the ID looks like it starts with a country code.
 
-    This is *not* a VIES validation. The VAT ID check (v3.10, vat_mapper.vatid) adds the national
-    check digits and a live VIES call with the consultation evidence; the mapper keeps this light check.
+    This light check only decides the rule confidence. Since v3.11 the mapper results also run the
+    VAT ID check (vat_mapper.vatid.lines): national check digits always, and an optional live VIES
+    call with the consultation evidence, for the treatments where the counterparty VAT ID matters.
     """
 
     cleaned = re.sub(r"[\s\.-]", "", value or "").upper()
@@ -345,7 +346,7 @@ def _rules_sale_goods(
         codes = codes_for(catalog, side="sale", treatment="wdt")
         if not _has_vat_id(line.counterparty_vat_id):
             review.append(
-                "WDT wymaga zwykle ważnego numeru VAT UE nabywcy (tego narzędzie nie sprawdza w VIES)."
+                "WDT wymaga zwykle ważnego numeru VAT UE nabywcy (wynik kontroli numeru VAT – patrz kolumny kontroli VAT ID)."
             )
             return _result(
                 "wdt",

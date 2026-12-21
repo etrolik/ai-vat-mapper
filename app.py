@@ -576,12 +576,14 @@ def localize_mapper_frame(df: pd.DataFrame, lang: str) -> pd.DataFrame:
 
 def mapper_excel(run: dict, lang: str) -> bytes:
     """Excel report of a mapping run in the selected language (built once per language)."""
-    key = "excel_" + lang
+    vies_map = run.get("vies_map") if run.get("vies_on") else None
+    key = "excel_" + lang + ("_vies" if vies_map else "")
     if key not in run:
         if "results" not in run:
             return run.get("excel", b"")
         with tempfile.TemporaryDirectory() as tmp:
-            path = write_report(run["results"], Path(tmp) / "vat_mapping_report.xlsx", lang=lang, **run["excel_args"])
+            path = write_report(run["results"], Path(tmp) / "vat_mapping_report.xlsx", lang=lang, **run["excel_args"],
+                                vat_ids=vid_lines.mapper_checks(run["results"], vies_map, lang))
             run[key] = path.read_bytes()
     return run[key]
 
@@ -1298,6 +1300,10 @@ def render_country() -> None:
     if too_many:
         st.error((t("too_many_ai") if mode == "openai" else t("too_many")).format(n=limit, rows=fc["rows"]))
     ready = input_path is not None and fc is not None and fc["check"]["ok"] and not too_many
+    vc1, vc2 = st.columns([2, 3])
+    map_vies_on = vc1.checkbox(vid_ui("map_vies_on", lang), value=False, help=vid_ui("map_vies_help", lang), key="map_vies_on")
+    map_vies_req = vc2.text_input(vi_texts.ui("requester", lang), value="", max_chars=20, key="map_vies_req",
+                                  help=vi_texts.ui("requester_help", lang)) if map_vies_on else ""
     run_clicked = st.button(t("map_button"), type="primary", disabled=not ready, key="map_codes")
 
     if run_clicked and ready:
@@ -1401,6 +1407,17 @@ def render_country() -> None:
             hide_index=True,
             width="stretch",
         )
+
+        # v3.11.0: VAT ID check on the lines where the counterparty VAT ID matters
+        if bool(map_vies_on) != bool(run.get("vies_on")) or (map_vies_on and map_vies_req.strip() != run.get("vies_req", "")):
+            run["vies_on"] = bool(map_vies_on)
+            run["vies_req"] = map_vies_req.strip()
+            run["vies_map"] = None
+            if map_vies_on:
+                ids = vid_lines.mapper_vies_candidates(run["results"])
+                res_v = run_vies_batch(ids, map_vies_req.strip(), True) if ids else []
+                run["vies_map"] = {r.vat_id: r.to_dict() for r in res_v}
+        vid_show_mapper(run, lang)
 
         st.download_button(
             t("download"),
@@ -2577,8 +2594,8 @@ def sy_compute(vat_raw, int_raw, flow_raw, maps_json: str, period: tuple, tax_js
 
 
 @st.cache_data(show_spinner=False, max_entries=4)
-def sy_excel(_res, key: str, lang: str, _log=None) -> bytes:
-    return write_sync_report(_res, lang, log=_log)
+def sy_excel(_res, key: str, lang: str, _log=None, _vies=None) -> bytes:
+    return write_sync_report(_res, lang, log=_log, vies=_vies)
 
 
 @st.cache_data(show_spinner=False, max_entries=12)
@@ -3040,8 +3057,47 @@ def sy_drilldown(res, key: str):
         sy_table(b[sy_engine.INT_VIEW], height=min(260, 60 + 35 * len(b)))
 
 
+def vid_show_sync(res, lang: str) -> None:
+    """v3.11.0: VAT ID check on the VAT register side (STCEG) of the VAT-Intrastat sync."""
+    lg = "pl" if lang == "pl" else "en"
+    with st.expander(vid_ui("sy_title", lg), expanded=False):
+        st.caption(vid_ui("sy_intro", lg))
+        c1, c2 = st.columns([2, 3])
+        on = c1.checkbox(vid_ui("sy_vies_on", lg), value=False, key="sy_vid_vies")
+        req = c2.text_input(vi_texts.ui("requester", lg), value="", max_chars=20, key="sy_vid_req",
+                            help=vi_texts.ui("requester_help", lg)) if on else ""
+        vies_map = None
+        if on:
+            sig = (id(res), req.strip())
+            if st.session_state.get("sy_vid_sig") != sig:
+                ids = vid_lines.sync_vies_candidates(res.vat)
+                st.session_state.sy_vid_map = {r.vat_id: r.to_dict() for r in (run_vies_batch(ids, req.strip(), True) if ids else [])}
+                st.session_state.sy_vid_sig = sig
+            vies_map = st.session_state.get("sy_vid_map")
+        frame = vid_lines.sync_checks(res.vat, vies_map, lg)
+        st.session_state.sy_vid_frame_vies = vies_map
+        c = vid_lines.counts(frame)
+        if not c["relevant"]:
+            st.info(vid_ui("sy_none", lg))
+            return
+        k = st.columns(4)
+        k[0].metric(vid_ui("k_rel", lg), c["relevant"])
+        k[1].metric(vid_ui("k_err", lg), c["errors"])
+        k[2].metric(vid_ui("k_warn", lg), c["warnings"])
+        k[3].metric(vid_ui("k_ok", lg), c["ok"])
+        rel = frame[frame["_relevant"]]
+        if st.checkbox(vid_ui("only_bad", lg), value=True, key="sy_vid_bad"):
+            rel = rel[rel["_severity"].isin(["ERROR", "WARNING", "INFO"])]
+        cols = ["company_code", "fi_document", "reference", "month", "tax_code", "kind", "partner_country", "vat_id",
+                "vat_id_offline", "vat_id_vies", "vat_id_consultation", "vat_id_severity", "vat_id_explanation",
+                "vat_id_root_cause", "vat_id_fix"]
+        view = rel[cols].rename(columns=VID_COLS[lg])
+        st.dataframe(view.style.map(_vid_style, subset=[VID_COLS[lg]["vat_id_severity"]]), hide_index=True, width="stretch")
+
+
 def sy_dashboard(res) -> None:
     lang = sy_lang()
+    vid_show_sync(res, lang)
     months, flows, company = sy_filters(res, "sy_d")
     k = sy_engine.kpis(res, months, flows, company)
     c = st.columns(4)
@@ -3256,7 +3312,9 @@ def render_sync() -> None:
             log = st.session_state.get("sy_log_current")
             log = log if log is not None and st.session_state.get("sy_log_sig", "").startswith(key) else None
             lkey = key + (hashlib.sha1(sy_log.to_csv(log)).hexdigest() if log is not None else "")
-            data = sy_excel(res, lkey, sy_lang(), log)
+            vid_vies = st.session_state.get("sy_vid_frame_vies") if st.session_state.get("sy_vid_vies") else None
+            lkey += "_vies" if vid_vies else ""
+            data = sy_excel(res, lkey, sy_lang(), log, vid_vies)
         st.download_button(t("sy_dl"), data=data, file_name="vat_intrastat_sync.xlsx",
                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="sy_dl", type="primary")
     st.caption(f"{t('footer')} · v{__version__}")
@@ -3704,6 +3762,94 @@ def run_vies_batch(ids: list[str], requester: str, live: bool) -> list:
         out = offline_only(ids)
     bar.empty()
     return out
+
+
+# ---------------------------------------------------------------------------
+# VAT ID check on VAT report lines (v3.11.0)
+# ---------------------------------------------------------------------------
+from vat_mapper.vatid import lines as vid_lines  # noqa: E402
+
+VID_UI = {
+    "en": {
+        "map_vies_on": "Check partner VAT IDs in VIES (live)",
+        "map_vies_help": "The format and national check digits of the counterparty VAT ID are always checked on lines where it matters (intra-EU supply / acquisition, EU B2B services, triangulation, domestic reverse charge). Tick to also check those VAT IDs in the official EC VIES service.",
+        "title": "VAT ID check on the mapped lines",
+        "intro": "For every line where the customer / vendor VAT ID matters, the format and national check digits are checked (offline). An invalid or missing VAT ID is an error on a zero-rated intra-EU supply and a warning on acquisitions, services and domestic reverse charge. Root cause: customer / vendor master VAT registration number (SAP KNA1/LFA1-STCEG; Oracle tax registration).",
+        "k_rel": "Lines where the VAT ID matters", "k_err": "Errors", "k_warn": "Warnings", "k_ok": "OK",
+        "none": "No line in this run needs a counterparty VAT ID.",
+        "only_bad": "Show only flagged lines",
+        "vies_note": "Live VIES check included.",
+        "offline_note": "Offline check only – tick 'Check partner VAT IDs in VIES (live)' above to query VIES.",
+        "sy_title": "VAT ID check on the VAT register (STCEG)",
+        "sy_intro": "Partner VAT IDs in the VAT register are checked for format and national check digits on lines where the VAT ID matters (intra-EU supplies of goods, call-off stock, triangulation: error; intra-EU acquisitions and EU services: warning). Optional live check in the official EC VIES service. Root cause: customer / vendor master VAT registration number (SAP KNA1/LFA1-STCEG; Oracle tax registration).",
+        "sy_vies_on": "Check VAT register VAT IDs in VIES (live)",
+        "sy_none": "No VAT register line needs a partner VAT ID.",
+    },
+    "pl": {
+        "map_vies_on": "Sprawdź numery VAT kontrahentów w VIES (na żywo)",
+        "map_vies_help": "Format i krajowe cyfry kontrolne numeru VAT kontrahenta są zawsze sprawdzane na liniach, na których numer ma znaczenie (WDT / WNT, usługi B2B w UE, transakcje trójstronne, krajowe odwrotne obciążenie). Zaznacz, aby sprawdzić te numery także w oficjalnej usłudze VIES Komisji Europejskiej.",
+        "title": "Kontrola numerów VAT na zmapowanych liniach",
+        "intro": "Dla każdej linii, na której numer VAT klienta / dostawcy ma znaczenie, sprawdzany jest format i krajowa cyfra kontrolna (offline). Nieprawidłowy lub brakujący numer VAT to błąd przy WDT ze stawką 0%, a ostrzeżenie przy WNT, usługach i krajowym odwrotnym obciążeniu. Przyczyna: numer rejestracji VAT w kartotece klienta / dostawcy (SAP KNA1/LFA1-STCEG; rejestracja podatkowa w Oracle).",
+        "k_rel": "Linie, na których numer VAT ma znaczenie", "k_err": "Błędy", "k_warn": "Ostrzeżenia", "k_ok": "OK",
+        "none": "Żadna linia w tym przebiegu nie wymaga numeru VAT kontrahenta.",
+        "only_bad": "Pokaż tylko linie z flagą",
+        "vies_note": "Uwzględniono sprawdzenie w VIES na żywo.",
+        "offline_note": "Tylko kontrola offline – zaznacz powyżej 'Sprawdź numery VAT kontrahentów w VIES (na żywo)', aby odpytać VIES.",
+        "sy_title": "Kontrola numerów VAT w rejestrze VAT (STCEG)",
+        "sy_intro": "Numery VAT kontrahentów w rejestrze VAT są sprawdzane pod kątem formatu i krajowej cyfry kontrolnej na liniach, na których numer ma znaczenie (WDT, skład konsygnacyjny / call-off, transakcje trójstronne: błąd; WNT i usługi w UE: ostrzeżenie). Opcjonalnie sprawdzenie na żywo w oficjalnej usłudze VIES Komisji Europejskiej. Przyczyna: numer rejestracji VAT w kartotece klienta / dostawcy (SAP KNA1/LFA1-STCEG; rejestracja podatkowa w Oracle).",
+        "sy_vies_on": "Sprawdź numery VAT z rejestru VAT w VIES (na żywo)",
+        "sy_none": "Żadna linia rejestru VAT nie wymaga numeru VAT kontrahenta.",
+    },
+}
+VID_COLS = {
+    "en": {"invoice_id": "Invoice", "line_no": "Line", "counterparty_vat_id": "Counterparty VAT ID", "rule_treatment": "Treatment",
+           "vat_id_relevant": "VAT ID matters", "vat_id_offline": "Offline check", "vat_id_vies": "VIES", "vat_id_vies_date": "VIES date",
+           "vat_id_consultation": "Consultation number", "vat_id_severity": "Flag", "vat_id_explanation": "Explanation",
+           "vat_id_root_cause": "Root cause", "vat_id_fix": "Fix", "company_code": "Company code", "fi_document": "Accounting document",
+           "reference": "Reference", "month": "Month", "tax_code": "Tax code", "kind": "Kind", "partner_country": "Partner country",
+           "vat_id": "Partner VAT ID (STCEG)", "net_value": "Net value"},
+    "pl": {"invoice_id": "Faktura", "line_no": "Linia", "counterparty_vat_id": "Numer VAT kontrahenta", "rule_treatment": "Traktowanie",
+           "vat_id_relevant": "Numer VAT istotny", "vat_id_offline": "Kontrola offline", "vat_id_vies": "VIES", "vat_id_vies_date": "Data VIES",
+           "vat_id_consultation": "Numer potwierdzenia", "vat_id_severity": "Flaga", "vat_id_explanation": "Wyjaśnienie",
+           "vat_id_root_cause": "Przyczyna", "vat_id_fix": "Poprawka", "company_code": "Spółka", "fi_document": "Dokument księgowy",
+           "reference": "Referencja", "month": "Miesiąc", "tax_code": "Kod VAT", "kind": "Rodzaj", "partner_country": "Kraj kontrahenta",
+           "vat_id": "Numer VAT kontrahenta (STCEG)", "net_value": "Wartość netto"},
+}
+
+
+def vid_ui(key: str, lang: str) -> str:
+    return VID_UI["pl" if lang == "pl" else "en"][key]
+
+
+def _vid_style(v):
+    return {"Error": "background-color: #FFC7CE", "Błąd": "background-color: #FFC7CE",
+            "Warning": "background-color: #FFEB9C", "Ostrzeżenie": "background-color: #FFEB9C",
+            "OK": "background-color: #C6EFCE"}.get(v, "")
+
+
+def vid_show_mapper(run: dict, lang: str) -> None:
+    lg = "pl" if lang == "pl" else "en"
+    vies_map = run.get("vies_map") if run.get("vies_on") else None
+    frame = vid_lines.mapper_checks(run["results"], vies_map, lg)
+    c = vid_lines.counts(frame)
+    with st.expander(vid_ui("title", lg), expanded=bool(c["errors"] or c["warnings"])):
+        st.caption(vid_ui("intro", lg))
+        if not c["relevant"]:
+            st.info(vid_ui("none", lg))
+            return
+        k = st.columns(4)
+        k[0].metric(vid_ui("k_rel", lg), c["relevant"])
+        k[1].metric(vid_ui("k_err", lg), c["errors"])
+        k[2].metric(vid_ui("k_warn", lg), c["warnings"])
+        k[3].metric(vid_ui("k_ok", lg), c["ok"])
+        st.caption(vid_ui("vies_note" if vies_map else "offline_note", lg))
+        rel = frame[frame["_relevant"]]
+        if st.checkbox(vid_ui("only_bad", lg), value=True, key="map_vid_bad"):
+            rel = rel[rel["_severity"].isin(["ERROR", "WARNING", "INFO"])]
+        cols = ["invoice_id", "line_no", "counterparty_vat_id", "rule_treatment", "vat_id_offline", "vat_id_vies",
+                "vat_id_consultation", "vat_id_severity", "vat_id_explanation", "vat_id_root_cause", "vat_id_fix"]
+        view = rel[cols].rename(columns=VID_COLS[lg])
+        st.dataframe(view.style.map(_vid_style, subset=[VID_COLS[lg]["vat_id_severity"]]), hide_index=True, width="stretch")
 
 
 def render_vies() -> None:

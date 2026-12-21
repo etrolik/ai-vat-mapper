@@ -80,7 +80,9 @@ def map_invoices(
         else:
             target = DEFAULT_OUTPUT.with_name(f"vat_mapping_report_{cfg.code.lower()}.xlsx")
         out_preset = "generic" if preset in ("auto", None) else preset
+        from vat_mapper.vatid.lines import mapper_checks
         report_path = write_report(results, target, llm_mode=client.mode, country=cfg, preset=out_preset,
-                                   mapping=mapping, descriptions=descriptions, system_label=system_label)
+                                   mapping=mapping, descriptions=descriptions, system_label=system_label,
+                                   vat_ids=mapper_checks(results, None, "en"))
 
     return results, report_path, client

@@ -59,6 +59,20 @@ LINE_HEADERS = [
     "is_example_data",
 ]
 
+# v3.11.0: VAT ID check columns appended after the line columns
+VAT_ID_HEADERS = ["vat_id_relevant", "vat_id_offline", "vat_id_vies", "vat_id_vies_date", "vat_id_consultation",
+                  "vat_id_severity", "vat_id_explanation", "vat_id_root_cause", "vat_id_fix"]
+VAT_ID_DESC = {
+    "en": {"vat_id_relevant": "VAT ID matters for this treatment", "vat_id_offline": "Offline check: format + check digit",
+            "vat_id_vies": "Live VIES result", "vat_id_vies_date": "VIES request date", "vat_id_consultation": "VIES consultation number",
+            "vat_id_severity": "VAT ID flag", "vat_id_explanation": "VAT ID check explanation",
+            "vat_id_root_cause": "VAT ID root cause", "vat_id_fix": "VAT ID fix"},
+    "pl": {"vat_id_relevant": "Numer VAT istotny dla tego traktowania", "vat_id_offline": "Kontrola offline: format + cyfra kontrolna",
+            "vat_id_vies": "Wynik VIES na żywo", "vat_id_vies_date": "Data zapytania VIES", "vat_id_consultation": "Numer potwierdzenia VIES",
+            "vat_id_severity": "Flaga numeru VAT", "vat_id_explanation": "Wyjaśnienie kontroli numeru VAT",
+            "vat_id_root_cause": "Przyczyna problemu z numerem VAT", "vat_id_fix": "Poprawka numeru VAT"},
+}
+
 
 def write_report(
     results: list[MappedLine],
@@ -71,6 +85,7 @@ def write_report(
     descriptions: bool | None = None,
     system_label: str = "",
     lang: str = "en",
+    vat_ids: "pd.DataFrame | None" = None,
 ) -> Path:
     """Create an .xlsx workbook and return the path that was written.
 
@@ -84,7 +99,7 @@ def write_report(
 
     workbook = Workbook()
     with_desc = default_descriptions(preset, descriptions)
-    _write_lines_sheet(workbook.active, results, country, preset, mapping, with_desc, lang)
+    _write_lines_sheet(workbook.active, results, country, preset, mapping, with_desc, lang, vat_ids)
     label = PRESET_LABELS.get(preset, preset) if preset != OTHER_KEY or not system_label else system_label
     if system_label and preset != OTHER_KEY:
         label = f"{label} – {system_label}"
@@ -97,15 +112,21 @@ def write_report(
 
 def _write_lines_sheet(sheet, results: list[MappedLine], country: CountryConfig | None = None,
                        preset: str = "generic", mapping: dict[str, str] | None = None,
-                       with_desc: bool = False, lang: str = "en") -> None:
+                       with_desc: bool = False, lang: str = "en", vat_ids=None) -> None:
     sheet.title = "Mapped lines"
     names = names_for(preset, mapping)
     vmaps = value_maps_for(preset)
     header_row = 2 if with_desc else 1
-    for col, header in enumerate(LINE_HEADERS, start=1):
-        sheet.cell(header_row, col, names.get(header, header))
-    style_header(sheet, LINE_HEADERS, with_desc)
-    sheet.auto_filter.ref = f"A{header_row}:{get_column_letter(len(LINE_HEADERS))}{header_row}"
+    headers = LINE_HEADERS + (VAT_ID_HEADERS if vat_ids is not None else [])
+    lg = "pl" if lang == "pl" else "en"
+    for col, header in enumerate(headers, start=1):
+        sheet.cell(header_row, col, header if header in VAT_ID_HEADERS else names.get(header, header))
+    style_header(sheet, headers, with_desc, lang)
+    if with_desc:
+        for col, header in enumerate(headers, start=1):
+            if header in VAT_ID_HEADERS:
+                sheet.cell(1, col, VAT_ID_DESC[lg][header])
+    sheet.auto_filter.ref = f"A{header_row}:{get_column_letter(len(headers))}{header_row}"
 
     def sys_value(field: str, value):
         return vmaps.get(field, {}).get(value, value)
@@ -141,6 +162,9 @@ def _write_lines_sheet(sheet, results: list[MappedLine], country: CountryConfig 
             " | ".join(tr_list(item.flags, lang)),
             inv.is_example_data,
         ]
+        if vat_ids is not None:
+            vr = vat_ids.iloc[row_idx - header_row - 1]
+            values += [vr[h] for h in VAT_ID_HEADERS]
         for col, value in enumerate(values, start=1):
             cell = sheet.cell(row_idx, col, value)
             cell.border = THIN
@@ -162,6 +186,9 @@ def _write_lines_sheet(sheet, results: list[MappedLine], country: CountryConfig 
     }
     for col, width in widths.items():
         sheet.column_dimensions[col].width = width
+    if vat_ids is not None:
+        for i, w in enumerate([12, 18, 18, 14, 22, 12, 44, 44, 50], start=len(LINE_HEADERS) + 1):
+            sheet.column_dimensions[get_column_letter(i)].width = w
     sheet.row_dimensions[header_row].height = 22
     for row in range(header_row + 1, len(results) + header_row + 1):
         sheet.row_dimensions[row].height = 48

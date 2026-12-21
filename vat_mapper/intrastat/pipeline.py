@@ -97,6 +97,9 @@ def run_intrastat(raw: pd.DataFrame, esl: pd.DataFrame | None = None, vat_return
             rep_norm = None
     comp = reconcile(enriched, rep_norm, invoice_abs_kg, invoice_pct)
     extra += comp["findings"]
+    if rep_norm is not None:
+        from vat_mapper.intrastat.completeness import reported_cn8_findings
+        extra += reported_cn8_findings(rep_norm)
     if extra:
         findings = pd.concat([findings, pd.DataFrame(extra, columns=findings.columns)], ignore_index=True)
         order = {"ERROR": 0, "WARNING": 1, "INFO": 2}

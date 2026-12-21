@@ -13,6 +13,8 @@ number, so several document keys are kept side by side and matched in a cascade,
 
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 
 from vat_mapper.intrastat.checks import add_national_value
@@ -73,6 +75,25 @@ CMP_CHECKS = {
     "CMP_SUPP_DIFF": ("Reported supplementary quantity differs from the invoice lines (invoice x CN8)", "Wykazana ilość w jednostce uzupełniającej różni się od faktury (faktura x CN8)", "Material master", "WARNING",
                       "Supplementary unit conversion (MARM) or sales unit used",
                       "Przeliczenie na jednostkę uzupełniającą (MARM) lub użyta jednostka sprzedaży"),
+    # v3.11.0: reported Intrastat lines checked against the Combined Nomenclature of the reference year
+    "REP_CN8_MISSING": ("Reported line without a CN8 code", "Wykazana pozycja bez kodu CN8", "Material master", "ERROR",
+                        "CN8 commodity code of the reported Intrastat line (SAP MARC-STAWN); add the code before filing",
+                        "Kod CN8 wykazanej pozycji Intrastat (SAP MARC-STAWN); uzupełnij kod przed złożeniem zgłoszenia"),
+    "REP_CN8_FORMAT": ("Reported CN8 code does not have 8 digits", "Wykazany kod CN8 nie ma 8 cyfr", "Material master", "ERROR",
+                       "CN8 commodity code of the reported Intrastat line; use the 8-digit CN code",
+                       "Kod CN8 wykazanej pozycji Intrastat; użyj 8-cyfrowego kodu CN"),
+    "REP_CN8_NOT_IN_CN": ("Reported CN8 code does not exist in the Combined Nomenclature of the reference year", "Wykazany kod CN8 nie istnieje w Nomenklaturze Scalonej roku okresu sprawozdawczego", "Material master", "ERROR",
+                          "CN8 commodity code of the reported Intrastat line (SAP MARC-STAWN / Intrastat tool); replace it with a valid CN8 of the reference year",
+                          "Kod CN8 wykazanej pozycji Intrastat (SAP MARC-STAWN / narzędzie Intrastat); zastąp prawidłowym kodem CN8 z danego roku"),
+    "REP_CN8_EXPIRED": ("Reported CN8 code expired at the annual CN change", "Wykazany kod CN8 wygasł przy corocznej zmianie CN", "Material master", "ERROR",
+                        "Replace the reported CN8 with its successor from the CN correlation table",
+                        "Zastąp wykazany kod CN8 kodem następczym z tabeli korelacji CN"),
+    "REP_CN8_NOT_YET_VALID": ("Reported CN8 code is valid only from a later CN year", "Wykazany kod CN8 obowiązuje dopiero od późniejszego roku CN", "Material master", "ERROR",
+                              "Use the predecessor code valid in the reference year (CN correlation table)",
+                              "Użyj kodu poprzednika obowiązującego w roku okresu sprawozdawczego (tabela korelacji CN)"),
+    "REP_CN8_SUPP_MISSING": ("Reported CN8 requires a supplementary unit, but the reported supplementary quantity is missing", "Wykazany kod CN8 wymaga jednostki uzupełniającej, a brak wykazanej ilości w tej jednostce", "Material master", "WARNING",
+                             "Supplementary quantity of the reported line (CN supplementary unit, e.g. p/st); complete it",
+                             "Ilość w jednostce uzupełniającej wykazanej pozycji (jednostka uzupełniająca CN, np. szt.); uzupełnij ją"),
     "DOCKEY_LINK_MISSING": ("Document key link missing (e.g. billing document without invoice number or accounting document)", "Brak powiązania numerów dokumentu (np. faktura SD bez numeru faktury lub dokumentu księgowego)", "Transactional document", "WARNING",
                             "Document flow: billing not released to accounting (VFX3), XBLNR not filled, or the extract does not join BKPF / LIKP",
                             "Przepływ dokumentów: faktura nie przekazana do FI (VFX3), brak XBLNR lub ekstrakt nie łączy BKPF / LIKP"),
@@ -607,3 +628,46 @@ def kg_drilldown(comp: dict, lang: str = "en") -> pd.DataFrame:
                              "reported_kg": l["reported_kg"], "kg_diff": l["kg_diff"], "status": "",
                              "cause": "" if l["kg_cause"] in ("OK", "NOT_COMPUTABLE") else mass_text(f"cause_{l['kg_cause']}", lang)})
     return pd.DataFrame(rows, columns=cols)
+
+
+def _rep_year(period, fallback: int = 2026) -> int:
+    m = re.match(r"\s*(\d{4})", str(period or ""))
+    return int(m.group(1)) if m else fallback
+
+
+def _fmt(pairs) -> str:
+    return ", ".join(c + (" (partly)" if p else "") for c, p in pairs) or "see the CN correlation table"
+
+
+def reported_cn8_findings(reported: pd.DataFrame | None, default_year: int = 2026) -> list[dict]:
+    """v3.11.0: check the CN8 of every reported Intrastat line against the Combined Nomenclature of its year."""
+    if reported is None or reported.empty:
+        return []
+    from vat_mapper.cn import nomenclature as cnn
+    out = []
+    for r in reported.to_dict("records"):
+        cn = str(r.get("cn8") or "").strip()
+        year = _rep_year(r.get("period"), default_year)
+        row = dict(r)
+        row["row_id"] = None
+        row["document_id"] = r.get("document_id") or r.get("invoice_number") or r.get("fi_document") or r.get("delivery_id") or ""
+        doc = row["document_id"]
+        if not cn:
+            out.append(_finding("REP_CN8_MISSING", row, "cn8", "", f"Reported line {doc}: no CN8 code"))
+        elif not re.fullmatch(r"\d{8}", cn):
+            out.append(_finding("REP_CN8_FORMAT", row, "cn8", cn, f"Reported line {doc}: CN8 '{cn}' must have exactly 8 digits"))
+        else:
+            res = cnn.check_code(cn, year, r.get("supplementary_qty"), check_supp=True)
+            if res.status == cnn.NOT_IN_CN:
+                hint = f"; codes with the same HS6: {', '.join(res.similar[:5])}" if getattr(res, "similar", None) else ""
+                out.append(_finding("REP_CN8_NOT_IN_CN", row, "cn8", cn, f"Reported line {doc}: CN8 {cn} does not exist in CN {year}{hint}"))
+            elif res.status == cnn.EXPIRED:
+                out.append(_finding("REP_CN8_EXPIRED", row, "cn8", cn,
+                                    f"Reported line {doc}: CN8 {cn} was deleted from CN {year}; successor(s): {_fmt(res.successors)}"))
+            elif res.status == cnn.NOT_YET_VALID:
+                out.append(_finding("REP_CN8_NOT_YET_VALID", row, "cn8", cn,
+                                    f"Reported line {doc}: CN8 {cn} exists only from CN {year + 1}; in {year} use: {_fmt(res.predecessors)}"))
+            elif res.status == cnn.VALID and res.supp_status == cnn.SUPP_MISSING:
+                out.append(_finding("REP_CN8_SUPP_MISSING", row, "supplementary_qty", cn,
+                                    f"Reported line {doc}: CN8 {cn} requires supplementary unit {res.su}, quantity missing"))
+    return out

@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.11.0 – VAT ID check on the VAT report lines: mapper results and VAT register of the VAT–Intrastat sync (2026-12-21)
+
+### Added
+- vat_mapper/vatid/lines.py – VAT ID check per VAT report line. Relevance by treatment (mapper: WDT / triangulation = error; WNT, Art. 28b B2B services, imported services, domestic reverse charge = warning) or by kind (sync VAT register: goods / call-off supplies and triangulation = error; acquisitions and services = warning). Statuses: not relevant, non-EU partner, missing, format error, check-digit error, VIES invalid, VIES unavailable, valid offline, valid in VIES. Root cause and fix (SAP KNA1/LFA1-STCEG, Oracle tax registration), EN / PL.
+- **Mapper**: expander *VAT ID check on the mapped lines* with an optional live VIES check (EC VIES REST, consultation number when the requester VAT ID is given); VAT ID columns appended to the Mapper Excel lines sheet.
+- **VAT–Intrastat sync**: expander *VAT ID check on the VAT register (STCEG)* with optional live VIES check; VAT ID results in the sync Excel report.
+- **Intrastat completeness**: reported Intrastat lines checked against the Combined Nomenclature of the reference year (REP_CN8_MISSING / FORMAT / NOT_IN_CN / EXPIRED / NOT_YET_VALID / SUPP_MISSING).
+- Tests: tests/test_vatid_lines.py, tests/test_app_v311.py (VIES always mocked).
+
+### Changed
+- Version 3.11.0. Tests: 1016 passed + 1 optional live VIES test.
+
 ## 3.10.0 – VAT ID check (VIES) and CN8 check against the Combined Nomenclature 2026 (2026-12-16)
 
 ### Added

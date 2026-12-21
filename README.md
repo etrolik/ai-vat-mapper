@@ -14,6 +14,10 @@ Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who
 
 ![Country view](examples/app_country_screenshot.png)
 
+## New in v3.11: VAT ID check on the VAT report lines
+
+The VAT ID check now runs where the VAT ID actually matters: on the **Mapper results** (WDT / triangulation = error; WNT, Art. 28b B2B services, imported services, domestic reverse charge = warning) and on the **VAT register of the VAT–Intrastat sync** (STCEG). National check digits always run offline; an optional **live EC VIES check** adds valid / not valid and the consultation number. Each flagged line names the root cause (SAP KNA1/LFA1-STCEG, Oracle tax registration) and the fix; the results go into the Excel reports (EN / PL). Reported Intrastat lines are also checked against the Combined Nomenclature of the reference year.
+
 ## New in v3.10: VAT ID check (VIES) and CN8 check against the Combined Nomenclature 2026
 
 Two checks that every Intrastat / VAT team runs and that usually break a declaration: **is the customer's VAT ID real and active**, and **does the commodity code exist in this year's CN**. Dashboard → **Open VAT ID check** / **Open CN8 check**.

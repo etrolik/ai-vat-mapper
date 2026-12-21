@@ -171,7 +171,18 @@ def log_sheet(log: pd.DataFrame, lang: str) -> pd.DataFrame:
     return f[LOG_SHEET_COLS]
 
 
-def write_sync_report(res: engine.SyncResult, lang: str = "en", log: pd.DataFrame | None = None) -> bytes:
+def vid_sheet(res: engine.SyncResult, lang: str = "en", vies: dict | None = None) -> pd.DataFrame:
+    """v3.11.0: VAT ID check (format + check digits, optional VIES) on the VAT register lines where the VAT ID matters."""
+    from vat_mapper.vatid import lines as vid
+    lg = "pl" if lang == "pl" else "en"
+    frame = vid.sync_checks(res.vat, vies, lg)
+    cols = ["company_code", "fi_document", "reference", "month", "tax_code", "kind", "partner_country", "vat_id"] + vid.COLUMNS[1:]
+    if frame.empty:
+        return pd.DataFrame(columns=cols)
+    return frame[frame["_relevant"]][cols].reset_index(drop=True)
+
+
+def write_sync_report(res: engine.SyncResult, lang: str = "en", log: pd.DataFrame | None = None, vies: dict | None = None) -> bytes:
     """log = the resolution log edited in the app (optional); without it the log is the diagnosis proposals, all open."""
     lg = "pl" if lang == "pl" else "en"
     k = engine.kpis(res)
@@ -234,6 +245,17 @@ def write_sync_report(res: engine.SyncResult, lang: str = "en", log: pd.DataFram
         for frame, name in ((about, "About"), (kp, "KPIs"), (summ, "Country_month_flow"), (cs, "Causes"), (diagnosis_sheet(diag, lg), "Diagnosis & actions"),
                             (log_sheet(log, lg), "Resolution log"), (wf, "Bridge_VAT_to_Intrastat"),
                             (ov, "Only_in_VAT"), (oi, "Only_in_Intrastat"), (tm, "Timing_differences"), (groups, "Match_groups"),
-                            (vat, "VAT_register"), (intr, "Intrastat_report"), (br, "Bridge_rows"), (tc, "Tax_code_map")):
+                            (vat, "VAT_register"), (vid_sheet(res, lg, vies), "VAT_ID_check"),
+                            (intr, "Intrastat_report"), (br, "Bridge_rows"), (tc, "Tax_code_map")):
             _sheet(w, frame, name, lg)
     return buf.getvalue()
+
+
+DESC.setdefault("en", {}).update({
+    "vat_id_offline": "Offline check: format + check digit", "vat_id_vies": "Live VIES result", "vat_id_vies_date": "VIES request date",
+    "vat_id_consultation": "VIES consultation number", "vat_id_result": "VAT ID check result code", "vat_id_severity": "VAT ID flag",
+    "vat_id_explanation": "VAT ID check explanation", "vat_id_root_cause": "VAT ID root cause", "vat_id_fix": "VAT ID fix"})
+DESC.setdefault("pl", {}).update({
+    "vat_id_offline": "Kontrola offline: format + cyfra kontrolna", "vat_id_vies": "Wynik VIES na żywo", "vat_id_vies_date": "Data zapytania VIES",
+    "vat_id_consultation": "Numer potwierdzenia VIES", "vat_id_result": "Kod wyniku kontroli numeru VAT", "vat_id_severity": "Flaga numeru VAT",
+    "vat_id_explanation": "Wyjaśnienie kontroli numeru VAT", "vat_id_root_cause": "Przyczyna problemu z numerem VAT", "vat_id_fix": "Poprawka numeru VAT"})
