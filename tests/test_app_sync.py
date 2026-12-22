@@ -37,7 +37,8 @@ def test_sync_dashboard_sample():
     assert m["Unexplained difference"].endswith("EUR")
     assert len(at.get("plotly_chart")) >= 5
     assert any(b.key == "sy_dl" for b in at.get("download_button"))
-    assert any("v3.11.0" in c.value for c in at.caption)
+    from vat_mapper import __version__
+    assert any(f"v{__version__}" in c.value for c in at.caption)
 
 
 def test_sync_filters_dispatch_only():

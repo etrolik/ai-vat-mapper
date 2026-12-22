@@ -110,10 +110,12 @@ T = {
             "invoice lines to a VAT tax code and return box for each of the 27 EU Member States and "
             "runs regression tests that compare a tax engine's results with the expected VAT treatment. "
             "Its Intrastat module validates declaration lines, reconciles them with the VAT register "
-            "and assesses a company code against a reference one. It also checks VAT IDs offline and "
-            "in the official EC VIES service, and CN8 commodity codes against the Combined "
-            "Nomenclature 2026 and 2027. Nothing is filed with a tax authority – it is a portfolio "
-            "demonstration on example data."
+            "and assesses a company code against a reference one. The EC Sales List (ESL / VAT-UE) "
+            "module classifies EU-27 B2B sales into Goods, Services and Triangulation and runs a "
+            "3-way reconciliation (VAT Return ↔ EC Sales List ↔ Intrastat Dispatches). It also checks "
+            "VAT IDs offline and in the official EC VIES service, and CN8 commodity codes against the "
+            "Combined Nomenclature 2026 and 2027. Nothing is filed with a tax authority – it is a "
+            "portfolio demonstration on example data."
         ),
         "kpi_countries": "Countries",
         "kpi_verified": "Verified return forms",
@@ -200,10 +202,12 @@ T = {
             "Przypisuje linie faktur do kodu VAT i pola deklaracji w każdym z 27 państw członkowskich UE "
             "oraz przeprowadza testy regresyjne, które porównują wyniki silnika podatkowego z oczekiwanym "
             "traktowaniem VAT. Moduł Intrastat sprawdza pozycje deklaracji, uzgadnia je z rejestrem VAT "
-            "i ocenia kod spółki na tle kodu referencyjnego. Aplikacja sprawdza też numery VAT offline "
-            "i w oficjalnej usłudze VIES Komisji Europejskiej oraz kody towarów CN8 według Nomenklatury "
-            "Scalonej 2026 i 2027. Nic nie jest wysyłane do urzędu – to demonstracja portfolio na danych "
-            "przykładowych."
+            "i ocenia kod spółki na tle kodu referencyjnego. Moduł VAT-UE (EC Sales List / ESL) "
+            "klasyfikuje unijną sprzedaż B2B na towary, usługi i transakcje trójstronne oraz wykonuje "
+            "uzgodnienie 3-stronne (deklaracja VAT ↔ VAT-UE ↔ Intrastat Wywóz). Aplikacja sprawdza też "
+            "numery VAT offline i w oficjalnej usłudze VIES Komisji Europejskiej oraz kody towarów CN8 "
+            "według Nomenklatury Scalonej 2026 i 2027. Nic nie jest wysyłane do urzędu – to demonstracja "
+            "portfolio na danych przykładowych."
         ),
         "kpi_countries": "Kraje",
         "kpi_verified": "Zweryfikowane formularze",
@@ -773,8 +777,9 @@ def render_dashboard() -> None:
                 st.rerun()
 
     from vat_mapper.cn import texts as _cn_texts
+    from vat_mapper.esl import texts as _esl_texts
     from vat_mapper.vatid import texts as _vi_texts
-    for _mod, _view, _key in ((_vi_texts, "vies", "open_vies"), (_cn_texts, "cn", "open_cn")):
+    for _mod, _view, _key in ((_esl_texts, "esl", "open_esl"), (_vi_texts, "vies", "open_vies"), (_cn_texts, "cn", "open_cn")):
         with st.container(border=True):
             text_col, button_col = st.columns([5, 1], vertical_alignment="center")
             with text_col:
@@ -4039,6 +4044,194 @@ def render_cn() -> None:
 
 
 # ---------------------------------------------------------------------------
+# EC Sales List (ESL / VAT-UE) & 3-Way Reconciliation view (v3.12.0)
+# ---------------------------------------------------------------------------
+def esl_t(key: str, **kw) -> str:
+    from vat_mapper.esl import texts as esl_texts
+    return esl_texts.ui(key, st.session_state.lang, **kw)
+
+
+def go_esl() -> None:
+    st.session_state.view = "esl"
+
+
+def render_esl() -> None:
+    from vat_mapper.esl import engine as esl_engine, report as esl_report, rules as esl_rules, sample as esl_sample, texts as esl_texts
+
+    lg = st.session_state.lang
+    language_bar()
+    top_l, _ = st.columns([2, 6])
+    with top_l:
+        if st.button(t("back"), key="esl_back"):
+            go_dashboard()
+            st.rerun()
+
+    st.title(esl_t("page_title"))
+    render_disclaimer()
+    st.markdown(esl_t("intro"))
+
+    # Setup & data source controls
+    with st.container(border=True):
+        st.subheader(esl_t("controls_title"))
+        c1, c2, c3 = st.columns([2, 2, 3])
+        eu_codes = sorted(esl_rules.EU27_COUNTRIES)
+        with c1:
+            rep_cc = st.selectbox(
+                esl_t("reporting_country"),
+                eu_codes,
+                index=eu_codes.index("DE"),
+                format_func=lambda cc: f"{flag(cc)} {cc} — {esl_rules.form_name_for(cc)}",
+                key="esl_rep_cc",
+            )
+        with c2:
+            src_choice = st.radio(
+                esl_t("data_source"),
+                ["demo", "upload"],
+                format_func=lambda v: esl_t("src_demo") if v == "demo" else esl_t("src_upload"),
+                horizontal=True,
+                key="esl_src",
+            )
+        with c3:
+            st.text_input(esl_t("form_label"), value=esl_rules.form_name_for(rep_cc), disabled=True, key="esl_form_disp")
+
+        if src_choice == "demo":
+            st.info(esl_t("demo_note"))
+            sales_df = esl_sample.sample_sales_lines()
+            vat_defaults = esl_sample.sample_vat_return_totals()
+            intrastat_df = esl_sample.sample_intrastat_dispatches()
+        else:
+            u1, u2, u3 = st.columns(3)
+            with u1:
+                sales_df = _table_upload(esl_t("upload_sales"), "esl_up_sales")
+            with u2:
+                vat_up = _table_upload(esl_t("upload_vat"), "esl_up_vat")
+            with u3:
+                intrastat_df = _table_upload(esl_t("upload_intrastat"), "esl_up_int")
+            if sales_df is None:
+                st.caption(f"{t('footer')} · v{__version__}")
+                return
+            vat_defaults = vat_up if vat_up is not None else None
+
+        # Optional VAT Return box overrides + tolerances + live VIES toggle
+        b1, b2, b3, t1, t2 = st.columns(5)
+        if isinstance(vat_defaults, dict):
+            with b1:
+                v_g = st.number_input(esl_t("box_goods"), value=float(vat_defaults["G"]), step=100.0, key="esl_vat_g")
+            with b2:
+                v_s = st.number_input(esl_t("box_services"), value=float(vat_defaults["S"]), step=100.0, key="esl_vat_s")
+            with b3:
+                v_t = st.number_input(esl_t("box_tri"), value=float(vat_defaults["T"]), step=100.0, key="esl_vat_t")
+            vat_return_arg: dict[str, float] | pd.DataFrame | None = {"G": v_g, "S": v_s, "T": v_t}
+        else:
+            vat_return_arg = vat_defaults
+        with t1:
+            tol_abs = st.number_input(esl_t("tol_abs"), min_value=0.0, value=1.0, step=1.0, key="esl_tol_abs")
+        with t2:
+            tol_pct = st.number_input(esl_t("tol_pct"), min_value=0.0, max_value=50.0, value=0.5, step=0.1, key="esl_tol_pct") / 100.0
+
+        v1, v2 = st.columns([3, 3])
+        with v1:
+            live_vies = st.checkbox(esl_t("live_vies"), value=False, help=esl_t("live_vies_help"), key="esl_live_vies")
+        with v2:
+            req_vat = st.text_input(esl_t("requester_vat"), value="", placeholder="DE123456788", disabled=not live_vies, key="esl_req_vat")
+
+    if live_vies:
+        with st.spinner(esl_t("vies_running")):
+            res = esl_engine.run_esl_check(
+                sales_df=sales_df,
+                reporting_country=rep_cc,
+                vat_return=vat_return_arg,
+                intrastat_df=intrastat_df,
+                tolerance_abs=tol_abs,
+                tolerance_pct=tol_pct,
+                live_vies=True,
+                requester_vat_id=req_vat,
+                vies_client=vies_client(),
+            )
+    else:
+        res = esl_engine.run_esl_check(
+            sales_df=sales_df,
+            reporting_country=rep_cc,
+            vat_return=vat_return_arg,
+            intrastat_df=intrastat_df,
+            tolerance_abs=tol_abs,
+            tolerance_pct=tol_pct,
+            live_vies=False,
+        )
+
+    # KPI strip
+    k = res.kpis
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric(esl_t("k_esl_total"), f"{k['esl_total']:,.2f} EUR")
+    m2.metric(esl_t("k_esl_lines"), str(k["esl_filing_rows"]))
+    m3.metric(esl_t("k_blockers"), str(k["blocker_lines"]))
+    m4.metric(esl_t("k_findings"), str(k["findings_total"]))
+
+    def _colour_map(labels_dict: dict[str, str]) -> dict[str, str]:
+        return {label: esl_texts.COLOUR[code] for code, label in labels_dict.items() if code in esl_texts.COLOUR}
+
+    tab1, tab2, tab3, tab4 = st.tabs([esl_t("tab_3way"), esl_t("tab_esl"), esl_t("tab_lines"), esl_t("tab_findings")])
+
+    with tab1:
+        st.subheader(esl_t("sec_3way_title"))
+        st.caption(esl_t("sec_3way_help"))
+        recon_view = esl_report.localized_recon_frame(res, lg)
+        recon_view.pop("_status")
+        rc_colours = _colour_map(esl_texts.RECON_STATUS_LABELS[lg])
+        st.dataframe(
+            recon_view.style.map(lambda v: f"background-color: {rc_colours[v]}" if v in rc_colours else "", subset=[esl_t("c_status")]),
+            hide_index=True,
+            width="stretch",
+        )
+
+    with tab2:
+        st.subheader(esl_t("sec_esl_title"))
+        esl_view = esl_report.localized_esl_frame(res, lg)
+        esl_view.pop("_status")
+        vs_colours = _colour_map(esl_texts.VAT_STATUS_LABELS[lg])
+        st.dataframe(
+            esl_view.style.map(lambda v: f"background-color: {vs_colours[v]}" if v in vs_colours else "", subset=[esl_t("c_vat_status")]),
+            hide_index=True,
+            width="stretch",
+        )
+
+    with tab3:
+        st.subheader(esl_t("sec_lines_title"))
+        lines_view = esl_report.localized_lines_frame(res, lg)
+        lines_view.pop("_status")
+        vs_colours = _colour_map(esl_texts.VAT_STATUS_LABELS[lg])
+        st.dataframe(
+            lines_view.style.map(lambda v: f"background-color: {vs_colours[v]}" if v in vs_colours else "", subset=[esl_t("c_vat_status")]),
+            hide_index=True,
+            width="stretch",
+        )
+
+    with tab4:
+        st.subheader(esl_t("sec_findings_title"))
+        if not res.findings:
+            st.success(esl_t("no_findings"))
+        else:
+            find_view = esl_report.localized_findings_frame(res, lg)
+            find_view.pop("_status")
+            sv_colours = _colour_map(esl_texts.SEVERITY_LABELS[lg])
+            st.dataframe(
+                find_view.style.map(lambda v: f"background-color: {sv_colours[v]}" if v in sv_colours else "", subset=[esl_t("c_severity")]),
+                hide_index=True,
+                width="stretch",
+            )
+
+    st.download_button(
+        esl_t("dl_xlsx"),
+        data=esl_report.write_excel(res, lg),
+        file_name=f"esl_3way_reconciliation_{rep_cc}.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        key="esl_dl",
+        type="primary",
+    )
+    st.caption(f"{t('footer')} · v{__version__}")
+
+
+# ---------------------------------------------------------------------------
 # Router
 # ---------------------------------------------------------------------------
 if st.session_state.view == "country" and st.session_state.country_code:
@@ -4055,5 +4248,7 @@ elif st.session_state.view == "vies":
     render_vies()
 elif st.session_state.view == "cn":
     render_cn()
+elif st.session_state.view == "esl":
+    render_esl()
 else:
     render_dashboard()

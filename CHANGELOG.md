@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.12.0 – EC Sales List (ESL / VAT-UE) & 3-Way Reconciliation (2026-12-22)
+
+### Added
+- `vat_mapper/esl/` (`rules.py`, `engine.py`, `sample.py`, `report.py`, `texts.py`): bilingual (EN / PL) EC Sales List (ESL / VAT-UE / Zusammenfassende Meldung) module covering all EU-27 Member States.
+- Classifies EU B2B sales into Goods (`G`, Art. 138 ICS), Services (`S`, Art. 44/196 Reverse Charge), and Simplified Triangulation (`T`, Art. 141), excluding domestic sales, non-EU exports, and B2C with explicit reasons.
+- Aggregates ready-to-file ESL rows by `(period, customer_vat_id, category)` with national form labels across EU-27 and runs offline format/check-digit VAT ID validation plus optional live EC VIES lookup with consultation numbers.
+- 3-way reconciliation engine (**VAT Return ↔ EC Sales List ↔ Intrastat Dispatches**) diagnosing VAT ID filing blockers, services or triangulation leaked into Intrastat, missing goods in Intrastat, freight/timing variances, and VAT vs ESL mismatches.
+- Streamlit page (dashboard → *Open EC Sales List*), demo ERP dataset (`DE01 · 2026-11`), CSV/Excel upload, formatted 5-sheet Excel export (EN / PL), and comprehensive test suite (`tests/test_esl.py`).
+
+### Changed
+- Version 3.12.0. Updated landing-page intro (EN / PL) and `README.md`.
+
 ## 3.11.0 – VAT ID check on the VAT report lines: mapper results and VAT register of the VAT–Intrastat sync (2026-12-21)
 
 ### Added

@@ -6,13 +6,21 @@ The project has **one common EU core** and **27 country modules defined as confi
 
 This is a **portfolio / training** project. It is **not tax advice**, it does not file a return, and the bundled invoices and tax-code catalogs are **fictional / indicative example data**.
 
-Beyond VAT tax-code and return-box mapping, the demo now covers **tax engine regression testing**, **Intrastat** (line validation, VAT–Intrastat reconciliation and a company-code assessment), a **VAT ID check** (national check digits plus a live batch check in the official EC **VIES** service) and a **CN8 check** against the official **Combined Nomenclature** 2026 and 2027.
+Beyond VAT tax-code and return-box mapping, the demo now covers **tax engine regression testing**, **Intrastat** (line validation, VAT–Intrastat reconciliation and a company-code assessment), an **EC Sales List (ESL / VAT-UE)** module with **3-way reconciliation (VAT Return ↔ EC Sales List ↔ Intrastat Dispatches)**, a **VAT ID check** (national check digits plus a live batch check in the official EC **VIES** service) and a **CN8 check** against the official **Combined Nomenclature** 2026 and 2027.
 
 Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who already knows VAT engines (ONESOURCE, Vertex, SAP tax codes, JPK, KSeF) and wants a concrete, honest way to talk about *AI-assisted tax automation*.
 
 ![Streamlit dashboard](examples/app_screenshot.png)
 
 ![Country view](examples/app_country_screenshot.png)
+
+## New in v3.12: EC Sales List (ESL / VAT-UE) & 3-Way Reconciliation
+
+A dedicated **EC Sales List (ESL / VAT-UE / Zusammenfassende Meldung)** module (`vat_mapper/esl/`, dashboard → **Open EC Sales List**, EN / PL) closes the classic EU month-end compliance triangle: **VAT Return ↔ EC Sales List ↔ Intrastat Dispatches**.
+
+- **EU-27 classification & aggregation:** classifies cross-border B2B sales into **Goods (`G`, Art. 138 ICS)**, **Services (`S`, Art. 44/196 Reverse Charge)** and **Simplified Triangulation (`T`, Art. 141)**, excludes domestic sales, non-EU exports and B2C with explicit reasons, and aggregates by `(customer_vat_id, category)` with national form labels across all 27 Member States (`VAT-UE`, `ZM`, `ICP`, `VIES Statement`, `Modelo 349`, etc.).
+- **Counterparty VAT ID check:** runs offline EU-27 + XI format and national check-digit validation on every ESL line (flagging missing, domestic, malformed, bad-checksum or VIES-invalid IDs as filing blockers), with optional one-click **live EC VIES** verification and consultation numbers.
+- **3-way reconciliation:** checks that **Goods (`G`)** tie across VAT Return, ESL and Intrastat Dispatches within configurable tolerance, while **Services (`S`)** and **Triangulation (`T`)** tie between VAT Return and ESL and stay strictly at `0` in Intrastat Dispatches — diagnosing leaked services/triangulation, missing goods, freight/timing variances and VAT ID blockers, with a 5-sheet formatted Excel report (EN / PL).
 
 ## New in v3.11: VAT ID check on the VAT report lines
 
