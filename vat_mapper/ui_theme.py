@@ -363,20 +363,46 @@ section[data-testid="stSidebar"] .stButton > button p {
     border-radius: 999px;
     margin-bottom: 0.5rem;
 }
+/* Equal-height module card rows */
+[data-testid="stHorizontalBlock"]:has(.etx-card-title) {
+    align-items: stretch !important;
+}
+[data-testid="stColumn"]:has(.etx-card-title) {
+    display: flex !important;
+    flex-direction: column !important;
+}
+[data-testid="stColumn"]:has(.etx-card-title) > [data-testid="stVerticalBlock"] {
+    flex: 1 1 auto !important;
+    height: 100% !important;
+}
+[data-testid="stColumn"]:has(.etx-card-title) [data-testid="stVerticalBlockBorderWrapper"] {
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+}
+[data-testid="stColumn"]:has(.etx-card-title) [data-testid="stVerticalBlockBorderWrapper"] > div {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+}
+[data-testid="stColumn"]:has(.etx-card-title) [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stVerticalBlock"] {
+    flex: 1 1 auto !important;
+    height: 100% !important;
+    justify-content: space-between !important;
+}
+
 .etx-card-title {
     font-size: 0.96rem;
     font-weight: 700;
     color: #0F172A;
     line-height: 1.32;
-    min-height: 2.55rem;
-    margin-bottom: 0.35rem;
+    margin-bottom: 0.4rem;
 }
 .etx-card-desc {
     font-size: 0.81rem;
     color: #475569;
     line-height: 1.48;
-    min-height: 7.4rem;
-    margin-bottom: 0.65rem;
+    margin-bottom: 0.75rem;
 }
 .etx-card-desc-wide {
     font-size: 0.84rem;

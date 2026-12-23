@@ -766,7 +766,7 @@ def render_dashboard() -> None:
     # Row 1: 3 core tax-tech modules
     r1c1, r1c2, r1c3 = st.columns(3, gap="medium")
     with r1c1:
-        with st.container(border=True):
+        with st.container(border=True, height="stretch", vertical_alignment="distribute"):
             render_module_card_body(
                 "REGRESSION TESTING" if lang == "en" else "TESTY REGRESJI",
                 "navy",
@@ -778,7 +778,7 @@ def render_dashboard() -> None:
                 st.rerun()
 
     with r1c2:
-        with st.container(border=True):
+        with st.container(border=True, height="stretch", vertical_alignment="distribute"):
             render_module_card_body(
                 "INTRASTAT COMPLIANCE" if lang == "en" else "COMPLIANCE INTRASTAT",
                 "teal",
@@ -790,7 +790,7 @@ def render_dashboard() -> None:
                 st.rerun()
 
     with r1c3:
-        with st.container(border=True):
+        with st.container(border=True, height="stretch", vertical_alignment="distribute"):
             render_module_card_body(
                 "RECONCILIATION" if lang == "en" else "UZGODNIENIE",
                 "indigo",
@@ -804,7 +804,7 @@ def render_dashboard() -> None:
     # Row 2: 3 compliance, readiness & master-data modules
     r2c1, r2c2, r2c3 = st.columns(3, gap="medium")
     with r2c1:
-        with st.container(border=True):
+        with st.container(border=True, height="stretch", vertical_alignment="distribute"):
             render_module_card_body(
                 "ERP READINESS" if lang == "en" else "GOTOWOŚĆ ERP",
                 "amber",
@@ -816,7 +816,7 @@ def render_dashboard() -> None:
                 st.rerun()
 
     with r2c2:
-        with st.container(border=True):
+        with st.container(border=True, height="stretch", vertical_alignment="distribute"):
             render_module_card_body(
                 "EC SALES LIST · 3-WAY" if lang == "en" else "VAT-UE · 3-WAY",
                 "indigo",
@@ -828,7 +828,7 @@ def render_dashboard() -> None:
                 st.rerun()
 
     with r2c3:
-        with st.container(border=True):
+        with st.container(border=True, height="stretch", vertical_alignment="distribute"):
             render_module_card_body(
                 "MASTER DATA · VIES" if lang == "en" else "DANE PODSTAWOWE · VIES",
                 "slate",
