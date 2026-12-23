@@ -33,8 +33,13 @@ html, body, [class*="css"], .stApp {
     background-color: #F4F6F9;
 }
 
-/* Hide default Streamlit chrome while keeping sidebar toggle accessible */
-#MainMenu, footer, [data-testid="stDecoration"], [data-testid="stAppDeployButton"], [data-testid="stToolbar"] {
+/* Hide unwanted Streamlit chrome while keeping the sidebar expand/collapse control always accessible */
+#MainMenu,
+footer,
+[data-testid="stDecoration"],
+[data-testid="stAppDeployButton"],
+[data-testid="stMainMenu"],
+[data-testid="stToolbarActions"] {
     visibility: hidden;
     display: none;
 }
@@ -42,6 +47,34 @@ html, body, [class*="css"], .stApp {
     background: rgba(244, 246, 249, 0.85);
     backdrop-filter: blur(8px);
     height: 2.75rem;
+}
+[data-testid="stExpandSidebarButton"],
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="collapsedControl"] {
+    visibility: visible !important;
+    display: flex !important;
+    opacity: 1 !important;
+}
+[data-testid="stExpandSidebarButton"] button,
+[data-testid="stSidebarCollapsedControl"] button,
+[data-testid="collapsedControl"] button {
+    background: #FFFFFF !important;
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 8px !important;
+    color: #0F3D6E !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10) !important;
+}
+[data-testid="stExpandSidebarButton"] button:hover,
+[data-testid="stSidebarCollapsedControl"] button:hover,
+[data-testid="collapsedControl"] button:hover {
+    background: #EFF6FF !important;
+    border-color: #0F3D6E !important;
+}
+[data-testid="stExpandSidebarButton"] svg,
+[data-testid="stSidebarCollapsedControl"] svg,
+[data-testid="collapsedControl"] svg {
+    color: #0F3D6E !important;
+    fill: #0F3D6E !important;
 }
 
 /* Main content container */
