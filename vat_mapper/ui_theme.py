@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import html
+import json
 import streamlit as st
+import streamlit.components.v1 as components
 
 LINKEDIN_URL = "https://www.linkedin.com/in/arek-w-19761a96/"
 GITHUB_URL = "https://github.com/etrolik/ai-vat-mapper"
@@ -565,6 +567,18 @@ section[data-testid="stSidebar"] .stButton > button p {
     font-size: 0.76rem;
     color: #64748B;
 }
+
+/* Zero-layout footprint for hidden 0px scroll-manager iframe */
+[data-testid="stElementContainer"]:has(iframe[height="0"]),
+.element-container:has(iframe[height="0"]) {
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    position: absolute !important;
+    pointer-events: none !important;
+}
 </style>
 """
 
@@ -768,4 +782,145 @@ def render_footer(lang: str, version: str) -> None:
         f"  <div class='etx-footer-note'>{html.escape(disclaimer)}</div>"
         f"</div>",
         unsafe_allow_html=True,
+    )
+
+
+def manage_view_scroll(view_key: str) -> None:
+    """Keep per-view scroll positions in browser memory and start new views at top.
+
+    - Fresh browser load: every view starts at scrollTop = 0.
+    - Switching views: saves the outgoing view's scroll position in
+      window.parent.__etxScrollByView (in-memory only), opens unvisited views at 0,
+      and restores previously visited views to where the user scrolled.
+    - Widget reruns within the same view: do not touch scroll position.
+    - Full browser reload: clears window.parent.__etxScrollByView so all views reset to 0.
+    """
+    st.markdown(
+        f"<div id='etx-view-marker' data-view='{html.escape(view_key)}' style='display:none'></div>",
+        unsafe_allow_html=True,
+    )
+
+    prev_view = st.session_state.get("_etx_last_view")
+    view_changed = prev_view != view_key
+    if view_changed:
+        st.session_state._etx_last_view = view_key
+        st.session_state._etx_scroll_nonce = st.session_state.get("_etx_scroll_nonce", 0) + 1
+
+    if not view_changed:
+        return
+
+    nonce = st.session_state._etx_scroll_nonce
+    view_json = json.dumps(view_key)
+    components.html(
+        f"""
+        <script>
+        (function() {{
+            const win = window.parent;
+            const doc = win.document;
+
+            // Install controller once in the parent window's own JS realm so it
+            // survives Streamlit iframe unmounts across reruns, and resets on reload.
+            if (!doc.getElementById('etx-scroll-controller')) {{
+                const s = doc.createElement('script');
+                s.id = 'etx-scroll-controller';
+                s.textContent = `
+                    (function() {{
+                        const win = window;
+                        const doc = document;
+                        win.__etxScrollByView = win.__etxScrollByView || {{}};
+                        win.__etxRestoring = false;
+                        win.__etxCurrentView = null;
+                        win.__etxLastNonce = -1;
+
+                        function getScroller() {{
+                            const candidates = [
+                                doc.querySelector('[data-testid="stMain"]'),
+                                doc.querySelector('section.main'),
+                                doc.querySelector('div[data-testid="stAppViewContainer"]'),
+                                doc.scrollingElement || doc.documentElement
+                            ].filter(Boolean);
+                            for (const el of candidates) {{
+                                const cs = win.getComputedStyle(el);
+                                const oy = cs && cs.overflowY;
+                                if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight >= el.clientHeight) {{
+                                    return el;
+                                }}
+                            }}
+                            return candidates[0] || doc.scrollingElement || doc.documentElement;
+                        }}
+
+                        win.__etxNavLockUntil = 0;
+
+                        function saveScroll() {{
+                            if (win.__etxRestoring || !win.__etxCurrentView) return;
+                            if (Date.now() < win.__etxNavLockUntil) return;
+                            const marker = doc.getElementById('etx-view-marker');
+                            const domView = marker ? marker.getAttribute('data-view') : null;
+                            if (domView !== win.__etxCurrentView) return;
+                            const sc = getScroller();
+                            if (sc) {{
+                                win.__etxScrollByView[win.__etxCurrentView] = sc.scrollTop;
+                            }}
+                        }}
+
+                        // Snapshot current scroll before a button click triggers a Streamlit rerun
+                        // so DOM shrink/clamping during view tear-down cannot corrupt the saved value.
+                        function lockBeforeAction(ev) {{
+                            const target = ev.target;
+                            if (target && target.closest && target.closest('button')) {{
+                                if (!win.__etxRestoring && win.__etxCurrentView) {{
+                                    const sc = getScroller();
+                                    if (sc) win.__etxScrollByView[win.__etxCurrentView] = sc.scrollTop;
+                                }}
+                                win.__etxNavLockUntil = Date.now() + 800;
+                            }}
+                        }}
+                        function unlockOnUserScroll() {{
+                            win.__etxNavLockUntil = 0;
+                        }}
+
+                        doc.addEventListener('pointerdown', lockBeforeAction, {{ passive: true, capture: true }});
+                        doc.addEventListener('click', lockBeforeAction, {{ passive: true, capture: true }});
+                        doc.addEventListener('wheel', unlockOnUserScroll, {{ passive: true, capture: true }});
+                        doc.addEventListener('touchmove', unlockOnUserScroll, {{ passive: true, capture: true }});
+                        doc.addEventListener('scroll', saveScroll, {{ passive: true, capture: true }});
+                        win.addEventListener('scroll', saveScroll, {{ passive: true }});
+
+                        win.__etxOnViewChange = function(nextView, nonce) {{
+                            if (win.__etxLastNonce === nonce && win.__etxCurrentView === nextView) {{
+                                return;
+                            }}
+                            win.__etxLastNonce = nonce;
+                            const saved = win.__etxScrollByView[nextView];
+                            const targetTop = typeof saved === 'number' ? saved : 0;
+
+                            win.__etxRestoring = true;
+                            win.__etxCurrentView = nextView;
+
+                            function applyScroll() {{
+                                const sc = getScroller();
+                                if (sc) sc.scrollTop = targetTop;
+                                if (win.scrollTo) win.scrollTo(0, targetTop);
+                            }}
+
+                            applyScroll();
+                            win.requestAnimationFrame(applyScroll);
+                            win.setTimeout(applyScroll, 60);
+                            win.setTimeout(applyScroll, 180);
+                            win.setTimeout(function() {{
+                                win.__etxRestoring = false;
+                            }}, 260);
+                        }};
+                    }})();
+                `;
+                doc.head.appendChild(s);
+            }}
+
+            if (typeof win.__etxOnViewChange === 'function') {{
+                win.__etxOnViewChange({view_json}, {nonce});
+            }}
+        }})();
+        </script>
+        """,
+        height=0,
     )

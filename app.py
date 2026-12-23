@@ -58,6 +58,7 @@ from vat_mapper.llm import build_llm_client
 from vat_mapper import __version__
 from vat_mapper.ui_theme import (
     inject_enterprise_css,
+    manage_view_scroll,
     render_footer,
     render_hero,
     render_module_card_body,
@@ -4348,3 +4349,9 @@ else:
     render_dashboard()
 
 render_footer(st.session_state.lang, __version__)
+_scroll_view_key = (
+    f"country:{st.session_state.country_code}"
+    if st.session_state.view == "country" and st.session_state.country_code
+    else st.session_state.view
+)
+manage_view_scroll(_scroll_view_key)
