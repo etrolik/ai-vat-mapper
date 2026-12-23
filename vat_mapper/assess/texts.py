@@ -242,7 +242,7 @@ RULE_TEXT = {
 UI = {
     "en": {
         "title": "Intrastat assessment - company-code comparison",
-        "nav_title": "🧭 Intrastat assessment - company-code comparison, gaps, effort and plan",
+        "nav_title": "SAP Company-Code Intrastat Readiness",
         "nav_text": "Compare a working reference company code with a problematic one (e.g. a German company code): what reaches Intrastat, gaps by master data / transactional data / relevant fields / customizing / authorization, effort estimate and a phased remediation plan - with an Excel report and a one-page summary.",
         "open": "Open assessment",
         "intro": "A short assessment of an existing Intrastat solution on **extracted data** (OTC and STP documents, Intrastat lines, material and partner master): compare a working **reference** company code with the **problematic** one, find gaps or root causes, and get a recommendation with an implementation and remediation effort estimate. Customizing and authorization findings are **inferred from data - hypotheses to verify in the system** (SPRO, roles); the demo never reads SAP configuration.",
@@ -295,7 +295,7 @@ UI = {
     },
     "pl": {
         "title": "Ocena Intrastat - porównanie spółek",
-        "nav_title": "🧭 Ocena Intrastat - porównanie spółek, luki, pracochłonność i plan",
+        "nav_title": "Ocena gotowości spółki SAP (Intrastat)",
         "nav_text": "Porównaj działającą spółkę referencyjną z problematyczną (np. niemiecką): co trafia do Intrastat, luki w podziale na dane podstawowe / dane transakcyjne / pola istotne / customizing / uprawnienia, szacunek pracochłonności i plan naprawczy w fazach - z raportem Excel i jednostronicowym podsumowaniem.",
         "open": "Otwórz ocenę",
         "intro": "Krótka ocena istniejącego rozwiązania Intrastat na **wyciągach danych** (dokumenty OTC i STP, linie Intrastat, kartoteki materiałów i partnerów): porównanie działającej spółki **referencyjnej** z **problematyczną**, wskazanie luk lub przyczyn źródłowych oraz rekomendacja z szacunkiem pracochłonności wdrożenia i naprawy. Wnioski o customizingu i uprawnieniach są **wyprowadzone z danych - to hipotezy do sprawdzenia w systemie** (SPRO, role); demo nigdy nie czyta konfiguracji SAP.",

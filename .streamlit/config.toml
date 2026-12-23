@@ -2,10 +2,10 @@
 gatherUsageStats = false
 
 [theme]
-primaryColor = "#1F4E79"
-backgroundColor = "#F5F7FA"
+primaryColor = "#0F3D6E"
+backgroundColor = "#F4F6F9"
 secondaryBackgroundColor = "#FFFFFF"
-textColor = "#1B2430"
+textColor = "#0F172A"
 font = "sans serif"
 
 [server]

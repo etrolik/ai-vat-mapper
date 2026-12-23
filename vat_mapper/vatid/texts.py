@@ -4,7 +4,7 @@ from __future__ import annotations
 
 UI: dict[str, dict[str, str]] = {
     "en": {
-        "nav_title": "🔎 New: VAT ID check (VIES) – check digits and live validation",
+        "nav_title": "VAT ID Validation (Offline & Live EC VIES)",
         "nav_text": "Validate customer and vendor VAT IDs: format and national check digits offline (typo vs wrong format), then a live check in the "
                     "official EU VIES service with name, address and consultation number as evidence for intra-EU supplies.",
         "open": "Open VAT ID check",
@@ -54,7 +54,7 @@ UI: dict[str, dict[str, str]] = {
                       "Disclaimer|Educational project - not tax advice. A VIES check documents the status on the request date.",
     },
     "pl": {
-        "nav_title": "🔎 Nowość: weryfikacja numerów VAT UE (VIES) – cyfry kontrolne i sprawdzenie online",
+        "nav_title": "Weryfikacja numerów VAT UE (offline i live EC VIES)",
         "nav_text": "Sprawdź numery VAT klientów i dostawców: offline format i krajowa cyfra kontrolna (literówka czy zły format), a potem online w "
                     "oficjalnej usłudze VIES z nazwą, adresem i numerem potwierdzenia jako dowodem do WDT.",
         "open": "Otwórz weryfikację VAT",

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 UI: dict[str, dict[str, str]] = {
     "en": {
-        "nav_title": "🏷️ New: CN8 check against the Combined Nomenclature 2026",
+        "nav_title": "CN8 Commodity Code Lookup (CN 2026 / 2027)",
         "nav_text": "Look up and bulk-check Intrastat commodity codes against the full official CN 2026 (and CN 2027): does the code exist in the "
                     "reference year, is a supplementary unit required and reported, was the code deleted at the annual CN change and what is the successor.",
         "open": "Open CN8 check",
@@ -46,7 +46,7 @@ UI: dict[str, dict[str, str]] = {
                       "Disclaimer|Educational project - not tax or customs advice. Binding classification: Binding Tariff Information (BTI).",
     },
     "pl": {
-        "nav_title": "🏷️ Nowość: kontrola kodów CN8 według Nomenklatury Scalonej 2026",
+        "nav_title": "Kontrola kodów towarowych CN8 (CN 2026 / 2027)",
         "nav_text": "Wyszukaj i sprawdź masowo kody towarowe Intrastat według pełnej, oficjalnej CN 2026 (i CN 2027): czy kod istnieje w roku "
                     "okresu sprawozdawczego, czy wymaga jednostki uzupełniającej i czy jest ona podana, czy kod usunięto przy corocznej zmianie CN i jaki jest kod następczy.",
         "open": "Otwórz kontrolę CN8",

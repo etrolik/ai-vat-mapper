@@ -56,6 +56,15 @@ from vat_mapper.erp_presets import (
 from vat_mapper.countries import GENERIC_SAMPLE, get_country, list_countries
 from vat_mapper.llm import build_llm_client
 from vat_mapper import __version__
+from vat_mapper.ui_theme import (
+    inject_enterprise_css,
+    render_footer,
+    render_hero,
+    render_module_card_body,
+    render_section_header,
+    render_sidebar,
+    render_subpage_eyebrow,
+)
 from vat_mapper.pipeline import map_invoices
 from vat_mapper.regression import (
     FAIL,
@@ -288,9 +297,9 @@ T = {
 # Labels of the Tax Engine Regression Testing page (v3.4).
 T["en"].update(
     {
-        "rt_nav_title": "🧪 New: Tax Engine Regression Testing",
+        "rt_nav_title": "Tax Engine Regression Testing",
         "rt_nav_text": (
-            "Connectors between SAP / Oracle and tax engines (Vertex, ONESOURCE, Avalara) are standard - proving "
+            "Connectors between SAP / Oracle / ERP systems and indirect tax engines are standard – proving "
             "that the engine still returns the right VAT after a configuration change, a rate update or an "
             "S/4HANA migration is not. Generate EU-27 test scenarios, compare the engine's answers and get a "
             "pass/fail report with likely causes."
@@ -349,9 +358,9 @@ T["en"].update(
 )
 T["pl"].update(
     {
-        "rt_nav_title": "🧪 Nowość: testy regresji tax engine'u",
+        "rt_nav_title": "Testy regresji Tax Engine",
         "rt_nav_text": (
-            "Konektory SAP / Oracle do tax engine'ów (Vertex, ONESOURCE, Avalara) są standardem - sprawdzenie, "
+            "Konektory SAP / Oracle / ERP do silników podatkowych (tax engines) są standardem – sprawdzenie, "
             "czy po zmianie konfiguracji, aktualizacji stawek lub migracji do S/4HANA engine dalej zwraca "
             "właściwy VAT, już nie. Wygeneruj scenariusze testowe dla UE-27, porównaj odpowiedzi engine'u i "
             "pobierz raport z wynikiem i prawdopodobną przyczyną błędów."
@@ -601,7 +610,8 @@ def status_style(value: str) -> str:
 # ---------------------------------------------------------------------------
 # Page chrome
 # ---------------------------------------------------------------------------
-st.set_page_config(page_title="AI-assisted VAT mapper (demo)", page_icon="🧾", layout="wide")
+st.set_page_config(page_title="EU Indirect Tax Engine | Arek Wasik", page_icon="🇪🇺", layout="wide", initial_sidebar_state="expanded")
+inject_enterprise_css()
 
 if "lang" not in st.session_state:
     st.session_state.lang = "en"
@@ -639,7 +649,15 @@ def _lang_changed() -> None:
 
 
 def language_bar() -> None:
-    left, right = st.columns([5, 1])
+    # Rendered globally in the top utility bar before routing.
+    return None
+
+
+def render_top_utility_bar() -> None:
+    left, right = st.columns([6, 1], vertical_alignment="center")
+    with left:
+        lbl = "EU Indirect Tax Technology Console" if st.session_state.lang == "en" else "Konsola Indirect Tax Technology UE"
+        st.markdown(f"<div class='etx-topbar-label'>{lbl}</div>", unsafe_allow_html=True)
     with right:
         current = 0 if st.session_state.lang == "en" else 1
         choice = st.radio(
@@ -726,107 +744,162 @@ def build_map(color_by: str):
 
 
 def render_dashboard() -> None:
-    language_bar()
-    st.title(t("app_name"))
+    lang = st.session_state.lang
+    render_hero(lang, __version__)
     render_disclaimer()
-    st.write(t("what_it_does"))
 
     k1, k2, k3 = st.columns(3)
     k1.metric(t("kpi_countries"), "27", help=t("kpi_help_countries"))
     k2.metric(t("kpi_verified"), str(N_VERIFIED), help=t("kpi_help_verified"))
     k3.metric(t("kpi_changes"), str(len(CHANGES)), help=t("kpi_help_changes"))
 
-    with st.container(border=True):
-        text_col, button_col = st.columns([5, 1], vertical_alignment="center")
-        with text_col:
-            st.markdown(f"**{t('rt_nav_title')}**")
-            st.caption(t("rt_nav_text"))
-        with button_col:
+    from vat_mapper.cn import texts as _cn_texts
+    from vat_mapper.esl import texts as _esl_texts
+    from vat_mapper.vatid import texts as _vi_texts
+
+    render_section_header(
+        "Platform Modules" if lang == "en" else "Moduły platformy",
+        "Select a workflow below or switch directly from the left console" if lang == "en"
+        else "Wybierz moduł poniżej lub przełącz bezpośrednio z panelu bocznego",
+    )
+
+    # Row 1: 3 core tax-tech modules
+    r1c1, r1c2, r1c3 = st.columns(3, gap="medium")
+    with r1c1:
+        with st.container(border=True):
+            render_module_card_body(
+                "REGRESSION TESTING" if lang == "en" else "TESTY REGRESJI",
+                "navy",
+                t("rt_nav_title"),
+                t("rt_nav_text"),
+            )
             if st.button(t("rt_open"), type="primary", key="open_regression", width="stretch"):
                 go_regression()
                 st.rerun()
 
-    with st.container(border=True):
-        text_col, button_col = st.columns([5, 1], vertical_alignment="center")
-        with text_col:
-            st.markdown(f"**{t('is_nav_title')}**")
-            st.caption(t("is_nav_text"))
-        with button_col:
+    with r1c2:
+        with st.container(border=True):
+            render_module_card_body(
+                "INTRASTAT COMPLIANCE" if lang == "en" else "COMPLIANCE INTRASTAT",
+                "teal",
+                t("is_nav_title"),
+                t("is_nav_text"),
+            )
             if st.button(t("is_open"), type="primary", key="open_intrastat", width="stretch"):
                 go_intrastat()
                 st.rerun()
 
-    with st.container(border=True):
-        text_col, button_col = st.columns([5, 1], vertical_alignment="center")
-        with text_col:
-            st.markdown(f"**{t('sy_nav_title')}**")
-            st.caption(t("sy_nav_text"))
-        with button_col:
+    with r1c3:
+        with st.container(border=True):
+            render_module_card_body(
+                "RECONCILIATION" if lang == "en" else "UZGODNIENIE",
+                "indigo",
+                t("sy_nav_title"),
+                t("sy_nav_text"),
+            )
             if st.button(t("sy_open"), type="primary", key="open_sync", width="stretch"):
                 go_sync()
                 st.rerun()
 
-    with st.container(border=True):
-        text_col, button_col = st.columns([5, 1], vertical_alignment="center")
-        with text_col:
-            st.markdown(f"**{as_texts.ui('nav_title', st.session_state.lang)}**")
-            st.caption(as_texts.ui("nav_text", st.session_state.lang))
-        with button_col:
-            if st.button(as_texts.ui("open", st.session_state.lang), type="primary", key="open_assess", width="stretch"):
+    # Row 2: 3 compliance, readiness & master-data modules
+    r2c1, r2c2, r2c3 = st.columns(3, gap="medium")
+    with r2c1:
+        with st.container(border=True):
+            render_module_card_body(
+                "ERP READINESS" if lang == "en" else "GOTOWOŚĆ ERP",
+                "amber",
+                as_texts.ui("nav_title", lang),
+                as_texts.ui("nav_text", lang),
+            )
+            if st.button(as_texts.ui("open", lang), type="primary", key="open_assess", width="stretch"):
                 st.session_state.view = "assess"
                 st.rerun()
 
-    from vat_mapper.cn import texts as _cn_texts
-    from vat_mapper.esl import texts as _esl_texts
-    from vat_mapper.vatid import texts as _vi_texts
-    for _mod, _view, _key in ((_esl_texts, "esl", "open_esl"), (_vi_texts, "vies", "open_vies"), (_cn_texts, "cn", "open_cn")):
+    with r2c2:
         with st.container(border=True):
-            text_col, button_col = st.columns([5, 1], vertical_alignment="center")
-            with text_col:
-                st.markdown(f"**{_mod.ui('nav_title', st.session_state.lang)}**")
-                st.caption(_mod.ui("nav_text", st.session_state.lang))
-            with button_col:
-                if st.button(_mod.ui("open", st.session_state.lang), type="primary", key=_key, width="stretch"):
-                    st.session_state.view = _view
-                    st.rerun()
-
-    map_col, list_col = st.columns([3, 2], vertical_alignment="top")
-    with map_col:
-        st.subheader(t("map_title"))
-        color_by = st.radio(
-            t("color_by"),
-            [t("color_rate"), t("color_status")],
-            horizontal=True,
-            key="map_color",
-        )
-        event = st.plotly_chart(
-            build_map(color_by),
-            width="stretch",
-            on_select="rerun",
-            selection_mode="points",
-            key="eu_map",
-            config={"displayModeBar": False},
-        )
-        st.caption(t("map_caption"))
-        points = getattr(getattr(event, "selection", None), "points", None) or []
-        if points:
-            loc = points[0].get("location")
-            cc = ISO3_TO_CC.get(loc)
-            if cc:
-                go_to(cc)
+            render_module_card_body(
+                "EC SALES LIST · 3-WAY" if lang == "en" else "VAT-UE · 3-WAY",
+                "indigo",
+                _esl_texts.ui("nav_title", lang),
+                _esl_texts.ui("nav_text", lang),
+            )
+            if st.button(_esl_texts.ui("open", lang), type="primary", key="open_esl", width="stretch"):
+                st.session_state.view = "esl"
                 st.rerun()
 
+    with r2c3:
+        with st.container(border=True):
+            render_module_card_body(
+                "MASTER DATA · VIES" if lang == "en" else "DANE PODSTAWOWE · VIES",
+                "slate",
+                _vi_texts.ui("nav_title", lang),
+                _vi_texts.ui("nav_text", lang),
+            )
+            if st.button(_vi_texts.ui("open", lang), type="primary", key="open_vies", width="stretch"):
+                st.session_state.view = "vies"
+                st.rerun()
+
+    # Row 3: CN8 Commodity Code Lookup (full-width enterprise card)
+    with st.container(border=True):
+        cn_text_col, cn_btn_col = st.columns([4, 1], vertical_alignment="center")
+        with cn_text_col:
+            render_module_card_body(
+                "MASTER DATA · CN8" if lang == "en" else "DANE PODSTAWOWE · CN8",
+                "slate",
+                _cn_texts.ui("nav_title", lang),
+                _cn_texts.ui("nav_text", lang),
+                wide=True,
+            )
+        with cn_btn_col:
+            if st.button(_cn_texts.ui("open", lang), type="primary", key="open_cn", width="stretch"):
+                st.session_state.view = "cn"
+                st.rerun()
+
+    render_section_header(
+        "EU-27 VAT Determination & Rate Coverage" if lang == "en" else "Mapowanie VAT i stawki w UE-27",
+        "Click any Member State on the map or pick a country below to run invoice VAT mapping" if lang == "en"
+        else "Kliknij państwo na mapie lub wybierz kraj poniżej, aby uruchomić mapowanie kodów VAT",
+    )
+
+    map_col, list_col = st.columns([3, 2], vertical_alignment="top", gap="medium")
+    with map_col:
+        with st.container(border=True):
+            st.subheader(t("map_title"))
+            color_by = st.radio(
+                t("color_by"),
+                [t("color_rate"), t("color_status")],
+                horizontal=True,
+                key="map_color",
+            )
+            event = st.plotly_chart(
+                build_map(color_by),
+                width="stretch",
+                on_select="rerun",
+                selection_mode="points",
+                key="eu_map",
+                config={"displayModeBar": False},
+            )
+            st.caption(t("map_caption"))
+            points = getattr(getattr(event, "selection", None), "points", None) or []
+            if points:
+                loc = points[0].get("location")
+                cc = ISO3_TO_CC.get(loc)
+                if cc:
+                    go_to(cc)
+                    st.rerun()
+
     with list_col:
-        st.subheader(t("recent_title"))
-        if not CHANGES:
-            st.caption(t("recent_empty"))
-        else:
-            lines = []
-            for date, cc, text in CHANGES:
-                cfg = CONFIGS[cc]
-                name = cfg.name_pl if st.session_state.lang == "pl" else cfg.name_en
-                lines.append(f"**{date}** · {flag(cc)} {name} ({cc})  \n{text}")
-            st.markdown("\n\n".join(lines))
+        with st.container(border=True):
+            st.subheader(t("recent_title"))
+            if not CHANGES:
+                st.caption(t("recent_empty"))
+            else:
+                lines = []
+                for date, cc, text in CHANGES:
+                    cfg = CONFIGS[cc]
+                    name = cfg.name_pl if st.session_state.lang == "pl" else cfg.name_en
+                    lines.append(f"**{date}** · {flag(cc)} {name} ({cc})  \n{text}")
+                st.markdown("\n\n".join(lines))
 
     st.subheader(t("choose_country"))
     jump_col, btn_col = st.columns([4, 1], vertical_alignment="bottom")
@@ -853,13 +926,18 @@ def render_dashboard() -> None:
     for i, cc in enumerate(CODES):
         cfg = CONFIGS[cc]
         with cols[i % 6]:
+            badge_cls = "etx-cc-badge-ok" if cfg.return_boxes_verified else "etx-cc-badge-ind"
             badge = "✓ " + t("verified") if cfg.return_boxes_verified else "• " + t("indicative")
             name = cfg.name_pl if st.session_state.lang == "pl" else cfg.name_en
             st.markdown(
-                f"<div style='font-size:1.6rem;line-height:1'>{flag(cc)}</div>"
-                f"<div style='font-weight:600;margin-top:0.2rem'>{name}</div>"
-                f"<div style='color:#4A5568;font-size:0.85rem'>{t('std_rate')} {cfg.standard_rate:g}%</div>"
-                f"<div style='color:#4A5568;font-size:0.8rem'>{badge}</div>",
+                f"<div class='etx-cc-tile'>"
+                f"  <div class='etx-cc-top'>"
+                f"    <span class='etx-cc-flag'>{flag(cc)}</span>"
+                f"    <span class='etx-cc-rate'>{cfg.standard_rate:g}%</span>"
+                f"  </div>"
+                f"  <div class='etx-cc-name'>{name}</div>"
+                f"  <div class='{badge_cls}'>{badge}</div>"
+                f"</div>",
                 unsafe_allow_html=True,
             )
             if st.button(f"{t('card_open')} {cc}", key=f"card_{cc}", width="stretch"):
@@ -867,7 +945,6 @@ def render_dashboard() -> None:
                 st.rerun()
 
     st.caption(f"{t('footer')} · v{__version__}")
-
 
 # ---------------------------------------------------------------------------
 # Source / target system, field check and smart auto-mapping (v3.5) - shared by both flows
@@ -1145,6 +1222,7 @@ def render_country() -> None:
             st.rerun()
 
     badge = f"✅ {t('verified')}" if country.return_boxes_verified else f"⚠️ {t('indicative')}"
+    render_subpage_eyebrow("EU-27 VAT DETERMINATION" if st.session_state.lang == "en" else "MAPOWANIE VAT UE-27", "navy")
     st.title(f"{flag(cc)}  {country.name_pl if st.session_state.lang == 'pl' else country.name_en}")
     meta_l, meta_r = st.columns([3, 2])
     with meta_l:
@@ -1530,7 +1608,8 @@ def render_regression() -> None:
             go_dashboard()
             st.rerun()
 
-    st.title("🧪 " + t("rt_title"))
+    render_subpage_eyebrow("REGRESSION TESTING" if st.session_state.lang == "en" else "TESTY REGRESJI", "navy")
+    st.title(t("rt_title"))
     render_disclaimer()
     st.write(t("rt_intro"))
 
@@ -1829,7 +1908,7 @@ def render_regression_results(result: dict, multi: bool) -> None:
 # ---------------------------------------------------------------------------
 T["en"].update(
     {
-        "is_nav_title": "📦 New: Intrastat data quality & declaration (EU-27)",
+        "is_nav_title": "Intrastat Data Quality & Declaration (EU-27)",
         "is_nav_text": "Check an Intrastat extract from SAP, Oracle or any system: root causes (material master, business partner, document, customizing, OTC vs STP process), thresholds, reconciliation with the EC Sales List and VAT return, and the aggregated declaration.",
         "is_open": "Open Intrastat",
         "is_title": "Intrastat – data quality, root causes and declaration (EU-27)",
@@ -1881,7 +1960,7 @@ T["en"].update(
 )
 T["pl"].update(
     {
-        "is_nav_title": "📦 Nowość: Intrastat – jakość danych i deklaracja (UE-27)",
+        "is_nav_title": "Intrastat – jakość danych i deklaracja (UE-27)",
         "is_nav_text": "Sprawdź wyciąg Intrastat z SAP, Oracle lub dowolnego systemu: przyczyny błędów (kartoteka materiałowa, kontrahent, dokument, customizing, proces OTC vs STP), progi, uzgodnienie z informacją podsumowującą VIES i deklaracją VAT oraz zagregowana deklaracja.",
         "is_open": "Otwórz Intrastat",
         "is_title": "Intrastat – jakość danych, przyczyny błędów i deklaracja (UE-27)",
@@ -2093,7 +2172,8 @@ def render_intrastat() -> None:
             go_dashboard()
             st.rerun()
     lang = st.session_state.get("lang", "en")
-    st.title("📦 " + t("is_title"))
+    render_subpage_eyebrow("INTRASTAT COMPLIANCE" if st.session_state.lang == "en" else "COMPLIANCE INTRASTAT", "teal")
+    st.title(t("is_title"))
     render_disclaimer()
     st.write(t("is_intro"))
     st.button(t("sy_open_is"), key="open_sync_is", on_click=go_sync)
@@ -3281,7 +3361,8 @@ def render_sync() -> None:
         if st.button(t("back"), key="back_dash_sy"):
             go_dashboard()
             st.rerun()
-    st.title("🔄 " + t("sy_title"))
+    render_subpage_eyebrow("RECONCILIATION" if st.session_state.lang == "en" else "UZGODNIENIE", "indigo")
+    st.title(t("sy_title"))
     render_disclaimer()
     st.write(t("sy_intro"))
     got = sy_inputs()
@@ -3616,7 +3697,8 @@ def render_assess() -> None:
             go_dashboard()
             st.rerun()
     lang = as_lang()
-    st.title("🧭 " + as_t("title"))
+    render_subpage_eyebrow("ERP READINESS" if st.session_state.lang == "en" else "GOTOWOŚĆ ERP", "amber")
+    st.title(as_t("title"))
     render_disclaimer()
     st.write(as_t("intro"))
     got = as_inputs()
@@ -3865,7 +3947,8 @@ def render_vies() -> None:
             go_dashboard()
             st.rerun()
     lang = st.session_state.get("lang", "en")
-    st.title("🔎 " + vi_t("title"))
+    render_subpage_eyebrow("MASTER DATA · VIES" if st.session_state.lang == "en" else "DANE PODSTAWOWE · VIES", "slate")
+    st.title(vi_t("title"))
     render_disclaimer()
     st.write(vi_t("intro"))
     src = st.radio(vi_t("src"), ["paste", "upload", "intrastat", "sync"], horizontal=True, key="vi_src",
@@ -3968,7 +4051,8 @@ def render_cn() -> None:
             st.rerun()
     lang = st.session_state.get("lang", "en")
     lg = cn_texts.L(lang)
-    st.title("🏷️ " + cn_t("title"))
+    render_subpage_eyebrow("MASTER DATA · CN8" if st.session_state.lang == "en" else "DANE PODSTAWOWE · CN8", "slate")
+    st.title(cn_t("title"))
     render_disclaimer()
     st.write(cn_t("intro", n26=f"{len(cn_nom.codes(2026)):,}".replace(",", " "), n27=f"{len(cn_nom.codes(2027)):,}".replace(",", " ")))
     tab_lookup, tab_bulk = st.tabs([cn_t("tab_lookup"), cn_t("tab_bulk")])
@@ -4066,6 +4150,7 @@ def render_esl() -> None:
             go_dashboard()
             st.rerun()
 
+    render_subpage_eyebrow("EC SALES LIST · 3-WAY" if st.session_state.lang == "en" else "VAT-UE · 3-WAY", "indigo")
     st.title(esl_t("page_title"))
     render_disclaimer()
     st.markdown(esl_t("intro"))
@@ -4232,8 +4317,17 @@ def render_esl() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Router
+# Sidebar & Router
 # ---------------------------------------------------------------------------
+render_top_utility_bar()
+_nav_choice = render_sidebar(st.session_state.lang, st.session_state.view, __version__)
+if _nav_choice is not None:
+    if _nav_choice == "dashboard":
+        go_dashboard()
+    else:
+        st.session_state.view = _nav_choice
+    st.rerun()
+
 if st.session_state.view == "country" and st.session_state.country_code:
     render_country()
 elif st.session_state.view == "regression":
@@ -4252,3 +4346,5 @@ elif st.session_state.view == "esl":
     render_esl()
 else:
     render_dashboard()
+
+render_footer(st.session_state.lang, __version__)
