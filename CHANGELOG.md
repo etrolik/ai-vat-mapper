@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.14.1 – “Close” wording spelled out as “month-end close” (2026-12-30)
+
+### Changed
+- Where “close” meant the month-end close, the interface now says “month-end close”: the checklist title “How to finish the month-end close” (PL “Jak dokończyć zamknięcie miesiąca”), the sidebar entry “Month-End Close Assistant” (PL “Asystent zamknięcia miesiąca”), the page badge “MONTH-END CLOSE ASSISTANT”, “Reset month-end close”, “Month-end close status by company code”, “Blocks month-end close”, “Month-end close started”, “Month-end close check”, “Download month-end close pack with audit trail (Excel)”, the guide pointer and descriptions, and the SQL explanation “blocks the month-end close”. Verbs such as “Close 2026-11 for DE01” and “Close the period” are unchanged.
+- README: “close assistant” and “Close checklist” now read “month-end close assistant” and “Month-end close checklist”.
+- Version 3.14.1.
+
 ## 3.14.0 – Step-by-step close checklist (2026-12-30)
 
 ### Added

@@ -30,7 +30,7 @@ def _blocking(run, c, status=None):
 
 
 def test_version():
-    assert __version__ == "3.14.0"
+    assert __version__ == "3.14.1"
 
 
 def test_initial_sample():
@@ -109,7 +109,7 @@ def _md(at):
 def test_ui_checklist_and_queue_jump():
     at = _app_close()
     md = _md(at)
-    assert "How to finish the close" in md and "DE01 · 7 blocking" in md and "6 remaining" in md
+    assert "How to finish the month-end close" in md and "DE01 · 7 blocking" in md and "6 remaining" in md
     at.button(key="ck_q_DE01").click().run()
     assert not at.exception
     assert at.session_state["cl_tabs"] == "Approval queue"
@@ -119,7 +119,7 @@ def test_ui_checklist_and_queue_jump():
 def test_ui_checklist_polish():
     at = _app_close()
     at.radio(key="lang_radio").set_value("PL").run()
-    assert not at.exception and "Jak dokończyć zamknięcie" in _md(at)
+    assert not at.exception and "Jak dokończyć zamknięcie miesiąca" in _md(at)
 
 
 def test_ui_guide_close_pointer_and_source():
@@ -128,7 +128,7 @@ def test_ui_guide_close_pointer_and_source():
     at.button(key="open_assistant").click().run()
     at.button(key="cl_p_close").click().run()
     assert not at.exception
-    assert any("How to finish the close” list" in i.value for i in at.info)
+    assert any("How to finish the month-end close” list" in i.value for i in at.info)
     caps = "\n".join(c.value for c in at.caption)
     assert "Month-end close engine" in caps and "vat_mapper.close.engine" not in caps
 

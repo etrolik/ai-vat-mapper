@@ -134,9 +134,9 @@ ORDER BY CASE WHEN match_status = 'MATCHED' THEN 1 ELSE 0 END, company_code, doc
         "needs": ("gl",),
         "title": ("Unsettled non-invoice items (balance sheet)", "Nierozliczone pozycje niefakturowe (bilans)"),
         "explain": ("Lists every unsettled posting that is not an invoice, with its age in days at period end. "
-                    "An item without an explanation blocks the close.",
+                    "An item without an explanation blocks the month-end close.",
                     "Wypisuje każde nierozliczone księgowanie, które nie jest fakturą, wraz z wiekiem w dniach na koniec okresu. "
-                    "Pozycja bez wyjaśnienia blokuje zamknięcie."),
+                    "Pozycja bez wyjaśnienia blokuje zamknięcie miesiąca."),
         "sql": """SELECT g.item_id, g.company_code, g.document_no, g.amount,
        p.period_end - g.posting_date AS age_days,
        g.owner, g.status,

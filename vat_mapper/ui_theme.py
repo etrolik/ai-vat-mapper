@@ -749,7 +749,7 @@ def render_sidebar(lang: str, current_view: str, version: str) -> str | None:
             width="stretch",
         ):
             target_view = "dashboard"
-        as_label = "Close Assistant" if lang == "en" else "Asystent zamknięcia"
+        as_label = "Month-End Close Assistant" if lang == "en" else "Asystent zamknięcia miesiąca"
         if st.button(
             as_label,
             key="nav_assistant",

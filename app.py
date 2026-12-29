@@ -187,7 +187,7 @@ T = {
             "allowed to share (GDPR / RODO)."
         ),
         "api_key": "Your own OPENAI_API_KEY (kept only in this browser session)",
-        "api_key_help": "Used only in this browser session and never stored. The key configured on the server is used only by the Close Assistant.",
+        "api_key_help": "Used only in this browser session and never stored. The key configured on the server is used only by the Month-End Close Assistant.",
         "key_ok": "Your API key will be used for this session.",
         "key_missing": "Paste your own OpenAI API key above, or stay in Mock mode. Without a key the run uses Mock mode.",
         "ai_fallback": "The OpenAI request failed (invalid key, missing permission or service unavailable). The result below comes from Mock mode (rules).",
