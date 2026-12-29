@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.14.0 – Step-by-step close checklist (2026-12-30)
+
+### Added
+- Month-end close page: a “How to finish the close” checklist for every company that is not closed yet. In order: approve the pending proposals (remaining count), second approval above the four-eyes threshold with the other reviewer (remaining count), explain unsettled VAT GL items and save, close the period. Completed steps are marked, the next step is highlighted, and the list updates as the reviewer works. EN / PL, all ERP presets, sample and uploaded data.
+- Rejected blocking proposals are counted in step 1 with a note to return them to the queue and approve them.
+- Buttons on the next step open the Approval queue with the relevant proposal selected, open VAT GL reconciliation with the relevant item selected, switch the reviewer to the other person, or close the period once no blockers remain.
+- Guide: the close result points to the checklist on the month-end close page.
+- `tests/test_checklist_v3140.py`.
+
+### Changed
+- Guide results show readable source names (for example “Month-end close engine”) instead of internal module paths.
+- Version 3.14.0.
+
 ## 3.13.1 – AI mode polish (2026-12-29)
 
 ### Changed

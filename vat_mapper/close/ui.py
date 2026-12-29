@@ -10,6 +10,7 @@ import streamlit as st
 
 from vat_mapper import __version__
 from vat_mapper.close import ai as AI
+from vat_mapper.close import checklist as CK
 from vat_mapper.close import engine as E
 from vat_mapper.close import fields as FL
 from vat_mapper.close import governance as G
@@ -305,6 +306,28 @@ def _guide_page(navigate):
             st.caption(L("ai_key_help"))
 
 
+_SOURCES = {
+    "vat_mapper.pipeline": "src_mapping", "vat_mapper.vatid.lines": "src_vatid", "vat_mapper.cn.nomenclature": "src_cn8",
+    "vat_mapper.sync.engine": "src_sync", "vat_mapper.esl.engine": "src_esl", "vat_mapper.intrastat.pipeline": "src_intrastat",
+    "vat_mapper.regression": "src_regression", "vat_mapper.assess.engine": "src_assess",
+    "vat_mapper.close.engine": "src_close", "vat_mapper.close.governance": "src_gov",
+}
+
+
+def _source_label(src):
+    if src in _SOURCES:
+        return L(_SOURCES[src])
+    if src.startswith("DuckDB"):
+        table = src.split("·")[-1].strip()
+        kind = R.TABLE_KIND.get(table)
+        if kind:
+            return L("src_sql", t=L("k_" + kind))
+        if table in Q.QUERIES:
+            return L("src_sql", t=Q.QUERIES[table]["title"][idx(_lang())])
+        return L("src_sql", t=table.replace("_", " "))
+    return src
+
+
 def _answer(a, n, run, navigate):
     lang = _lang()
     with st.container(border=True):
@@ -313,7 +336,9 @@ def _answer(a, n, run, navigate):
         if a.note:
             st.info(a.note)
         if a.kpis:
-            st.caption(L("result_on" if run.is_sample or a.own_sample else "result_up") + (f" · {L('source')}: \x60{a.source}\x60" if a.source else ""))
+            st.caption(L("result_on" if run.is_sample or a.own_sample else "result_up") + (f" · {L('source')}: {_source_label(a.source)}" if a.source else ""))
+        if a.tool == "close" and any(c not in run.workflow.closed for c in run.companies):
+            st.info(L("ck_pointer"))
         _kpis(a.kpis)
         for cap, df in a.tables:
             if cap:
@@ -447,7 +472,13 @@ def _close_page():
                     st.button(("🔒 " if blocked else "") + L("close_btn", p=run.period, c=c), key=f"cl_close_{c}", type="secondary" if blocked else "primary", disabled=blocked,
                               on_click=lambda c=c: _act(lambda: (run.close_period(c, _who()), "CLOSED")[1]), width="stretch")
 
-    tabs = st.tabs([L(t) for t in ("t_steps", "t_queue", "t_gl", "t_dec", "t_input", "t_audit")])
+    _checklist(run)
+
+    labels = [L(t) for t in ("t_steps", "t_queue", "t_gl", "t_dec", "t_input", "t_audit")]
+    jump = S.pop("tab_jump", None)
+    if jump:
+        st.session_state["cl_tabs"] = L(jump)
+    tabs = st.tabs(labels, key="cl_tabs", on_change="rerun")
     with tabs[0]:
         _table(R.steps(run, lang))
     with tabs[1]:
@@ -472,6 +503,79 @@ def _close_page():
         st.download_button(L("dl_xlsx"), S["xlsx"][1], f"month_end_close_{run.period}.xlsx", XLSX, key="cl_xlsx", type="primary", on_click="ignore")
 
 
+def _jump(tab, prop=None, item=None):
+    S = _S()
+    S["tab_jump"] = tab
+    if prop:
+        S["pick_prop"] = prop
+    if item:
+        S["pick_item"] = item
+
+
+def _switch_reviewer():
+    S = _S()
+    S["rev"] = "rev1" if S.get("rev") == "rev2" else "rev2"
+    st.session_state["cl_w_rev"] = S["rev"]
+
+
+_CK_ICON = {"done": "✅", "next": "▶️", "todo": "○", "closed": "✅"}
+
+
+def _checklist(run):
+    lang = _lang()
+    companies = CK.companies_to_show(run)
+    render_section_header(L("ck_title"))
+    if not companies:
+        st.success(L("ck_all_closed", p=run.period))
+        return
+    st.caption(L("ck_intro"))
+    me = _who()
+    for c in companies:
+        ck = CK.company_checklist(run, c)
+        head = L("ck_company_ready", c=c) if ck["ready"] else L("ck_company", c=c, n=ck["blockers"])
+        with st.expander(head, expanded=True):
+            if ck["limit"]:
+                st.warning(L("ck_limit", n=ck["limit"]))
+            for n, s in enumerate(ck["steps"], 1):
+                state = s["state"]
+                text = f"{_CK_ICON[state]} **{n}. {L('ck_s_' + s['key'])}**"
+                tail = []
+                if s["key"] != "close" and s["count"]:
+                    tail.append(L("ck_left", n=s["count"]))
+                if s["key"] == "approve" and ck["rejected"]:
+                    tail.append(L("ck_rejected", n=len(ck["rejected"])))
+                tail.append(L("ck_done") if state in ("done", "closed") else L("ck_" + state))
+                line = text + "  \n" + " · ".join(tail)
+                if state == "next":
+                    with st.container(border=True):
+                        st.markdown(line)
+                        _checklist_actions(run, c, ck, s["key"], me)
+                else:
+                    st.markdown(line)
+
+
+def _checklist_actions(run, c, ck, key, me):
+    lang = _lang()
+    if key in ("approve", "second"):
+        ids = ck["rejected"] + ck["pending"] if key == "approve" else ck["second"]
+        cols = st.columns([1.4, 1.6, 2])
+        cols[0].button(L("ck_go_queue"), key=f"ck_q_{c}", type="primary", width="stretch", on_click=_jump,
+                       args=("t_queue", ids[0] if ids else None))
+        if key == "second":
+            first = ck["first_approvers"]
+            if first:
+                st.caption(L("ck_first", w=", ".join(first)))
+            if me in first:
+                other = "rev1" if _S().get("rev") == "rev2" else "rev2"
+                st.caption(L("ck_you_first", w=me))
+                cols[1].button(L("ck_switch", w=ui("rev" + other[-1], lang)), key=f"ck_sw_{c}", width="stretch", on_click=_switch_reviewer)
+    elif key == "explain":
+        st.button(L("ck_go_gl"), key=f"ck_gl_{c}", type="primary", on_click=_jump, args=("t_gl", None, ck["items"][0] if ck["items"] else None))
+    elif key == "close":
+        st.button(L("close_btn", p=run.period, c=c), key=f"ck_close_{c}", type="primary",
+                  on_click=lambda c=c: _act(lambda: (run.close_period(c, _who()), "CLOSED")[1]))
+
+
 def _queue(run):
     lang, i, wf = _lang(), idx(_lang()), run.workflow
     st.caption(L("queue_help"))
@@ -482,6 +586,9 @@ def _queue(run):
     by = {p.id: p for p in wf.proposals}
     order = sorted(by, key=lambda x: (by[x].severity != "ERROR", x))
     key = f"cl_prop_{abs(hash(_S()['sig']))}"
+    want = _S().pop("pick_prop", None)
+    if want in order:
+        st.session_state[key] = want
     pid = _sb(st, L("pick_prop"), order, key=key, format_func=lambda x: f"{x} · {by[x].company_code} · {by[x].document} · {R.st_(by[x].status, lang)}")
     p = by[pid]
     with st.container(border=True):
@@ -550,7 +657,11 @@ def _gl_items(run):
     _table(R.sql_view(run, items, lang))
     by = {r["item_id"]: r for r in items.to_dict("records")}
     order = list(by)
-    iid = _sb(st, L("pick_item"), order, key=f"cl_item_{abs(hash(_S()['sig']))}",
+    ikey = f"cl_item_{abs(hash(_S()['sig']))}"
+    want = _S().pop("pick_item", None)
+    if want in order:
+        st.session_state[ikey] = want
+    iid = _sb(st, L("pick_item"), order, key=ikey,
                        format_func=lambda x: f"{x} · {by[x]['company_code']} · {by[x]['document_no']} · {by[x]['amount']:,.2f} · {R.st_(by[x]['close_check'], lang)}")
     r = by[iid]
     with st.form(f"cl_item_form_{iid}_{lang}_{len(run.workflow.audit)}"):
