@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.13.1 – AI mode polish (2026-12-29)
+
+### Changed
+- Close assistant: with the server key the caption under the AI input shows only the privacy note (request text and table, column and company names go to OpenAI; report contents do not). The "kept only in this browser session" wording appears only for a key entered by the visitor. EN / PL.
+- The mapper's OpenAI mode and *Ask AI for mapping suggestions* in the Streamlit app use only a key entered by the visitor in their own session. A server `OPENAI_API_KEY` (environment or Streamlit secrets) powers only the close assistant. `run.py` still uses `.env`.
+- Mapper texts no longer mention a key from `.env`; they say the key stays in the browser session.
+- AI chat area: the input and the Send button sit on one row, the visitor's request is shown as a discreet quote, and the tools used are listed with readable names instead of internal ids. An AI answer appears directly under the AI input. An empty request shows a hint, the spinner says what is happening, and a failed request keeps the question visible.
+
+### Fixed
+- If the visitor's key fails in the mapper's OpenAI mode, the run falls back to Mock mode with a clear message instead of an error.
+- Version 3.13.1.
+
 ## 3.13.0 – Month-End Close Assistant, VAT GL reconciliation and SQL (2026-12-29)
 
 ### Added

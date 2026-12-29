@@ -224,7 +224,7 @@ streamlit run app.py                  # otworzy się http://localhost:8501
 - Przy pierwszym uruchomieniu Streamlit może zapytać o adres e-mail – naciśnij po prostu **Enter**.
 - Zatrzymanie aplikacji: **Ctrl+C** w Terminalu. Wyjście ze środowiska: `deactivate`.
 - Następnym razem wystarczy: `cd` do folderu, `source .venv/bin/activate`, `streamlit run app.py`.
-- Tryb **Mock** nie wysyła niczego na zewnątrz. Tryb **OpenAI** (w sekcji „Advanced” / „Zaawansowane”) wysyła opisy linii do API OpenAI – używaj wyłącznie danych przykładowych. Klucz możesz wkleić w tej sekcji (zostaje tylko w pamięci działającej aplikacji) albo ustawić w pliku `.env`.
+- Tryb **Mock** nie wysyła niczego na zewnątrz. Tryb **OpenAI** (w sekcji „Advanced” / „Zaawansowane”) wysyła opisy linii do API OpenAI – używaj wyłącznie danych przykładowych. W aplikacji Streamlit klucz wklejasz w tej sekcji (zostaje tylko w Twojej sesji przeglądarki); klucz ustawiony na serwerze obsługuje wyłącznie asystenta zamknięcia miesiąca. Wiersz poleceń `run.py` nadal czyta `OPENAI_API_KEY` z pliku `.env`.
 - Zrzuty ekranu: pulpit UE-27 w `examples/app_screenshot.png`, widok kraju w `examples/app_country_screenshot.png`.
 
 ---

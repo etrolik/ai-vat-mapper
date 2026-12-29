@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 
 import streamlit as st
@@ -192,6 +193,22 @@ def _open(page, navigate):
         navigate(page)
 
 
+def _quote(text):
+    """The visitor's request, shown as a discreet quote above the answer."""
+
+    return ("<div style='border-left:3px solid #38BDF8;padding:2px 0 2px 12px;margin:4px 0 10px;color:#334155;"
+            "font-style:italic'>" + html.escape(str(text)) + "</div>")
+
+
+def _tool_label(tool, args):
+    try:
+        label = GD.label(tool, args, _lang())
+    except (KeyError, ValueError, TypeError):
+        label = tool
+    company = (args or {}).get("company")
+    return f"{label} ({company})" if company and company not in label else label
+
+
 def _guide_page(navigate):
     S, lang = _S(), _lang()
     run = _guide_run()
@@ -208,19 +225,58 @@ def _guide_page(navigate):
     if ai_on:
         st.info(L("mode_ai", model=cfg.model))
         with st.form("cl_ai_form", clear_on_submit=True):
-            q = st.text_input(L("ai_input"), max_chars=AI.MAX_CHARS, key="cl_ai_q")
-            sent = st.form_submit_button(L("ai_send"), type="primary")
-        st.caption(L("ai_left", n=left) + " · " + L("ai_key_help"))
-        if sent and q.strip():
-            with st.spinner("…"):
+            c_in, c_send = st.columns([6, 1], vertical_alignment="bottom")
+            q = c_in.text_input(L("ai_input"), max_chars=AI.MAX_CHARS, key="cl_ai_q")
+            sent = c_send.form_submit_button(L("ai_send"), type="primary", width="stretch")
+        privacy = L("ai_key_help") if cfg.visitor_key else L("ai_privacy")
+        st.caption(L("ai_left", n=left) + " · " + privacy)
+        if sent and not q.strip():
+            S["ai_empty"] = True
+        elif sent:
+            S["ai_empty"] = False
+            with st.spinner(L("ai_wait")):
                 r = AI.route(run, q, cfg, S["ai"], lang)
             if r.status == "error":
                 S["ai_failed"] = True
+                S["ai_last_q"] = q.strip()
+            elif r.status == "limit":
+                S["ai_limited"] = True
             elif r.status in ("ok", "unsupported"):
                 S["answer"] = {"mode": "ai", "q": q.strip(), "calls": r.calls}
             st.rerun()
+        if S.get("ai_empty"):
+            st.caption(L("ai_empty"))
     else:
         st.caption("ℹ️ " + L("mode_guided"))
+        if S.get("ai_failed") and S.get("ai_last_q"):
+            st.markdown(_quote(S["ai_last_q"]), unsafe_allow_html=True)
+
+    def _show_answer():
+        ans = S.get("answer")
+        if ans:
+            if ans["mode"] == "ai":
+                st.markdown(_quote(ans["q"]), unsafe_allow_html=True)
+                if not ans["calls"]:
+                    st.info(L("ai_unsupported"))
+                else:
+                    st.caption(L("ai_tools") + ": " + " · ".join(_tool_label(t, a) for t, a in ans["calls"]))
+            for n, (tool, args) in enumerate(ans["calls"]):
+                try:
+                    a = GD.call(run, tool, args, lang)
+                except (KeyError, ValueError):
+                    st.info(L("ai_unsupported"))
+                    continue
+                _answer(a, n, run, navigate)
+        else:
+            render_section_header(L("about_title"))
+            st.write(L("about"))
+            with st.expander(L("modules_title"), expanded=True):
+                st.markdown("\n".join(f"- **{L('m_' + m)}** – {L('d_' + m)}" for m in [*GD.MODULES, "close", "sql"]))
+
+    # An AI answer is shown right under the input; guided answers stay below the prepared prompts.
+    ai_answer = bool(S.get("answer")) and S["answer"].get("mode") == "ai"
+    if ai_answer:
+        _show_answer()
 
     render_section_header(L("prompts_title"))
     cols = st.columns(3)
@@ -235,26 +291,8 @@ def _guide_page(navigate):
     st.selectbox(L("pick_module"), list(GD.MODULES), index=None, placeholder=L("pick_ph"), key="cl_pick",
                  format_func=lambda m: ui("m_" + m, lang), on_change=_pick)
 
-    ans = S.get("answer")
-    if ans:
-        if ans["mode"] == "ai":
-            st.text("› " + ans["q"])
-            if not ans["calls"]:
-                st.info(L("ai_unsupported"))
-            else:
-                st.caption(L("ai_tools") + ": " + ", ".join(f"\x60{t}\x60" for t, _ in ans["calls"]))
-        for n, (tool, args) in enumerate(ans["calls"]):
-            try:
-                a = GD.call(run, tool, args, lang)
-            except (KeyError, ValueError):
-                st.info(L("ai_unsupported"))
-                continue
-            _answer(a, n, run, navigate)
-    else:
-        render_section_header(L("about_title"))
-        st.write(L("about"))
-        with st.expander(L("modules_title"), expanded=True):
-            st.markdown("\n".join(f"- **{L('m_' + m)}** – {L('d_' + m)}" for m in [*GD.MODULES, "close", "sql"]))
+    if not ai_answer:
+        _show_answer()
 
     if not server.key:
         with st.expander(L("ai_box")):

@@ -384,6 +384,9 @@ TEXTS: dict[str, tuple[str, str]] = {
     "ai_limit": ("The AI request limit has been reached. The assistant continues in guided mode.", "Osiągnięto limit zapytań AI. Asystent działa dalej w trybie prowadzonym."),
     "ai_error": ("The AI service is unavailable. The assistant continues in guided mode.", "Usługa AI jest niedostępna. Asystent działa dalej w trybie prowadzonym."),
     "ai_retry": ("Try AI mode again", "Spróbuj ponownie trybu AI"),
+    "ai_privacy": ("Your request text and the names of tables, columns and companies are sent to OpenAI; report contents are not.", "Do OpenAI trafia treść polecenia oraz nazwy tabel, kolumn i spółek; zawartość raportów nie jest wysyłana."),
+    "ai_empty": ("Type a request first, or pick one of the prepared tasks below.", "Najpierw wpisz polecenie albo wybierz jedno z przygotowanych zadań poniżej."),
+    "ai_wait": ("Reading your request…", "Odczytywanie polecenia…"),
     "unknown_company": ("Company code {c} is not in the data. Showing all companies.", "Spółki {c} nie ma w danych. Pokazano wszystkie spółki."),
     "footer": ("Demo / educational project – not tax advice.", "Projekt demo / edukacyjny – to nie jest porada podatkowa."),
 }

@@ -54,7 +54,7 @@ from vat_mapper.erp_presets import (
     read_table,
 )
 from vat_mapper.countries import GENERIC_SAMPLE, get_country, list_countries
-from vat_mapper.llm import build_llm_client
+from vat_mapper.llm import FallbackLlmClient, build_llm_client
 from vat_mapper import __version__
 from vat_mapper.ui_theme import (
     inject_enterprise_css,
@@ -186,9 +186,12 @@ T = {
             "Invoice descriptions are sent to the OpenAI API. Use only example data or data you are "
             "allowed to share (GDPR / RODO)."
         ),
-        "api_key": "OPENAI_API_KEY (optional if set in .env)",
-        "key_ok": "An API key is available.",
-        "key_missing": "No OPENAI_API_KEY found. Add it in .env or paste it above, or stay in Mock mode.",
+        "api_key": "Your own OPENAI_API_KEY (kept only in this browser session)",
+        "api_key_help": "Used only in this browser session and never stored. The key configured on the server is used only by the Close Assistant.",
+        "key_ok": "Your API key will be used for this session.",
+        "key_missing": "Paste your own OpenAI API key above, or stay in Mock mode. Without a key the run uses Mock mode.",
+        "ai_fallback": "The OpenAI request failed (invalid key, missing permission or service unavailable). The result below comes from Mock mode (rules).",
+        "ai_no_key_run": "OpenAI mode needs your own API key, pasted in Advanced. This run used Mock mode (rules).",
         "min_conf": "Minimum confidence to auto-accept",
         "min_conf_help": "Lines below this are flagged for manual review.",
         "module_details": "Rates, catalog and sources",
@@ -278,9 +281,12 @@ T = {
             "Opisy faktur są wysyłane do API OpenAI. Używaj tylko danych przykładowych albo takich, "
             "którymi wolno się dzielić (RODO / GDPR)."
         ),
-        "api_key": "OPENAI_API_KEY (opcjonalnie, jeśli jest w .env)",
-        "key_ok": "Klucz API jest dostępny.",
-        "key_missing": "Brak OPENAI_API_KEY. Dodaj go w .env lub wklej powyżej, albo zostań w trybie Mock.",
+        "api_key": "Twój własny OPENAI_API_KEY (tylko w tej sesji przeglądarki)",
+        "api_key_help": "Używany tylko w tej sesji przeglądarki i nigdzie niezapisywany. Klucz skonfigurowany na serwerze służy wyłącznie asystentowi zamknięcia miesiąca.",
+        "key_ok": "Twój klucz API będzie używany w tej sesji.",
+        "key_missing": "Wklej powyżej własny klucz API OpenAI albo zostań w trybie Mock. Bez klucza uruchomienie użyje trybu Mock.",
+        "ai_fallback": "Zapytanie do OpenAI nie powiodło się (nieprawidłowy klucz, brak uprawnień lub usługa niedostępna). Wynik poniżej pochodzi z trybu Mock (reguły).",
+        "ai_no_key_run": "Tryb OpenAI wymaga własnego klucza API wklejonego w sekcji Zaawansowane. To uruchomienie użyło trybu Mock (reguły).",
         "min_conf": "Minimalna pewność do automatycznej akceptacji",
         "min_conf_help": "Linie poniżej tego progu trafiają do weryfikacji ręcznej.",
         "module_details": "Stawki, katalog i źródła",
@@ -1076,11 +1082,12 @@ def field_check_panel(prefix: str, kind: str, data: bytes, name: str, system_nam
             proposals = proposals_cached(digest, str(sheet), kind, hints_key, frame, hints)
             st.markdown(f"**{t('colmap_title')}**")
             st.caption(t("map_help").format(n=PROFILE_ROWS))
-            if os.getenv("OPENAI_API_KEY") or st.session_state.get("_session_api_key"):
+            visitor_key = (st.session_state.get("_session_api_key") or "").strip()
+            if visitor_key:  # only a key the visitor entered; the server key is reserved for the Close Assistant
                 if st.button(t("ai_button") + (f" ({system_name})" if system_name else ""), key=f"{prefix}_ai_btn"):
                     with st.spinner("…"):
                         got = suggest_with_llm(columns, kind, system_name, frame.head(5), timeout=8.0,
-                                         api_key=st.session_state.get("_session_api_key"))
+                                         api_key=visitor_key, allow_env_key=False)
                     st.session_state[f"{prefix}_ai_{digest[:8]}"] = got
                     if not got:
                         st.info(t("ai_none"))
@@ -1284,15 +1291,17 @@ def render_country() -> None:
             typed_key = st.text_input(
                 t("api_key"),
                 type="password",
-                help="Kept only in this running process; never written to disk by this app.",
+                help=t("api_key_help"),
                 key="api_key_input",
             )
             if typed_key:
                 st.session_state["_session_api_key"] = typed_key  # this browser session only
-            if os.getenv("OPENAI_API_KEY") or st.session_state.get("_session_api_key"):
+            if (st.session_state.get("_session_api_key") or "").strip():
                 st.success(t("key_ok"))
+                st.caption(t("api_key_help"))
             else:
-                st.error(t("key_missing"))
+                st.warning(t("key_missing"))
+                st.caption(t("api_key_help"))
         else:
             st.session_state["llm_mode_value"] = "mock"
         min_conf = st.slider(
@@ -1395,8 +1404,12 @@ def render_country() -> None:
 
     if run_clicked and ready:
         try:
+            visitor_key = (st.session_state.get("_session_api_key") or "").strip()
             client = build_llm_client(mode, language=st.session_state.get("lang", "en"),
-                                      api_key=st.session_state.get("_session_api_key"))
+                                      api_key=visitor_key or None, allow_env_key=False)
+            if client.mode == "OPENAI":
+                client = FallbackLlmClient(client)
+            no_key_run = mode == "openai" and not visitor_key
             with st.spinner("…"):
                 results, _, client = map_invoices(
                     invoices_path=input_path,
@@ -1420,6 +1433,8 @@ def render_country() -> None:
                 "lang": st.session_state.get("lang", "en"),
                 "preset": preset,
                 "mapping": fc["mapping"],
+                "ai_fallback": bool(getattr(client, "fell_back", False) or getattr(client, "failed", False)),
+                "ai_no_key": no_key_run,
             }
         except Exception as exc:  # show a friendly message instead of a stack trace
             st.session_state.pop("run", None)
@@ -1431,6 +1446,10 @@ def render_country() -> None:
         frame: pd.DataFrame = run["frame"]
         st.subheader(t("step3"))
         lang = st.session_state.get("lang", "en")
+        if run.get("ai_fallback"):
+            st.warning(t("ai_fallback"))
+        elif run.get("ai_no_key"):
+            st.warning(t("ai_no_key_run"))
         if run["mode"] == "MOCK":
             st.info(t("mock_info"))
         elif run.get("lang", lang) != lang:

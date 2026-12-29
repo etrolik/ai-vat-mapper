@@ -44,9 +44,14 @@ class LlmClient(ABC):
         """
 
 
-def build_llm_client(mode: str | None = None, language: str | None = None, api_key: str | None = None) -> LlmClient:
+def build_llm_client(mode: str | None = None, language: str | None = None, api_key: str | None = None,
+                     allow_env_key: bool = True) -> LlmClient:
+    """allow_env_key=False (the Streamlit app) uses only the given session key and never OPENAI_API_KEY
+    from the environment or Streamlit secrets; without a session key the offline mock is used."""
     if api_key and (mode or "").strip().lower() == "openai":
         client = OpenAiLlmClient(api_key=api_key)  # session-only key, never written to os.environ
+    elif not allow_env_key:
+        client = MockLlmClient()
     else:
         client = _build_llm_client(mode)
     if language:
@@ -78,6 +83,38 @@ def _build_llm_client(mode: str | None = None) -> LlmClient:
     if requested in {"auto", ""}:
         return OpenAiLlmClient() if has_key else MockLlmClient()
     raise ValueError(f"Unknown LLM mode: {mode}. Use auto, mock or openai.")
+
+
+class FallbackLlmClient(LlmClient):
+    """Wraps an OpenAI client: if a call fails (bad key, missing permission, network, timeout), that line and
+    every later line use the offline mock instead, so the run finishes with a labelled MOCK result."""
+
+    mode = "OPENAI"
+
+    def __init__(self, client: LlmClient) -> None:
+        self.client = client
+        self.mock = MockLlmClient()
+        self.failed = False
+        self.error = ""
+
+    @property
+    def language(self) -> str:  # type: ignore[override]
+        return self.client.language
+
+    @language.setter
+    def language(self, value: str) -> None:
+        self.client.language = value
+        self.mock.language = value
+
+    def suggest(self, invoice, rule, catalog, country=None) -> LlmSuggestion:
+        if not self.failed:
+            try:
+                return self.client.suggest(invoice, rule, catalog, country)
+            except Exception as exc:  # noqa: BLE001 - fall back instead of failing the run
+                self.failed = True
+                self.error = type(exc).__name__
+                self.mode = "MOCK"
+        return self.mock.suggest(invoice, rule, catalog, country)
 
 
 # ---------------------------------------------------------------------------
