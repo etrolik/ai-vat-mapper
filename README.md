@@ -6,13 +6,31 @@ The project has **one common EU core** and **27 country modules defined as confi
 
 This is a **portfolio / training** project. It is **not tax advice**, it does not file a return, and the bundled invoices and tax-code catalogs are **fictional / indicative example data**.
 
-Beyond VAT tax-code and return-box mapping, the demo now covers **tax engine regression testing**, **Intrastat** (line validation, VAT–Intrastat reconciliation and a company-code assessment), an **EC Sales List (ESL / VAT-UE)** module with **3-way reconciliation (VAT Return ↔ EC Sales List ↔ Intrastat Dispatches)**, a **VAT ID check** (national check digits plus a live batch check in the official EC **VIES** service) and a **CN8 check** against the official **Combined Nomenclature** 2026 and 2027.
+Beyond VAT tax-code and return-box mapping, the demo now covers **tax engine regression testing**, **Intrastat** (line validation, VAT–Intrastat reconciliation and a company-code assessment), an **EC Sales List (ESL / VAT-UE)** module with **3-way reconciliation (VAT Return ↔ EC Sales List ↔ Intrastat Dispatches)**, a **VAT ID check** (national check digits plus a live batch check in the official EC **VIES** service) and a **CN8 check** against the official **Combined Nomenclature** 2026 and 2027. Since v3.13 a **month-end close assistant** ties these modules together with a **VAT GL reconciliation**, human approvals, an audit trail and **SQL (DuckDB)** checks.
 
 Built as a hands-on exercise for a Senior Indirect Tax Technology Specialist who already knows VAT engines (ONESOURCE, Vertex, SAP tax codes, JPK, KSeF) and wants a concrete, honest way to talk about *AI-assisted tax automation*.
 
 ![Streamlit dashboard](examples/app_screenshot.png)
 
 ![Country view](examples/app_country_screenshot.png)
+
+## New in v3.13: Month-End Close Assistant, VAT GL reconciliation and SQL
+
+A new page (`vat_mapper/close/`, dashboard → **Open the assistant**, EN / PL) turns the separate modules into one controlled month-end process.
+
+![Close assistant](examples/app_assistant_screenshot.png)
+
+- **Guided assistant:** introduces the author and the project, explains every module, runs it on sample data and suggests the next step. Everything works **without an API key** through clickable prompts, and this mode is labelled as guided, not as an AI conversation.
+- **Month-end close:** one status panel per company code for VAT, EC Sales List, Intrastat and the VAT GL account, with the list of blocking issues. Six steps reuse the existing engines: tax-code mapping, VAT ID check (offline), CN8 check, VAT ↔ Intrastat sync, ESL 3-way reconciliation and VAT GL reconciliation. Input and output use the field names of the chosen ERP system (Generic, SAP ECC, SAP S/4HANA, Oracle EBS 11i, Oracle EBS R12 / Fusion Cloud, or the universal import). Own reports stay in session memory; a step without the needed data is skipped with a reason.
+- **Governance:** each step has an allowlist of actions and can only propose a fix with evidence and the ERP field. A reviewer approves or rejects it. Above a configurable threshold a second reviewer is required (four-eyes principle). The audit trail and the whole close export to Excel. Reviewer identities are simulated for the demo.
+- **Decision explanations:** for each line, the rule that fired, the ERP fields used and the legal reference where the existing rules provide one.
+- **VAT GL reconciliation:** compares the VAT account postings with the VAT report per company, VAT side and document. Unsettled non-invoice items are listed as balance-sheet items with amount, age, owner, status and explanation. An item without an explanation blocks the close.
+- **SQL (DuckDB):** seven readable checks built with `SELECT`, `WHERE`, `JOIN`, `GROUP BY`, `SUM`, `CASE WHEN` and `WITH`, shown next to their results, plus an ad-hoc builder for tables, columns and filters. Results, SQL and a zip pack for local use can be downloaded. Queries are read-only, limited to project tables and 500 rows, and DuckDB's external file and network access is disabled.
+- **Optional AI routing:** with `OPENAI_API_KEY` (environment, Streamlit secrets or entered by the visitor for their own session), a model maps a free-text request to at most three allowlisted tools. It receives the request, the tool list, table and column names, company codes and the period, but no report lines. Calculations stay in the rules, and the model cannot approve or change anything. Settings: `ASSISTANT_MODEL` (default `gpt-6-luna`), `ASSISTANT_SESSION_LIMIT` (default 10) and `ASSISTANT_GLOBAL_LIMIT` (default 300 per day and server process). When a limit is reached or the API fails, the page falls back to guided mode. The global counter resets when the app restarts, so also set a spending limit with the API provider.
+
+![Month-end close](examples/app_close_screenshot.png)
+
+Sample data: fictional companies DE01 and NL01 for 2026-11. For the ESL step the VAT return side is derived from the same VAT register.
 
 ## New in v3.12: EC Sales List (ESL / VAT-UE) & 3-Way Reconciliation
 
@@ -370,6 +388,7 @@ ai-vat-mapper/
 │   ├── tabular.py             # v3.5: robust CSV / Excel reading (encodings, delimiters, header rows, numbers, dates)
 │   ├── vatid/                 # v3.10: VAT ID check digits (checksum.py), VIES REST client (vies.py), texts, Excel
 │   ├── cn/                    # v3.10: CN 2026 / 2027 lookup and checks (nomenclature.py), texts, Excel
+│   ├── close/                 # v3.13: close assistant, governance, VAT GL reconciliation, DuckDB SQL, optional AI routing
 │   └── pipeline.py            # wires the layers together
 ├── countries/                 # one folder per country = the "tax content"
 │   ├── PL/ DE/ IE/            # hand-built, detailed (verified return boxes)
@@ -430,7 +449,7 @@ The bespoke PL/DE/IE samples are in the national language. PL/DE keywords theref
 pytest -q
 ```
 
-999 tests (one optional live VIES smoke test is skipped unless `VIES_LIVE=1`). They cover the main VAT treatments, the validation guardrails (unknown code, rate mismatch, rule conflict, low confidence, a code from another country's catalog), data integrity of every country module (catalog rates ⊆ declared rates, documented source), date-dependent rates, local reverse-charge rules, a regression test that Poland's results are unchanged from version 1, and a smoke test of the Streamlit app. For each of the 27 countries, parametrized tests also check:
+1102 tests (one optional live VIES smoke test is skipped unless `VIES_LIVE=1`). They cover the main VAT treatments, the validation guardrails (unknown code, rate mismatch, rule conflict, low confidence, a code from another country's catalog), data integrity of every country module (catalog rates ⊆ declared rates, documented source), date-dependent rates, local reverse-charge rules, a regression test that Poland's results are unchanged from version 1, and a smoke test of the Streamlit app. For each of the 27 countries, parametrized tests also check:
 * the config schema and the return-box flag
 * for the 20 generated countries with verified boxes: an official source (form, version, URL, check date) and every catalog code mapped to the recorded box
 * catalog codes, rates and the required treatments
@@ -438,6 +457,7 @@ pytest -q
 * an end-to-end mock run of the generic sample
 * the 2025–2026 date-dependent rates (EE, RO, FI, SE, LT, BE, AT)
 * ERP presets and universal import (v3.5): round trip export → import per preset (Excel and CSV, with and without the description row), value maps, auto-detection of the system, the field check (missing required / optional fields, aliases, extra and context columns), smart auto-mapping (renamed and shuffled headers in EN/PL/DE, data profiling without header hints, confidence), mapping files, messy files (semicolon + decimal comma + Windows-1250, title rows, empty columns, several Excel sheets) and a 50,000-row performance test
+* the close assistant (v3.13, `tests/test_close.py`): operation without an API key, read-only SQL, blocking of unexplained GL items, four-eyes approval, ERP field names, AI routing limits with a mocked model, and complete EN / PL texts
 * the regression-testing scenario pack (v3.4): core scenarios present, expected codes / rates / boxes taken from the catalog, rates valid on the snapshot date, reverse-charge flags, and agreement with the place-of-supply rule engine
 
 `tests/test_regression.py` also checks the comparison logic (each likely cause, NOT RUN rows, column aliases, CSV/Excel input, Excel exports) and that the bundled sample engine export is in sync with the generator.

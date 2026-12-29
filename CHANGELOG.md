@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.13.0 – Month-End Close Assistant, VAT GL reconciliation and SQL (2026-12-29)
+
+### Added
+- `vat_mapper/close/` and a new Streamlit page (dashboard → *Open the assistant*, EN / PL).
+- Guided assistant with author introduction, module tour, clickable prompts, runs on sample data and suggested next steps. Works without an API key.
+- Month-end close per company code reusing tax-code mapping, VAT ID, CN8, VAT ↔ Intrastat sync and ESL 3-way reconciliation, with ERP field names for all presets, universal import, uploads kept in session memory and skipped steps with reasons.
+- Governance: per-step action allowlists, approval queue, configurable four-eyes threshold, audit trail, Excel export and per-line decision explanations.
+- VAT GL reconciliation of VAT account postings to the VAT report, with unsettled non-invoice balance-sheet items (amount, age, owner, status, explanation). A missing explanation blocks the close.
+- DuckDB SQL checks and an ad-hoc extraction builder: read-only, project tables only, 500-row limit, external access disabled. CSV, SQL and a local zip pack downloads.
+- Optional AI routing to allowlisted tools (`ASSISTANT_MODEL`, `ASSISTANT_SESSION_LIMIT`, `ASSISTANT_GLOBAL_LIMIT`) with fallback to guided mode.
+- `tests/test_close.py` (1102 tests in total) and screenshots in `examples/`.
+
+### Changed
+- Version 3.13.0, landing-page intro and `README.md`. New dependency `duckdb>=1.1`; `openai>=1.66`.
+- `pipeline.map_lines` extracted so the close can reuse the mapping pipeline.
+- An OpenAI key entered in the mapper now stays in the visitor's session instead of the shared process environment.
+
 ## 3.12.0 – EC Sales List (ESL / VAT-UE) & 3-Way Reconciliation (2026-12-22)
 
 ### Added

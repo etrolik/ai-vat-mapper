@@ -44,8 +44,11 @@ class LlmClient(ABC):
         """
 
 
-def build_llm_client(mode: str | None = None, language: str | None = None) -> LlmClient:
-    client = _build_llm_client(mode)
+def build_llm_client(mode: str | None = None, language: str | None = None, api_key: str | None = None) -> LlmClient:
+    if api_key and (mode or "").strip().lower() == "openai":
+        client = OpenAiLlmClient(api_key=api_key)  # session-only key, never written to os.environ
+    else:
+        client = _build_llm_client(mode)
     if language:
         client.language = norm_lang(language)
     return client
@@ -252,8 +255,9 @@ class OpenAiLlmClient(LlmClient):
 
     mode = "OPENAI"
 
-    def __init__(self, model: str | None = None) -> None:
+    def __init__(self, model: str | None = None, api_key: str | None = None) -> None:
         self.model = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+        self._api_key = api_key or None
 
     def suggest(
         self,
@@ -270,7 +274,7 @@ class OpenAiLlmClient(LlmClient):
                 "The 'openai' package is not installed. Run: pip install -r requirements.txt"
             ) from exc
 
-        client = OpenAI()
+        client = OpenAI(api_key=self._api_key) if self._api_key else OpenAI()
         user_prompt = _build_user_prompt(invoice, rule, catalog, country)
 
         response = client.chat.completions.create(

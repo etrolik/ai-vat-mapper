@@ -630,7 +630,7 @@ def _pill_html(label: str, tone: str = "navy") -> str:
     )
 
 
-def render_hero(lang: str, version: str, n_tests: str = "1,038") -> None:
+def render_hero(lang: str, version: str, n_tests: str = "1,102") -> None:
     """Render the dark navy enterprise hero banner + 4-KPI strip on the Overview page."""
     if lang == "pl":
         eyebrow = "PLATFORMA INDIRECT TAX TECHNOLOGY"
@@ -639,11 +639,12 @@ def render_hero(lang: str, version: str, n_tests: str = "1,038") -> None:
         subtitle = (
             "Zintegrowana konsola podatków pośrednich dla 27 państw UE: mapowanie kodów VAT i pól deklaracji, "
             "testy regresji tax engine'ów, walidacja Intrastat, uzgodnienie VAT ↔ ESL ↔ Intrastat (3-Way), "
-            "ocena gotowości spółek SAP oraz kontrola VIES i kodów CN8."
+            "ocena gotowości spółek SAP oraz kontrola VIES i kodów CN8 – połączone w asystencie zamknięcia miesiąca "
+            "z uzgodnieniem konta VAT w SQL, zatwierdzaniem i ścieżką audytu."
         )
         kpis = [
             ("EU-27", "Moduły VAT państw UE"),
-            ("7", "Zintegrowanych modułów"),
+            ("8", "Zintegrowanych modułów"),
             ("SAP · Oracle · SFTP", "Gotowe pod ERP i Tax Engines"),
             (n_tests.replace(",", " "), "Testów automatycznych"),
         ]
@@ -654,11 +655,12 @@ def render_hero(lang: str, version: str, n_tests: str = "1,038") -> None:
         subtitle = (
             "Integrated indirect-tax technology console covering all 27 EU Member States: VAT tax-code mapping "
             "and return boxes, tax engine regression testing, Intrastat quality review, 3-way VAT ↔ ESL ↔ Intrastat "
-            "reconciliation, SAP company-code readiness, live EC VIES validation, and CN8 nomenclature lookup."
+            "reconciliation, SAP company-code readiness, live EC VIES validation, and CN8 nomenclature lookup – brought "
+            "together in a month-end close assistant with SQL-based VAT GL reconciliation, approvals and an audit trail."
         )
         kpis = [
             ("EU-27", "Member State VAT Modules"),
-            ("7", "Integrated Tax Modules"),
+            ("8", "Integrated Tax Modules"),
             ("SAP · Oracle · SFTP", "ERP & Tax Engine Ready"),
             (n_tests, "Automated Tests"),
         ]
@@ -747,6 +749,14 @@ def render_sidebar(lang: str, current_view: str, version: str) -> str | None:
             width="stretch",
         ):
             target_view = "dashboard"
+        as_label = "Close Assistant" if lang == "en" else "Asystent zamknięcia"
+        if st.button(
+            as_label,
+            key="nav_assistant",
+            type="primary" if current_view == "assistant" else "secondary",
+            width="stretch",
+        ):
+            target_view = "assistant"
 
         st.markdown(f"<div class='sb-section'>{sec_mod}</div>", unsafe_allow_html=True)
         nav_items = [

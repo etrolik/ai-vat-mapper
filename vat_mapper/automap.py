@@ -295,9 +295,9 @@ def confidence_label(conf: float) -> str:
 # Optional LLM hint (only with a key; short timeout; silent fallback)
 # ---------------------------------------------------------------------------
 def suggest_with_llm(columns: list[str], kind: str, system_name: str, sample: pd.DataFrame | None = None,
-                     timeout: float = 8.0) -> dict[str, str]:
+                     timeout: float = 8.0, api_key: str | None = None) -> dict[str, str]:
     """Ask a language model which column holds each field, for the named system. {} when no key / any error."""
-    if not os.getenv("OPENAI_API_KEY") or not columns:
+    if not (api_key or os.getenv("OPENAI_API_KEY")) or not columns:
         return {}
     try:
         from openai import OpenAI
@@ -310,7 +310,7 @@ def suggest_with_llm(columns: list[str], kind: str, system_name: str, sample: pd
             f"First rows: {json.dumps(preview, default=str)[:3000]}. Map each target field to one column name "
             f"from the list or \"\". Target fields: {json.dumps(fields)}. Answer with a JSON object only."
         )
-        client = OpenAI(timeout=timeout, max_retries=0)
+        client = OpenAI(timeout=timeout, max_retries=0, **({"api_key": api_key} if api_key else {}))
         response = client.chat.completions.create(
             model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
             messages=[{"role": "user", "content": prompt}],

@@ -54,22 +54,7 @@ def map_invoices(
     catalog = load_catalog(catalog_path or cfg.catalog_path)
     client = llm_client or build_llm_client(mode)
 
-    results: list[MappedLine] = []
-    for invoice in invoices:
-        # 1) Deterministic rules first (EU core + this country's local rules).
-        rule = apply_rules(invoice, catalog, cfg)
-        # 2) LLM (or mock) proposes a tax code as structured JSON, with country context.
-        suggestion = client.suggest(invoice, rule, catalog, cfg)
-        # 3) Python checks the proposal against this country's catalog and the rules.
-        mapped = validate_suggestion(
-            invoice,
-            rule,
-            suggestion,
-            catalog,
-            min_confidence=min_confidence,
-            country=cfg,
-        )
-        results.append(mapped)
+    results = map_lines(invoices, catalog, cfg, client, min_confidence)
 
     report_path: Path | None = None
     if write:
@@ -86,3 +71,25 @@ def map_invoices(
                                    vat_ids=mapper_checks(results, None, "en"))
 
     return results, report_path, client
+
+
+def map_lines(invoices, catalog, cfg: CountryConfig, client: LlmClient,
+              min_confidence: float = MIN_ACCEPT_CONFIDENCE) -> list[MappedLine]:
+    """Rules -> suggestion -> validation for invoice lines already in memory."""
+    results: list[MappedLine] = []
+    for invoice in invoices:
+        # 1) Deterministic rules first (EU core + this country's local rules).
+        rule = apply_rules(invoice, catalog, cfg)
+        # 2) LLM (or mock) proposes a tax code as structured JSON, with country context.
+        suggestion = client.suggest(invoice, rule, catalog, cfg)
+        # 3) Python checks the proposal against this country's catalog and the rules.
+        mapped = validate_suggestion(
+            invoice,
+            rule,
+            suggestion,
+            catalog,
+            min_confidence=min_confidence,
+            country=cfg,
+        )
+        results.append(mapped)
+    return results

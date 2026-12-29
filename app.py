@@ -747,6 +747,8 @@ def build_map(color_by: str):
 def render_dashboard() -> None:
     lang = st.session_state.lang
     render_hero(lang, __version__)
+    from vat_mapper.close.ui import render_entry_card
+    render_entry_card()
     render_disclaimer()
 
     k1, k2, k3 = st.columns(3)
@@ -1074,10 +1076,11 @@ def field_check_panel(prefix: str, kind: str, data: bytes, name: str, system_nam
             proposals = proposals_cached(digest, str(sheet), kind, hints_key, frame, hints)
             st.markdown(f"**{t('colmap_title')}**")
             st.caption(t("map_help").format(n=PROFILE_ROWS))
-            if os.getenv("OPENAI_API_KEY"):
+            if os.getenv("OPENAI_API_KEY") or st.session_state.get("_session_api_key"):
                 if st.button(t("ai_button") + (f" ({system_name})" if system_name else ""), key=f"{prefix}_ai_btn"):
                     with st.spinner("…"):
-                        got = suggest_with_llm(columns, kind, system_name, frame.head(5), timeout=8.0)
+                        got = suggest_with_llm(columns, kind, system_name, frame.head(5), timeout=8.0,
+                                         api_key=st.session_state.get("_session_api_key"))
                     st.session_state[f"{prefix}_ai_{digest[:8]}"] = got
                     if not got:
                         st.info(t("ai_none"))
@@ -1285,8 +1288,8 @@ def render_country() -> None:
                 key="api_key_input",
             )
             if typed_key:
-                os.environ["OPENAI_API_KEY"] = typed_key
-            if os.getenv("OPENAI_API_KEY"):
+                st.session_state["_session_api_key"] = typed_key  # this browser session only
+            if os.getenv("OPENAI_API_KEY") or st.session_state.get("_session_api_key"):
                 st.success(t("key_ok"))
             else:
                 st.error(t("key_missing"))
@@ -1392,7 +1395,8 @@ def render_country() -> None:
 
     if run_clicked and ready:
         try:
-            client = build_llm_client(mode, language=st.session_state.get("lang", "en"))
+            client = build_llm_client(mode, language=st.session_state.get("lang", "en"),
+                                      api_key=st.session_state.get("_session_api_key"))
             with st.spinner("…"):
                 results, _, client = map_invoices(
                     invoices_path=input_path,
@@ -4345,6 +4349,18 @@ elif st.session_state.view == "cn":
     render_cn()
 elif st.session_state.view == "esl":
     render_esl()
+elif st.session_state.view == "assistant":
+    from vat_mapper.close.ui import render as render_assistant
+
+    def _assistant_nav(view: str) -> None:
+        if view == "dashboard":
+            go_dashboard()
+        elif view == "country":
+            go_to("DE")
+        else:
+            st.session_state.view = view
+
+    render_assistant(_assistant_nav)
 else:
     render_dashboard()
 
